@@ -93,8 +93,8 @@ function HoursHero({ h }: { h: SleepHours }) {
   );
 }
 
-/** WHOOP's stage names; Fitbit's "Deep" is slow-wave sleep. */
-const ROW_LABEL: Record<Stage, string> = { awake: "Awake", light: "Light", deep: "SWS (Deep)", rem: "REM" };
+/** The stage names, in plain words (Fitbit's "Deep" is slow-wave sleep). */
+const ROW_LABEL: Record<Stage, string> = { awake: "Awake", light: "Light", deep: "Deep", rem: "REM" };
 const TABS = [
   { value: "breakdown", label: "Breakdown" },
   { value: "timeline", label: "Timeline" },
@@ -270,7 +270,7 @@ function StageRowsSkeleton() {
         </Txt>
         <SkeletonText role="valueSm" size={18} lineHeight={22} width={96} />
       </View>
-      {["Awake", "Light", "SWS (Deep)", "REM"].map((l) => (
+      {["Awake", "Light", "Deep", "REM"].map((l) => (
         <View key={l} style={{ flexDirection: "row", gap: 12 }}>
           <View style={{ width: RADIO, height: 24, alignItems: "center", justifyContent: "center" }}>
             <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: c.line }} />
