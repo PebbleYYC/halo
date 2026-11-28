@@ -28,8 +28,8 @@ type Night = NonNullable<NonNullable<SleepVM["stages"]>["value"]>;
 /** Apple Health's order, top to bottom: awake, REM, light (Apple's "Core"), deep. */
 const ORDER: Stage[] = ["awake", "rem", "light", "deep"];
 const NAME: Record<Stage, string> = { awake: "Awake", rem: "REM", light: "Light", deep: "Deep" };
-/** The breakdown's names: Fitbit's "Deep" is slow-wave sleep. */
-const ROW_LABEL: Record<Stage, string> = { awake: "Awake", light: "Light", deep: "SWS (Deep)", rem: "REM" };
+/** The breakdown's names: the same plain words as the stage totals above. */
+const ROW_LABEL: Record<Stage, string> = { awake: "Awake", light: "Light", deep: "Deep", rem: "REM" };
 const NO_STAGES = "No stage data for this night. Fitbit only stages sleeps longer than about 3 hours.";
 
 
@@ -229,7 +229,7 @@ export const NightHeart = React.memo(function NightHeart({ hr, stages, timeZone,
           }
           inset={16 + 12 + 12}
           radioGroup="Highlight a sleep stage"
-          footer="Choose a stage to light its stretches on the heart rate above. The band behind each bar is the typical range."
+          footer="Tap a stage to see it on the heart rate above. The shaded band is its typical range."
         >
           {rows.map((r, i) => {
             const status = against(r.pct, r.typical);
