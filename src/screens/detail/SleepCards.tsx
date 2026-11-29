@@ -20,6 +20,12 @@ import { ListGroup, ListRow, useGrowIn } from "./ios";
 
 const BAR = 12;
 const signed = (min: number, sign: "+" | "−") => `${sign}${hmm(Math.abs(min))}`;
+/** A duration in a sentence, as DESIGN.md writes it: "8 h 12 min", "8 h", "45 min". */
+const words = (min: number) => {
+  const m = Math.max(0, Math.round(min));
+  const h = Math.floor(m / 60);
+  return !h ? `${m} min` : m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+};
 
 /**
  * A card's headline: the percentage large in the sleep indigo with its arrow against the prior 30 nights, and their
@@ -122,7 +128,7 @@ export function HoursVsNeed({ vm }: { vm: SleepVM }) {
         <View>
           <BarTitle label="Sleep needed" value={hmm(h.needMin)} />
           {h.calibrating ? (
-            <Sentence>{`Your need settles after 7 nights. Using ${hmm(h.needMin)} until then.`}</Sentence>
+            <Sentence>{`Your need settles after 7 nights. Until then, it’s ${words(h.needMin)}.`}</Sentence>
           ) : (
             <View style={{ flexDirection: "row", gap: 2, width: pct(h.needMin) }}>
               {parts.map(([min, color], i) => (
@@ -226,7 +232,7 @@ export function SleepConsistency({ vm }: { vm: SleepVM }) {
             <Line x1={0} x2={20} y1={1} y2={1} stroke={dash} strokeWidth={1.5} strokeDasharray={[3, 2]} />
           </Svg>
           <Txt size={13} lineHeight={18} style={{ flexShrink: 1, color: calm.sub }}>
-            Optimal bed/wake time
+            Optimal bed and wake times
           </Txt>
         </View>
       </View>
@@ -324,7 +330,7 @@ export function Planner({ vm, timeZone }: { vm: SleepVM; timeZone: string }) {
       </ListGroup>
     );
   const plan = m.value;
-  const footer = [`Need tonight ${hmm(plan.needMin)}.`, plan.latencyMin >= 1 ? `Bedtimes leave ${Math.round(plan.latencyMin)} min to fall asleep.` : null].filter(Boolean).join(" ");
+  const footer = [`You need ${words(plan.needMin)} tonight.`, plan.latencyMin >= 1 ? `Each bedtime allows ${Math.round(plan.latencyMin)} min to fall asleep.` : null].filter(Boolean).join(" ");
   return (
     <ListGroup title="Tonight’s sleep" right={info} inset={16} footer={footer}>
       {plan.plans.map((p) => (

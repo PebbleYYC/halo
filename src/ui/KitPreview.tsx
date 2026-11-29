@@ -145,7 +145,7 @@ const NIGHT: SleepStagesNight = {
   rows: [
     { stage: "awake", label: "Awake", pct: 7, minutes: 27, typical: [5, 12] },
     { stage: "light", label: "Light", pct: 52, minutes: 203, typical: [45, 60] },
-    { stage: "deep", label: "SWS (Deep)", pct: 19, minutes: 74, typical: [15, 25] },
+    { stage: "deep", label: "Deep", pct: 19, minutes: 74, typical: [15, 25] },
     { stage: "rem", label: "REM", pct: 22, minutes: 86, typical: [20, 25] },
   ],
 };
