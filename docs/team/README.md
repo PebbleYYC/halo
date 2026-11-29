@@ -7,8 +7,8 @@ Each agent runs as a scheduled task with `shared.md` followed by its own file. C
 | Agent | Runs (America/Regina) | Produces |
 | --- | --- | --- |
 | [Scout](scout.md) | Mon–Sat 04:41 | Tops the `todo` queue up to 3; never code |
-| [Builder](builder.md) | Tue–Sat 05:47 | One PR for one issue |
-| [Reviewer](reviewer.md) | Tue–Sat 08:53 | Reviews; merges what passes, which releases it |
+| [Builder](builder.md) | Daily 05:47 | One PR for one issue |
+| [Reviewer](reviewer.md) | Daily 08:53 and 15:53 | Reviews; merges what passes, which releases it |
 | [Polisher](polisher.md) | Wed, Sat 11:37 | One small `polish` PR, or a `todo` issue |
 
 Labels: `todo` (Builder may take it) → `agent-building` → PR → merged and released by the Reviewer.
