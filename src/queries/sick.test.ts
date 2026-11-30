@@ -23,3 +23,12 @@ describe("sickSpellFrom", () => {
     expect(sickSpellFrom([], [{ day: "2026-11-30", tag: "illness", value: 1 }], "2026-11-30", null)).toMatchObject({ since: "2026-11-30", symptoms: [] });
   });
 });
+
+describe("named symptoms", () => {
+  it("names only what was logged in the last three days of the illness", () => {
+    const e = [sym("2026-11-15", "FEVER"), sym("2026-11-17", "COUGH"), sym("2026-11-19", "COUGH"), sym("2026-11-21", "COUGH"), sym("2026-11-29", "CONGESTION")];
+    const s = sickSpellFrom([...e, sym("2026-11-23", "COUGH"), sym("2026-11-25", "COUGH"), sym("2026-11-27", "COUGH")], [], "2026-11-30", null);
+    expect(s?.since).toBe("2026-11-15");
+    expect(s?.symptoms).toEqual(["cough", "congestion"]);
+  });
+});

@@ -255,7 +255,9 @@ function parseClause(c: string, raw: string, ctx: ParseCtx, meds: readonly { nam
     }
   }
   // Symptoms, a headache's severity with it.
-  const symptoms = SYMPTOM_WORDS.filter(([re]) => re.test(c)).map(([, s]) => s);
+  // "Hay fever" is allergies, not a fever: the other symptoms are read with it taken out.
+  const noHay = c.replace(/\bhay fever\b/g, "allergies");
+  const symptoms = SYMPTOM_WORDS.filter(([re]) => re.test(noHay)).map(([, s]) => s);
   if (symptoms.length) {
     const headache: Severity | undefined = symptoms.includes("HEADACHE")
       ? /\b(severe|terrible|awful|bad|splitting|migraine)\b/.test(c)

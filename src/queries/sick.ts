@@ -49,8 +49,11 @@ export function sickSpellFrom(entries: readonly Pick<LoggedEntryRow, "type" | "d
     since = days.at(i)!;
   }
   if (betterDay && since <= betterDay) since = days.find((d) => d > betterDay) ?? last;
+  // The symptoms named are the recent ones (the last three days of logs), not every one since the start: a fever on
+  // day one of a two-week cold isn't what the owner has now.
+  const recent = addDays(last, -SICK_GRACE_DAYS);
   const count = new Map<string, number>();
-  for (const d of days) if (d >= since) for (const s of byDay.get(d)!) count.set(s, (count.get(s) ?? 0) + 1);
+  for (const d of days) if (d >= since && d >= recent) for (const s of byDay.get(d)!) count.set(s, (count.get(s) ?? 0) + 1);
   const symptoms = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => (LABEL.get(s) ?? s).toLowerCase());
   return { since, last, symptoms };
 }
