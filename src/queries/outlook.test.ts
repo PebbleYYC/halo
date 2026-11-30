@@ -69,3 +69,12 @@ describe("minutesText", () => {
     expect([minutesText(45), minutesText(60), minutesText(70)]).toEqual(["45 min", "1 h", "1 h 10 min"]);
   });
 });
+
+describe("outlook while unwell", () => {
+  it("says low numbers are expected and advises rest, with no strain target", () => {
+    const t = outlookText({ review: false, isToday: true, recovery: 22, drivers: [], asleepMin: 480, needMin: 480, strain: 2, target: [5, 8], activities: [], stress: null, bedtime: "21:30", sick: true });
+    expect(t?.body).toContain("You’re unwell (22%)");
+    expect(t?.body).toContain("Rest today and be asleep by 21:30");
+    expect(t?.body).not.toContain("Strain");
+  });
+});
