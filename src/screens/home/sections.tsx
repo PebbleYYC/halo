@@ -42,6 +42,7 @@ import { RiseEach } from "./rise";
 import { SLEEP_TAB } from "./tabs";
 import { TodayHero } from "./calm";
 import { energySeries } from "./view";
+import { monitorAlertCopy } from "./monitorAlertCopy";
 
 const PressableView = Animated.createAnimatedComponent(Pressable);
 
@@ -99,7 +100,7 @@ export function TopSlot({ vm, timeZone, at, go }: SlotProps) {
       <RiseEach>
         <TodayHero key="hero" vm={vm} at={at} go={go} asleepMin={data?.asleepMin ?? null} />
         {vm.phone && vm.dials.reason && <NoBandLine key="noband" reason={vm.dials.reason.reason} />}
-        {vm.monitorAlert && <MonitorAlert key="monitor" alert={vm.monitorAlert} onOpen={() => go(at("/health/monitor"))} />}
+        {vm.monitorAlert && <MonitorAlert key="monitor" alert={vm.monitorAlert} today={vm.isToday} onOpen={() => go(at("/health/monitor"))} />}
         {insights.length > 0 && (
           // Keyed by the set, so a refresh or a swipe with fewer cards never leaves the carousel past the end.
           <HomeInsight key={insights.map((it) => it.key).join()} items={insights} onDismiss={(it) => off(contentKey("insight", it.key, it.title, it.body))} />
@@ -166,21 +167,17 @@ function PhoneActivity({ stats, day, today, open }: { stats: KeyStat[]; day: str
 }
 
 /** Vitals outside the normal range: a card with the yellow wash (pink when they point to illness) and the way to Health Monitor. */
-function MonitorAlert({ alert, onOpen }: { alert: NonNullable<HomeVM["monitorAlert"]>; onOpen: () => void }) {
+function MonitorAlert({ alert, today, onOpen }: { alert: NonNullable<HomeVM["monitorAlert"]>; today: boolean; onOpen: () => void }) {
   const calm = useCalm();
   const illness = alert.kind === "illness";
-  const names = alert.names.length > 1 ? `${alert.names.slice(0, -1).join(", ")} and ${alert.names.at(-1)}` : (alert.names[0] ?? "Some vitals");
+  const copy = monitorAlertCopy(alert, today);
   return (
     <View accessibilityRole="alert">
       <HomeCard
         tint={illness ? "rose" : "sand"}
         icon={illness ? CircleAlert : TriangleAlert}
-        title={illness ? "Your body may be fighting something" : `${alert.count} ${alert.count === 1 ? "vital" : "vitals"} outside your normal range`}
-        subtitle={
-          illness
-            ? "Several vitals moved away from your normal range together, a pattern that often comes before feeling unwell. Consider an easier day."
-            : `${names} ${alert.count === 1 ? "is" : "are"} outside your usual range. This can be an early sign of illness or heavy strain.`
-        }
+        title={copy.title}
+        subtitle={copy.subtitle}
         // A warning's explanation is what to read: full-strength text, not the grey of a card's caption.
         subtitleColor={calm.ink}
         gap={10}
