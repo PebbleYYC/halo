@@ -295,12 +295,12 @@ function NutritionLine({ go }: { go: (href: string) => void }) {
       {t && t.kcal !== null ? (
         <Sentence size={13}>
           {"Today "}
-          <NumSpan size={14}>{formatValue("grouped", t.kcal)}</NumSpan>
+          <NumSpan size={13}>{formatValue("grouped", t.kcal)}</NumSpan>
           {" kcal"}
           {t.protein !== null && (
             <>
               {" · "}
-              <NumSpan size={14}>{String(Math.round(t.protein))}</NumSpan>
+              <NumSpan size={13}>{String(Math.round(t.protein))}</NumSpan>
               {" g protein"}
             </>
           )}
