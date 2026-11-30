@@ -8,6 +8,8 @@ import { METRIC, type Units } from "@/lib/units";
 import type { QueryCtx } from "@/queries/ctx";
 import { coachHistory } from "./history";
 import { coachInstructions } from "./instructions";
+import { todayOf } from "@/queries/common";
+import { sickSpell, symptomList } from "@/queries/sick";
 import { defaultTexts, type Texts } from "./texts";
 import { facts, MEMORY_RULES, memoryMessage, memoryTools } from "./memory";
 import { coachTools } from "./tools";
@@ -87,9 +89,14 @@ export async function coachTurn(deps: CoachDeps, chatId: string, messages: UIMes
   if (!valid || valid.at(-1)?.role !== "user") throw new Error("bad_request" satisfies CoachProblem);
 
   const history = await coachHistory(valid, m.model, texts, abortSignal);
+  // Unwell by their own logs: the coach knows before it reads a number, so a low HRV isn't news to explain.
+  const sick = await sickSpell(ctx, todayOf(ctx)).catch(() => null);
+  const ill = sick
+    ? `\n\nThe user is unwell: they logged ${symptomList(sick) || "illness"} since ${sick.since} (yyyy-MM-dd). Low HRV, high resting heart rate and low Recovery are expected while sick: say so rather than alarm them, advise rest and sleep, and suggest no training until they feel better. Never diagnose.`
+    : "";
   const result = streamText({
     model: m.model,
-    instructions: `${coachInstructions(ctx, texts, m.instructions, units)}${MEMORY_RULES}`,
+    instructions: `${coachInstructions(ctx, texts, m.instructions, units)}${ill}${MEMORY_RULES}`,
     messages: memory ? [{ role: "user", content: memory }, ...history.modelMessages] : history.modelMessages,
     tools,
     stopWhen: isStepCount(6),

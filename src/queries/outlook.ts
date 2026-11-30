@@ -21,6 +21,8 @@ export type OutlookInput = {
   bedtime: string | null;
   /** That bedtime has already gone by: "aim to be asleep by 22:40" is no advice at 23:30. */
   bedtimePassed?: boolean;
+  /** Unwell (sick.ts): a low Recovery is expected, and the advice is rest. */
+  sick?: boolean;
 };
 
 const f1 = (x: number) => x.toFixed(1);
@@ -53,12 +55,17 @@ function morning(i: OutlookInput): string[] {
     const band = recoveryBand(i.recovery);
     const why = mainReason(i.drivers, band !== "red");
     const lead = band === "green" ? "You’re well recovered" : band === "yellow" ? "You’re about at your usual level" : "Your body is still recovering";
-    out.push(`${lead} (${Math.round(i.recovery)}%)${why ? `: ${why}` : ""}.`);
+    if (i.sick) out.push(`You’re unwell (${Math.round(i.recovery)}%)${band === "green" ? "" : ": a lower HRV and higher resting heart rate are expected while you’re sick"}.`);
+    else out.push(`${lead} (${Math.round(i.recovery)}%)${why ? `: ${why}` : ""}.`);
   }
   if (i.incomplete && i.asleepMin != null) out.push(`Only ${minutesText(i.asleepMin)} of last night has arrived so far; it may still be syncing.`);
   else if (i.asleepMin != null && i.needMin) {
     const short = i.needMin - i.asleepMin;
     out.push(short >= 30 ? `You slept ${minutesText(i.asleepMin)}, ${minutesText(short)} less than you needed.` : `You got the ${minutesText(i.asleepMin)} of sleep you needed.`);
+  }
+  if (i.sick) {
+    out.push(`Rest today${i.bedtime && !i.bedtimePassed ? ` and be asleep by ${i.bedtime}` : ""}; sleep helps you recover fastest.`);
+    return out;
   }
   if (i.recovery != null && i.target) {
     const band = recoveryBand(i.recovery);
