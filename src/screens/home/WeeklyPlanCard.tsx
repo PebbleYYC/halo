@@ -88,20 +88,20 @@ export function WeeklyPlanRow({ vm, go }: Pick<SlotProps, "vm" | "go">) {
         {data ? (
           <Sentence size={13}>
             {data.isCurrentWeek ? "" : `${titleOf(data)} · `}
-            <NumSpan size={14} color={all ? c.tintInk.mint : undefined}>{String(data.onTrack)}</NumSpan>
+            <NumSpan size={13} color={all ? c.tintInk.mint : undefined}>{String(data.onTrack)}</NumSpan>
             {" of "}
-            <NumSpan size={14} color={all ? c.tintInk.mint : undefined}>{String(data.items.length)}</NumSpan>
+            <NumSpan size={13} color={all ? c.tintInk.mint : undefined}>{String(data.items.length)}</NumSpan>
             {" on track"}
             {streak === 1 ? " · every target met last week" : streak > 1 ? (
               <>
                 {" · "}
-                <NumSpan size={14}>{String(streak)}</NumSpan>
+                <NumSpan size={13}>{String(streak)}</NumSpan>
                 {"-week streak"}
               </>
             ) : null}
           </Sentence>
         ) : (
-          <SkeletonText size={14} lineHeight={19} width="60%" />
+          <SkeletonText size={13} lineHeight={18} width="60%" />
         )}
       </FootRow>
       <PlanSheet
