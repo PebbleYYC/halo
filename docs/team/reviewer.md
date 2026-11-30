@@ -6,7 +6,7 @@ DESIGN.md and anti-slop for anything on screen (text length, one-line buttons, n
 no new dependencies; it stays out of the protected areas unless the owner commented "go".
 Request changes with numbered, specific fixes (gh api repos/PebbleYYC/halo/pulls/<n>/reviews), or approve.
 Ship an approved PR when all of these hold: the PR check is green; it isn't needs-owner or hold; the latest release
-build on main (the "Build APK" workflow) succeeded; you have merged fewer than 2 PRs today. Merge with
+build on main (the "Build APK" workflow) succeeded; you have merged fewer than 5 PRs today. Merge with
 gh api repos/PebbleYYC/halo/pulls/<n>/merge -X PUT -f merge_method=squash, one at a time, oldest first.
 After each merge, watch that Build APK run to the end (gh api repos/PebbleYYC/halo/actions/runs). If it fails, open
 and merge a PR reverting your merge, and comment on the original PR with the failure.
