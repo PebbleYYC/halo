@@ -1,4 +1,5 @@
 // Strain `/strain` (spec §7.3). Ported from Halo's src/server/queries/strain.ts.
+import { sickSpell } from "./sick";
 import { ZONE_NAMES } from "@/core/scoring/zones";
 import { addDays } from "@/lib/time";
 import { type ExtraKey, extraMetric, metricHref } from "./_lib";
@@ -48,6 +49,7 @@ export async function getStrain(day: string, ctx: QueryCtx): Promise<StrainVM> {
     loadSeries(ctx, day, "hr"),
   ]);
   const row = rows.get(day);
+  const sick = isToday ? await sickSpell(ctx, day) : null;
   const strain = strainMetric(row);
   const t = row?.strainTarget;
   const target: StrainVM["target"] =
@@ -104,8 +106,8 @@ export async function getStrain(day: string, ctx: QueryCtx): Promise<StrainVM> {
     target,
     // Distance in km or miles (Settings › Units).
     summary: summary.map((s) => localizeStat(s, unitsOf(ctx))),
-    coach: coach(strain, target.value, row),
-    coachTitle: coachTitle(strain, target.value, row),
+    coach: coach(strain, target.value, row, !!sick),
+    coachTitle: coachTitle(strain, target.value, row, !!sick),
     hr: hrChartOf(ctx, row, day, isToday, hrSeries, exs.filter((e) => e.day === day)),
     zones: zoneRows(row),
     maxHr: row?.s1?.maxHr ?? maxHrOf(ctx),
@@ -136,9 +138,10 @@ export function calorieSplit(rows: Map<string, DayRow>, day: string, provisional
 
 const fmt1 = (x: number) => x.toFixed(1);
 
-/** The Strain Coach card's title, the same on Today and Activity. */
-export function coachTitle(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined): string | null {
+/** The Strain Coach card's title, the same on Today and Activity. While unwell (sick.ts) it says rest. */
+export function coachTitle(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false): string | null {
   if (strain.value == null || !target) return null;
+  if (sick) return "Rest while you’re unwell";
   const red = row?.recovery?.value != null && row.recovery.value < 34;
   const v = strain.value;
   // A low-Recovery day asks for a light one only while that is still possible: past the target, say so.
@@ -146,8 +149,12 @@ export function coachTitle(strain: Metric<number>, target: { low: number; high: 
 }
 
 /** Strain Coach copy (spec §7.3), by position against today's target. */
-export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined): string | null {
+export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false): string | null {
   if (strain.value == null || !target) return null;
+  if (sick)
+    return strain.value > target.low
+      ? "You’re unwell and already past a light day. Rest from here and get to sleep early."
+      : "Rest helps you get over this sooner. Keep today easy, a short walk at most, and skip hard training until you feel better.";
   const { low, high } = target;
   // In a sentence a range reads "8.4 to 10.5" (the outlook's wording); "8.4–10.5" is for values beside a label.
   const range = `${fmt1(low)} to ${fmt1(high)}`;

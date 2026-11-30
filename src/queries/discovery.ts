@@ -14,6 +14,7 @@
 //   workouts (group day) D had a recorded workout of that kind (Basketball, Run), or any workout;
 //   weekday  D is that weekday.
 // A test pairs x on D with y on D + lag (lag 1: the night after; lag 0: the same day).
+import { sickSpellFrom } from "./sick";
 import { workoutName } from "@/lib/activityTypes";
 import { addDays, localMinutes } from "@/lib/time";
 import { withMedicineNoDays } from "@/lib/medicine";
@@ -395,8 +396,11 @@ export async function loadDiscovery(ctx: QueryCtx): Promise<Variable[]> {
   ]);
   const label = new Map(tags.map((t) => [t.tag, t.label]));
   const { doses, nameByTag } = timedDoses(entries, from, ctx.timeZone);
+  // Days ill (and the two after a log) are left out: a cold's low HRV would pass for whatever else happened that week.
+  const ill = new Set<string>();
+  for (let d = from; d <= ctx.today; d = addDays(d, 1)) if (sickSpellFrom(entries, journal, d, null)) ill.add(d);
   return buildVariables({
-    rows: [...rows.values()].sort((a, b) => (a.day < b.day ? -1 : 1)),
+    rows: [...rows.values()].filter((r) => !ill.has(r.day)).sort((a, b) => (a.day < b.day ? -1 : 1)),
     journal: journal.filter((e) => e.day >= from && e.day <= ctx.today),
     tagLabel: (t) => label.get(t) ?? t,
     doses,
