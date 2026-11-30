@@ -89,3 +89,11 @@ describe("parseLog times and amounts (review fixes)", () => {
     expect(parseLog("a couple of beers", at(20))[0]).toMatchObject({ kind: "behaviour", value: 2 });
   });
 });
+
+describe("hay fever", () => {
+  it("is allergies, not a fever", () => {
+    const r = p("hay fever is bad today");
+    const sym = r.find((x) => x.kind === "symptoms") as { symptoms: string[] } | undefined;
+    expect(sym?.symptoms).toEqual(["ALLERGIES"]);
+  });
+});
