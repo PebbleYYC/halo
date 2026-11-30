@@ -54,6 +54,7 @@ import {
 } from "./common";
 import type { CardStatKey, DayState, EnergyBankVM, HomeVM, KeyStat, Metric, SleepPlanVM, StateKey, TimelineItem, VitalKey } from "./types";
 import { outlookText } from "./outlook";
+import { sickSpell, symptomList } from "./sick";
 import { conversionFor, mapFinite, METRIC, shown, type Units } from "@/lib/units";
 import { shownPick, unitsOf } from "./units";
 
@@ -100,6 +101,7 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
   const firstReason = [recovery, sleep, strain].find((m) => m.value == null);
 
   const byNow = isToday ? await shareByNow(ctx, day) : null;
+  const sick = isToday ? await sickSpell(ctx, day) : null;
   const timeline = timelineOf(row, day, exs);
   const tonight = planVM(ctx, row, isToday);
   const strip: HomeVM["strip"] = [];
@@ -118,7 +120,9 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
       soFar: isToday,
       reason: firstReason ? { reason: firstReason.reason!, ...(firstReason.nightsLeft !== undefined && { nightsLeft: firstReason.nightsLeft }) } : null,
     },
-    monitorAlert: monitorAlert(row),
+    // Unwell and saying so: Today says that instead of guessing at it from the vitals.
+    sick: sick ? { since: sinceText(sick.since, day), symptoms: symptomList(sick) } : null,
+    monitorAlert: sick ? null : monitorAlert(row),
     monitor: monitorSummary(row, isToday),
     stress: stressNow(row, isToday),
     state: await stateOf(ctx, row, day, isToday),
@@ -130,8 +134,8 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
     dashboard: { defaults, empty: emptyKeys(rows, day, isToday) },
     phone: phoneDay(rows, day, isToday, units, byNow),
     weeklyTeaser,
-    outlook: outlookOf(ctx, row, { recovery, strain, target }, isToday, { timeline, tonight, incomplete: !!incompleteNight(rows, day, todayOf(ctx), localMinutes(ctx.now, ctx.timeZone)) }),
-    insights: isToday ? insightsOf(ctx, rows, row, day, { strain, target }) : [],
+    outlook: outlookOf(ctx, row, { recovery, strain, target }, isToday, { timeline, tonight, incomplete: !!incompleteNight(rows, day, todayOf(ctx), localMinutes(ctx.now, ctx.timeZone)), sick: !!sick }),
+    insights: isToday ? insightsOf(ctx, rows, row, day, { strain, target }, !!sick) : [],
     journalWeek: journal,
     strainRecovery: Array.from({ length: 7 }, (_, k) => {
       const d = addDays(day, k - 6);
@@ -143,6 +147,15 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
       return { day: d, strain: scored ? toStrain(e) : null, recovery: finite(rec) ? rec : null };
     }),
   };
+}
+
+/** "since today", "since yesterday", "since Thursday", "since Nov 20". */
+export function sinceText(since: string, day: string): string {
+  if (since >= day) return "since today";
+  if (since === addDays(day, -1)) return "since yesterday";
+  const d = new Date(`${since}T12:00:00Z`);
+  if (since > addDays(day, -7)) return `since ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].at(d.getUTCDay())}`;
+  return `since ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].at(d.getUTCMonth())} ${d.getUTCDate()}`;
 }
 
 /** A stress level as the state it reads as; "focused" is a raised heart rate while still (concentration, caffeine or mild stress). */
@@ -170,7 +183,7 @@ export const REVIEW_FROM_MIN = 17 * 60;
 type DayScores = { recovery: Metric<number>; strain: Metric<number>; target: [number, number] | null };
 
 /** "Your daily outlook" / "Your day in review" (outlook.ts writes the words). */
-export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, isToday: boolean, extra: { timeline: TimelineItem[]; tonight: Metric<SleepPlanVM>; incomplete?: boolean }): HomeVM["outlook"] {
+export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, isToday: boolean, extra: { timeline: TimelineItem[]; tonight: Metric<SleepPlanVM>; incomplete?: boolean; sick?: boolean }): HomeVM["outlook"] {
   const review = !isToday || localMinutes(ctx.now, ctx.timeZone) >= REVIEW_FROM_MIN;
   const st = row?.stress;
   const perform = extra.tonight.value?.plans.find((p) => p.key === "perform");
@@ -193,18 +206,19 @@ export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, 
         : null,
     bedtime: perform ? clock(perform.bedtimeAt, ctx.timeZone) : null,
     bedtimePassed: !!perform && ctx.now > perform.bedtimeAt,
+    sick: !!extra.sick && !review,
   });
 }
 
 const RECOVERY_TITLE = { green: "Ready for strain", yellow: "A steady day", red: "Time to recover" } as const;
 
 /** Today's coach cards from the same templates the detail screens use (Strain Coach, Recovery, Sleep). */
-function insightsOf(ctx: QueryCtx, rows: Map<string, DayRow>, row: DayRow | undefined, day: string, s: Pick<DayScores, "strain" | "target">): HomeVM["insights"] {
+function insightsOf(ctx: QueryCtx, rows: Map<string, DayRow>, row: DayRow | undefined, day: string, s: Pick<DayScores, "strain" | "target">, sick = false): HomeVM["insights"] {
   const out: HomeVM["insights"] = [];
   const target = s.target ? { low: s.target[0], high: s.target[1] } : null;
-  const c = coach(s.strain, target, row);
+  const c = coach(s.strain, target, row, sick);
   if (c && target && s.strain.value != null) {
-    out.push({ key: "strain", title: coachTitle(s.strain, target, row) ?? "Strain", body: c, href: "/strain" });
+    out.push({ key: "strain", title: coachTitle(s.strain, target, row, sick) ?? "Strain", body: c, href: "/strain" });
   }
   const r = row?.recovery;
   if (r?.value != null) out.push({ key: "recovery", title: RECOVERY_TITLE[recoveryBand(r.value)], body: recoveryInsight(r.drivers), href: "/recovery" });

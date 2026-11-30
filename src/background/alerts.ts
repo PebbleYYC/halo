@@ -1,6 +1,7 @@
 // After a run, foreground or background: read what the store holds, decide (decide.ts, smart.ts), send (notify.ts),
 // mark, and re-plan the bedtime reminder. Looks only at what is on disk, so it is right after a failed run too: a stale
 // sync is exactly when "Halo can't sync" is due. Never throws.
+import { sickSpell } from "@/queries/sick";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { ScoreRow, Store } from "@/data/store";
 import { addDays, localDay } from "@/lib/time";
@@ -71,6 +72,8 @@ export async function notifyAfterRun(store: Store, timeZone: string, now = Math.
       settings.weeklyReport ? store.getReports() : Promise.resolve([]),
     ]);
     const row = rows.find((r) => r.day === today) ?? null;
+    // Unwell by their own logs: no "your body may be fighting something" about what they already know.
+    const sick = await sickSpell({ store, now }, today).catch(() => null);
     const due = [
       ...decide({ now, timeZone, source, settings, recoveryToday: row?.recovery?.value ?? null, lastSyncTs: sync.lastSyncTs, markers }),
       ...decideSmart({
@@ -79,7 +82,7 @@ export async function notifyAfterRun(store: Store, timeZone: string, now = Math.
         source,
         settings,
         ...strainOf(row),
-        monitor: monitorState(row?.health_monitor),
+        monitor: sick ? null : monitorState(row?.health_monitor),
         monitorBefore: monitorBefore(rows, today),
         reports: reports.map((r) => r.data),
         markers,

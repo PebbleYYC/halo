@@ -13,7 +13,8 @@ import { dayHref } from "@/lib/day";
 import { alpha } from "@/lib/utils";
 import { isDashboardKey, type EnergyBankVM, type HomeVM, type KeyStat } from "@/queries";
 import { nutritionOn } from "@/queries/food";
-import { useQuery } from "@/state/app";
+import { useApp, useQuery } from "@/state/app";
+import { markBetter } from "@/queries/sick";
 import { PatternsCard } from "./PatternsCard";
 import { contentKey, useDismissed } from "@/lib/dismissed";
 import { SwipeAway } from "@/ui/motion/SwipeAway";
@@ -100,6 +101,7 @@ export function TopSlot({ vm, timeZone, at, go }: SlotProps) {
       <RiseEach>
         <TodayHero key="hero" vm={vm} at={at} go={go} asleepMin={data?.asleepMin ?? null} />
         {vm.phone && vm.dials.reason && <NoBandLine key="noband" reason={vm.dials.reason.reason} />}
+        {vm.sick && <SickCard key="sick" sick={vm.sick} day={vm.day} />}
         {vm.monitorAlert && <MonitorAlert key="monitor" alert={vm.monitorAlert} today={vm.isToday} onOpen={() => go(at("/health/monitor"))} />}
         {insights.length > 0 && (
           // Keyed by the set, so a refresh or a swipe with fewer cards never leaves the carousel past the end.
@@ -163,6 +165,30 @@ function PhoneActivity({ stats, day, today, open }: { stats: KeyStat[]; day: str
         <StatCard key={s.key} s={s} series={null} day={day} today={today} open={open} order={i} />
       ))}
     </View>
+  );
+}
+
+/**
+ * Unwell, by the owner's own logs: Today says so plainly, instead of guessing at it from the vitals, and says what that
+ * changes. "I'm better" ends it until the next illness is logged.
+ */
+function SickCard({ sick, day }: { sick: NonNullable<HomeVM["sick"]>; day: string }) {
+  const calm = useCalm();
+  const app = useApp();
+  const what = sick.symptoms ? `${sick.symptoms[0].toUpperCase()}${sick.symptoms.slice(1)} ${sick.since}.` : `Unwell ${sick.since}.`;
+  return (
+    <HomeCard
+      tint="rose"
+      icon={Thermometer}
+      title="You’re unwell"
+      subtitle={`${what} A lower HRV is expected while you’re sick, so Halo’s advice is rest until you feel better.`}
+      subtitleColor={calm.ink}
+      gap={10}
+    >
+      <View style={{ alignSelf: "flex-start" }}>
+        <PillAction label="I’m better" onPress={() => void markBetter(day).then(() => app.dataChanged())} />
+      </View>
+    </HomeCard>
   );
 }
 
