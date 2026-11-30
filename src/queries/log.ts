@@ -99,13 +99,19 @@ export const SEVERITIES = [
 ] as const;
 export type Severity = (typeof SEVERITIES)[number][0];
 
-/** A short list from Google's symptom enum. `cycle` ones show on female profiles only. */
+/**
+ * A short list from Google's symptom enum. `cycle` ones show on female profiles only.
+ * Congestion, sore throat and allergies aren't in that enum, so Halo keeps its own keys for them.
+ */
 export const SYMPTOMS = [
   ["HEADACHE", "Headache", false],
   ["FATIGUE", "Fatigue", false],
   ["SICK", "Feeling sick", false],
   ["FEVER", "Fever", false],
   ["COUGH", "Cough", false],
+  ["CONGESTION", "Congestion", false],
+  ["SORE_THROAT", "Sore throat", false],
+  ["ALLERGIES", "Allergies", false],
   ["NAUSEA", "Nausea", false],
   ["DIZZINESS", "Dizziness", false],
   ["BRAIN_FOG", "Brain fog", false],

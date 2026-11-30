@@ -29,6 +29,10 @@ describe("parseLog", () => {
     expect(out).toContainEqual({ kind: "symptoms", symptoms: ["HEADACHE"], headache: "MODERATE", at: "2026-11-18T22:00" });
   });
 
+  it("cold and allergy symptoms", () => {
+    expect(p("stuffy nose, sore throat and allergies")).toEqual([{ kind: "symptoms", symptoms: ["CONGESTION", "SORE_THROAT", "ALLERGIES"], at: "2026-11-19T23:00" }]);
+  });
+
   it("water, weight and blood oxygen", () => {
     expect(p("500 ml water")).toEqual([{ kind: "water", ml: 500, at: "2026-11-19T23:00" }]);
     expect(p("2 glasses of water")[0]).toMatchObject({ kind: "water", ml: 500 });
