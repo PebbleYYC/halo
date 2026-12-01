@@ -121,7 +121,14 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
       reason: firstReason ? { reason: firstReason.reason!, ...(firstReason.nightsLeft !== undefined && { nightsLeft: firstReason.nightsLeft }) } : null,
     },
     // Unwell and saying so: Today says that instead of guessing at it from the vitals.
-    sick: sick ? { since: sinceText(sick.since, day), symptoms: symptomList(sick) } : null,
+    sick: sick
+      ? {
+          since: sinceText(sick.since, day),
+          symptoms: symptomList(sick),
+          // What it is from, newest first, so a symptom that looks wrong can be found and deleted in the Journal.
+          logs: sick.logs.slice(0, 12).map((l) => ({ when: logWhen(l.day, l.ts, ctx.timeZone), what: l.symptoms.length ? l.symptoms.join(", ") : "Illness (check-in)" })),
+        }
+      : null,
     monitorAlert: sick ? null : monitorAlert(row),
     monitor: monitorSummary(row, isToday),
     stress: stressNow(row, isToday),
@@ -147,6 +154,13 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
       return { day: d, strain: scored ? toStrain(e) : null, recovery: finite(rec) ? rec : null };
     }),
   };
+}
+
+/** "Sat Nov 15, 09:12", or the day alone for a check-in answer. */
+function logWhen(day: string, ts: number | null, tz: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  const date = `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].at(d.getUTCDay())} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].at(d.getUTCMonth())} ${d.getUTCDate()}`;
+  return ts == null ? date : `${date}, ${clock(ts * 1000, tz)}`;
 }
 
 /** "since today", "since yesterday", "since Thursday", "since Nov 20". */
