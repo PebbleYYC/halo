@@ -254,7 +254,7 @@ export const NightHeart = React.memo(function NightHeart({ hr, stages, timeZone,
                   if (r.stage !== selected) haptic.select();
                   setSelected(r.stage);
                 }}
-                accessibilityLabel={`${ROW_LABEL[r.stage]}, ${durationWords(r.minutes)}, ${Math.round(r.pct)} percent of the night. Typical ${r.typical[0]} to ${r.typical[1]} percent, ${status}`}
+                accessibilityLabel={`${ROW_LABEL[r.stage]}, ${hmm(r.minutes)}, ${Math.round(r.pct)} percent of the night. Typical ${r.typical[0]} to ${r.typical[1]} percent, ${status}`}
               >
                 <StageTrack pct={r.pct} typical={r.typical} fill={color(r.stage)} index={i} />
               </ListRow>
