@@ -2,7 +2,7 @@
 // goes by, the day against its Strain Target in a line, a night's dates as Apple Health writes them, and a daily series
 // from the chart explorer's query cut to end on the day a screen shows.
 import { DAY, formatDay, formatValue } from "@/lib/format";
-import { localDay } from "@/lib/time";
+import { addDays, localDay } from "@/lib/time";
 import type { ChartSeriesVM } from "@/queries/chart";
 import type { TrendPoint } from "@/ui/components/TrendChart";
 
@@ -26,6 +26,29 @@ export function nightDates(bed: number, wake: number, timeZone: string): string 
   if (from === to) return formatDay(to, DAY.monthDay);
   if (from.slice(0, 7) === to.slice(0, 7)) return `${formatDay(from, DAY.monthDay)}–${Number(to.slice(8))}`;
   return `${formatDay(from, DAY.monthDay)} – ${formatDay(to, DAY.monthDay)}`;
+}
+
+/** The night from `day` into the next, as nightDates writes it: "Nov 27–28", "Sep 30 – Oct 1". */
+export function nightFrom(day: string): string {
+  const to = addDays(day, 1);
+  if (day.slice(0, 7) === to.slice(0, 7)) return `${formatDay(day, DAY.monthDay)}–${Number(to.slice(8))}`;
+  return `${formatDay(day, DAY.monthDay)} – ${formatDay(to, DAY.monthDay)}`;
+}
+
+/**
+ * Sleep's two titles that name a night: the insight on the night that ended on `day`, the planner on the night after it.
+ * Today keeps "last night" and "tonight"; a past day names its nights by date, so they don't speak of tonight.
+ */
+export function sleepTitles(day: string, isToday: boolean): { insight: string; planner: string } {
+  if (isToday) return { insight: "Last night’s sleep", planner: "Tonight’s sleep" };
+  return { insight: `Sleep, ${nightFrom(addDays(day, -1))}`, planner: `Sleep, ${nightFrom(day)}` };
+}
+
+/** The planner's footer: the night's need and the minutes each bedtime leaves to fall asleep, in the past on a past day. */
+export function plannerFooter(need: string, latencyMin: number, isToday: boolean): string {
+  const lead = isToday ? `You need ${need} tonight.` : `You needed ${need} that night.`;
+  if (latencyMin < 1) return lead;
+  return `${lead} Each bedtime ${isToday ? "allows" : "allowed"} ${Math.round(latencyMin)} min to fall asleep.`;
 }
 
 /** A daily series from the chart explorer's query as a trend's points, ending on `day` (a year at most). */

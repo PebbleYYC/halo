@@ -1,7 +1,7 @@
 // The detail screens' pure helpers (lines.ts): Strain's band words, the target line, a night's dates and the cut of a
 // daily series to the day a screen shows.
 import { describe, expect, it } from "vitest";
-import { nightDates, seriesPoints, strainWord, targetLine } from "./lines";
+import { nightDates, nightFrom, plannerFooter, seriesPoints, sleepTitles, strainWord, targetLine } from "./lines";
 
 describe("strainWord", () => {
   it("names the four bands at their edges, after rounding to the tenth shown", () => {
@@ -65,5 +65,23 @@ describe("seriesPoints", () => {
     expect(out).toHaveLength(365);
     expect(out[0]).toEqual({ date: "d035", value: 35, provisional: false });
     expect(out[364].value).toBe(399);
+  });
+});
+
+describe("Sleep's night titles and planner footer", () => {
+  it("keep last night and tonight on today", () => {
+    expect(sleepTitles("2026-11-28", true)).toEqual({ insight: "Last night’s sleep", planner: "Tonight’s sleep" });
+    expect(plannerFooter("8 h", 12.4, true)).toBe("You need 8 h tonight. Each bedtime allows 12 min to fall asleep.");
+    expect(plannerFooter("8 h", 0, true)).toBe("You need 8 h tonight.");
+  });
+
+  it("name a past day's nights by date and speak in the past", () => {
+    expect(sleepTitles("2026-11-28", false)).toEqual({ insight: "Sleep, Nov 27–28", planner: "Sleep, Nov 28–29" });
+    expect(plannerFooter("7 h 30 min", 15, false)).toBe("You needed 7 h 30 min that night. Each bedtime allowed 15 min to fall asleep.");
+  });
+
+  it("write a night across months in full", () => {
+    expect(nightFrom("2026-09-30")).toBe("Sep 30 – Oct 1");
+    expect(sleepTitles("2026-10-01", false).insight).toBe("Sleep, Sep 30 – Oct 1");
   });
 });
