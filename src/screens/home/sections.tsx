@@ -175,6 +175,7 @@ function PhoneActivity({ stats, day, today, open }: { stats: KeyStat[]; day: str
 function SickCard({ sick, day }: { sick: NonNullable<HomeVM["sick"]>; day: string }) {
   const calm = useCalm();
   const app = useApp();
+  const [open, setOpen] = React.useState(false);
   const what = sick.symptoms ? `${sick.symptoms[0].toUpperCase()}${sick.symptoms.slice(1)} ${sick.since}.` : `Unwell ${sick.since}.`;
   return (
     <HomeCard
@@ -185,8 +186,21 @@ function SickCard({ sick, day }: { sick: NonNullable<HomeVM["sick"]>; day: strin
       subtitleColor={calm.ink}
       gap={10}
     >
-      <View style={{ alignSelf: "flex-start" }}>
+      {open && (
+        <View accessibilityLabel="Logs behind this" style={{ gap: 4 }}>
+          {sick.logs.map((l, i) => (
+            <Txt key={`${l.when}-${i}`} size={14} lineHeight={19} style={{ color: calm.sub }}>
+              {`${l.when}: ${l.what}`}
+            </Txt>
+          ))}
+          <Txt size={13} lineHeight={18} style={{ color: calm.faint }}>
+            Delete a wrong one from that day in the Journal.
+          </Txt>
+        </View>
+      )}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
         <PillAction label="I’m better" onPress={() => void markBetter(day).then(() => app.dataChanged())} />
+        {sick.logs.length > 0 && <PillAction label={open ? "Hide logs" : "From your logs"} onPress={() => setOpen((o) => !o)} />}
       </View>
     </HomeCard>
   );
