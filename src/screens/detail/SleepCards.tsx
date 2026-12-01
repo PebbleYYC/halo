@@ -8,7 +8,7 @@ import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Line, Path } from "react-native-svg";
 import { deltaTone } from "@/lib/bands";
-import { clock, hmm } from "@/lib/format";
+import { clock, durationWords, hmm, signedDurationWords } from "@/lib/format";
 import { alpha } from "@/lib/utils";
 import type { KeyStat, SleepVM } from "@/queries";
 import { DeltaMark, InfoButton, ReasonPlaceholder, Txt, useTheme } from "@/ui";
@@ -53,7 +53,7 @@ function Headline({ value, stat }: { value: number; stat?: KeyStat }) {
 }
 
 /** A coloured dot, a name and a right-aligned value: the legend under a bar, as an inset list's rows. */
-function Legend({ rows }: { rows: { swatch: string; label: string; value: string }[] }) {
+function Legend({ rows }: { rows: { swatch: string; label: string; value: string; spoken: string }[] }) {
   const c = useCalm();
   return (
     <View style={{ marginTop: 14, borderTopWidth: 0.5, borderTopColor: c.line }}>
@@ -61,7 +61,7 @@ function Legend({ rows }: { rows: { swatch: string; label: string; value: string
         <View
           key={r.label}
           accessible
-          accessibilityLabel={`${r.label} ${r.value}`}
+          accessibilityLabel={`${r.label} ${r.spoken}`}
           style={[{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9 }, i > 0 && { borderTopWidth: 0.5, borderTopColor: c.line }]}
         >
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.swatch }} />
@@ -144,10 +144,10 @@ export function HoursVsNeed({ vm }: { vm: SleepVM }) {
       {!h.calibrating && (
         <Legend
           rows={[
-            { swatch: alpha(calm.ink, 0.55), label: "Healthy minimum", value: hmm(baselineMin) },
-            { swatch: c.strain, label: "Recent strain", value: signed(strainMin, "+") },
-            { swatch: alpha(calm.ink, 0.22), label: "Sleep debt", value: signed(debtMin, "+") },
-            ...(napMin > 0 ? [{ swatch: c.sleep, label: "Naps", value: signed(napMin, "−") }] : []),
+            { swatch: alpha(calm.ink, 0.55), label: "Healthy minimum", value: hmm(baselineMin), spoken: durationWords(baselineMin) },
+            { swatch: c.strain, label: "Recent strain", value: signed(strainMin, "+"), spoken: signedDurationWords(strainMin, "plus") },
+            { swatch: alpha(calm.ink, 0.22), label: "Sleep debt", value: signed(debtMin, "+"), spoken: signedDurationWords(debtMin, "plus") },
+            ...(napMin > 0 ? [{ swatch: c.sleep, label: "Naps", value: signed(napMin, "−"), spoken: signedDurationWords(napMin, "minus") }] : []),
           ]}
         />
       )}
