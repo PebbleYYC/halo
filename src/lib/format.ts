@@ -121,11 +121,6 @@ export function durationWords(minutes: number) {
   return r ? `${part(h, "hour")} ${part(r, "minute")}` : part(h, "hour");
 }
 
-/** A signed duration for a screen reader: "plus 24 minutes", "minus 1 hour". */
-export function signedDurationWords(minutes: number, sign: "plus" | "minus") {
-  return `${sign} ${durationWords(Math.abs(minutes))}`;
-}
-
 /** Relative age of a timestamp: "12 minutes ago", "3 hours ago". */
 export function ago(ms: number, now: number) {
   const min = Math.max(0, Math.round((now - ms) / 60000));
