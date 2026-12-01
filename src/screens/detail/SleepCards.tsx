@@ -17,6 +17,7 @@ import { font, TABULAR } from "@/ui/fonts";
 import { Caption, Num, Sentence } from "./calmKit";
 import { TONIGHT_INFO } from "./info";
 import { ListGroup, ListRow, useGrowIn } from "./ios";
+import { plannerFooter, sleepTitles } from "./lines";
 
 const BAR = 12;
 const signed = (min: number, sign: "+" | "−") => `${sign}${hmm(Math.abs(min))}`;
@@ -320,19 +321,20 @@ function Label({ top, text }: { top: number; text: string }) {
 export function Planner({ vm, timeZone }: { vm: SleepVM; timeZone: string }) {
   const calm = useCalm();
   const m = vm.planner;
-  const info = <InfoButton info={TONIGHT_INFO} label="Tonight’s sleep" variant="card" />;
+  const title = sleepTitles(vm.day, vm.isToday).planner;
+  const info = <InfoButton info={TONIGHT_INFO} label={title} variant="card" />;
   if (m.value === null)
     return (
-      <ListGroup title="Tonight’s sleep" right={info} inset={16}>
+      <ListGroup title={title} right={info} inset={16}>
         <View style={{ padding: 16 }}>
           <ReasonPlaceholder reason={m.reason} nightsLeft={m.nightsLeft} size="md" copy={m.reason === "calibrating" ? "Sleep Planner needs 7 nights to learn your wake time." : undefined} />
         </View>
       </ListGroup>
     );
   const plan = m.value;
-  const footer = [`You need ${words(plan.needMin)} tonight.`, plan.latencyMin >= 1 ? `Each bedtime allows ${Math.round(plan.latencyMin)} min to fall asleep.` : null].filter(Boolean).join(" ");
+  const footer = plannerFooter(words(plan.needMin), plan.latencyMin, vm.isToday);
   return (
-    <ListGroup title="Tonight’s sleep" right={info} inset={16} footer={footer}>
+    <ListGroup title={title} right={info} inset={16} footer={footer}>
       {plan.plans.map((p) => (
         <ListRow key={p.label} label={p.label} detail={`${Math.round(p.share * 100)}% of need`} value={clock(p.bedtimeAt, timeZone)} bold valueColor={calm.tintInk.lavender} accessibilityLabel={`${p.label}, ${Math.round(p.share * 100)}% of need: bedtime ${clock(p.bedtimeAt, timeZone)}`} />
       ))}

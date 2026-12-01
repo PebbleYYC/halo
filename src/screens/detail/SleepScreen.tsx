@@ -23,7 +23,7 @@ import { SleepWeekCard } from "@/screens/home/calm";
 import { Anchor, DetailScreen, LoadError, useAnchors, type Anchors } from "./DetailScreen";
 import { SLEEP_INFO } from "./info";
 import { GlassSegmented, ListGroup } from "./ios";
-import { seriesPoints } from "./lines";
+import { seriesPoints, sleepTitles } from "./lines";
 import { useBack, useDayNav, useHashScroll, usePush, useRefresh } from "./nav";
 import { HoursVsNeed, Planner, SleepConsistency } from "./SleepCards";
 import { NightHeart, StagesCards, TimeAsleep } from "./SleepNight";
@@ -107,7 +107,7 @@ function nightSlots({ vm, day, today, timeZone, anchors, push, open, expandNight
   return {
     hero: <TimeAsleep hours={vm.hours} stages={vm.stages} performance={vm.performance} timeZone={timeZone} />,
     summary: <StagesCards stages={vm.stages} timeZone={timeZone} onExpand={expandNight} />,
-    insight: vm.insight ? <InsightCard title="Last night’s sleep" body={vm.insight} /> : null,
+    insight: vm.insight ? <InsightCard title={sleepTitles(day, vm.isToday).insight} body={vm.insight} /> : null,
     primary: <Performance vm={vm} link={link} />,
     secondary: [
       <NightHeart key="hr" hr={vm.nightHr} stages={vm.stages} timeZone={timeZone} onExpand={expandNight} />,
