@@ -15,7 +15,9 @@ export const ILLNESS_SYMPTOMS = new Set(["SICK", "FEVER", "COUGH", "CONGESTION",
 export const SICK_GRACE_DAYS = 2;
 const BETTER_KEY = "halo.sick.better";
 
-export type SickSpell = { since: string; last: string; symptoms: string[] };
+/** A log behind the illness: when, and what it said (the check-in's Illness answer has no symptoms). */
+export type SickLog = { day: string; ts: number | null; symptoms: string[] };
+export type SickSpell = { since: string; last: string; symptoms: string[]; logs: SickLog[] };
 
 const LABEL = new Map<string, string>(SYMPTOMS.map(([k, l]) => [k, l]));
 
@@ -23,8 +25,9 @@ const LABEL = new Map<string, string>(SYMPTOMS.map(([k, l]) => [k, l]));
  * The illness `day` falls in, from the symptom logs and the journal: the latest illness day at most two days back
  * (and after any "I'm better"), back to where a gap of more than two days begins. Null when well.
  */
-export function sickSpellFrom(entries: readonly Pick<LoggedEntryRow, "type" | "day" | "data">[], journal: readonly JournalEntry[], day: string, betterDay: string | null): SickSpell | null {
+export function sickSpellFrom(entries: readonly (Pick<LoggedEntryRow, "type" | "day" | "data"> & { ts?: number })[], journal: readonly JournalEntry[], day: string, betterDay: string | null): SickSpell | null {
   const byDay = new Map<string, string[]>();
+  const logs: SickLog[] = [];
   const mark = (d: string, s: string | null) => {
     if (d > day) return;
     const list = byDay.get(d) ?? [];
@@ -36,9 +39,16 @@ export function sickSpellFrom(entries: readonly Pick<LoggedEntryRow, "type" | "d
     const list = (e.data as { symptoms?: unknown } | null)?.symptoms;
     if (!Array.isArray(list)) continue;
     const ill = list.filter((s): s is string => typeof s === "string" && ILLNESS_SYMPTOMS.has(s));
-    if (ill.length) for (const s of ill) mark(e.day, s);
+    if (ill.length) {
+      for (const s of ill) mark(e.day, s);
+      if (e.day <= day) logs.push({ day: e.day, ts: e.ts ?? null, symptoms: list.filter((s): s is string => typeof s === "string").map((s) => LABEL.get(s) ?? s) });
+    }
   }
-  for (const j of journal) if (j.tag === "illness" && j.value > 0) mark(j.day, null);
+  for (const j of journal)
+    if (j.tag === "illness" && j.value > 0) {
+      mark(j.day, null);
+      if (j.day <= day) logs.push({ day: j.day, ts: null, symptoms: [] });
+    }
   const days = [...byDay.keys()].sort();
   const last = days.at(-1);
   if (!last || last < addDays(day, -SICK_GRACE_DAYS)) return null;
@@ -55,7 +65,8 @@ export function sickSpellFrom(entries: readonly Pick<LoggedEntryRow, "type" | "d
   const count = new Map<string, number>();
   for (const d of days) if (d >= since && d >= recent) for (const s of byDay.get(d)!) count.set(s, (count.get(s) ?? 0) + 1);
   const symptoms = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => (LABEL.get(s) ?? s).toLowerCase());
-  return { since, last, symptoms };
+  const shown = logs.filter((l) => l.day >= since).sort((a, b) => (b.day === a.day ? (b.ts ?? 0) - (a.ts ?? 0) : b.day < a.day ? -1 : 1));
+  return { since, last, symptoms, logs: shown };
 }
 
 /** Today's illness, if any. */
