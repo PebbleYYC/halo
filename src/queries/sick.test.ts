@@ -32,3 +32,13 @@ describe("named symptoms", () => {
     expect(s?.symptoms).toEqual(["cough", "congestion"]);
   });
 });
+
+describe("logs behind it", () => {
+  it("lists each illness log in the spell, newest first, with everything it said", () => {
+    const s = sickSpellFrom([{ ...sym("2026-11-28", "COUGH", "HEADACHE"), ts: 100 }, { ...sym("2026-11-29", "CONGESTION"), ts: 200 }], [], "2026-11-30", null);
+    expect(s?.logs).toEqual([
+      { day: "2026-11-29", ts: 200, symptoms: ["Congestion"] },
+      { day: "2026-11-28", ts: 100, symptoms: ["Cough", "Headache"] },
+    ]);
+  });
+});
