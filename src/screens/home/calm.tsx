@@ -375,7 +375,7 @@ export function SleepWeekCard({ day, goalMin }: { day: string; goalMin: number }
                 {String(t.h)}
               </Txt>
               <Txt size={16} lineHeight={20} weight={600} style={{ color: c.sub }}>
-                hr
+                h
               </Txt>
               <Txt size={32} lineHeight={38} style={[font.numberAt(32), { color: c.ink, marginLeft: 4 }]}>
                 {String(t.m)}
