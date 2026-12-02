@@ -28,6 +28,11 @@ describe("targetLine", () => {
     expect(targetLine(15, t)).toBe("Inside today’s Strain Target.");
     expect(targetLine(15.1, t)).toBe("Past today’s Strain Target: prioritise sleep tonight.");
   });
+  it("speaks of that day on a past day, with no advice for tonight", () => {
+    expect(targetLine(8.5, t, false)).toBe("3.5 below that day’s Strain Target of 12.0 to 15.0.");
+    expect(targetLine(13, t, false)).toBe("Inside that day’s Strain Target.");
+    expect(targetLine(15.1, t, false)).toBe("Past that day’s Strain Target.");
+  });
 });
 
 describe("nightDates", () => {
