@@ -322,14 +322,19 @@ class SqliteStore implements Store {
   async putHr(samples: HrSample[]) {
     await this.putSamples("hr_days", samples.map((s) => ({ ts: s.ts, v: s.bpm })));
   }
+  async replaceHr(lo: number, hi: number, samples: HrSample[]) {
+    await this.putSamples("hr_days", samples.map((s) => ({ ts: s.ts, v: s.bpm })), { lo, hi });
+  }
   async putSteps(minutes: StepsMinute[]) {
     await this.putSamples("steps_days", minutes);
   }
 
   /** Merges samples into their UTC-day buckets, replacing by ts, in one transaction. */
-  private async putSamples(table: "hr_days" | "steps_days", samples: { ts: number; v: number }[]) {
-    if (!samples.length) return;
+  private async putSamples(table: "hr_days" | "steps_days", samples: { ts: number; v: number }[], clear?: { lo: number; hi: number }) {
+    if (!samples.length && !clear) return;
     const byBucket = new Map<number, { ts: number; v: number }[]>();
+    // Buckets the cleared span touches are rewritten even with nothing new in them.
+    if (clear) for (let b = bucketOf(clear.lo); b <= bucketOf(Math.max(clear.lo, clear.hi - 1)); b++) byBucket.set(b, []);
     for (const s of samples) {
       const b = bucketOf(s.ts);
       const list = byBucket.get(b);
@@ -344,7 +349,11 @@ class SqliteStore implements Store {
         if (r) {
           const offsets = JSON.parse(r.offsets) as number[];
           const vals = JSON.parse(r.vals) as number[];
-          for (let i = 0; i < offsets.length; i++) merged.set(base + offsets[i], vals[i]);
+          for (let i = 0; i < offsets.length; i++) {
+            const ts = base + offsets[i];
+            if (clear && ts >= clear.lo && ts < clear.hi) continue;
+            merged.set(ts, vals[i]);
+          }
         }
         // A day of 1 Hz heart rate is tens of thousands of entries to parse, merge, sort and print: let a frame in
         // between (src/lib/yield.ts).

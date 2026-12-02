@@ -22,6 +22,8 @@ export interface Store {
   upsertExercises(rows: Exercise[]): Promise<void>;
   /** Samples are keyed by ts; re-imports overwrite. */
   putHr(samples: HrSample[]): Promise<void>;
+  /** Replaces every stored heart-rate sample in [lo, hi) with `samples` (a better source for that span). */
+  replaceHr(lo: number, hi: number, samples: HrSample[]): Promise<void>;
   putSteps(minutes: StepsMinute[]): Promise<void>;
   upsertDailyValues(rows: DailyValue[]): Promise<void>;
   setJournal(entry: JournalEntry): Promise<void>;
