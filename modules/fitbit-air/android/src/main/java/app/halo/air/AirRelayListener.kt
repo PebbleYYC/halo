@@ -4,8 +4,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -22,13 +20,10 @@ import java.util.Calendar
  * message text is never read past the sender's name and never stored.
  */
 class AirRelayListener : NotificationListenerService() {
-  private val main = Handler(Looper.getMainLooper())
   private val alerted = LinkedHashMap<String, Long>()
   private val lastByApp = HashMap<String, Long>()
-  private var busy = false
   /** The ringing call's notification key, while the band rings for it. */
   private var ringing: String? = null
-  private var ringStarted = 0L
 
   override fun onNotificationPosted(sbn: StatusBarNotification) {
     try {
@@ -93,13 +88,12 @@ class AirRelayListener : NotificationListenerService() {
     val t = System.currentTimeMillis()
     // One buzz per burst from an app; never over a ringing call.
     if (t - (lastByApp[sbn.packageName] ?: 0L) < BURST_MS) return
-    if (ringing != null || busy) return log(sbn, from, kind, "busy")
+    if (ringing != null) return log(sbn, from, kind, "busy")
     lastByApp[sbn.packageName] = t
-    busy = true
     log(sbn, from, kind, null)
-    AirHost.call(applicationContext, if (own) "vibrate" else "tap", null) { r ->
-      busy = false
-      r.exceptionOrNull()?.let { Log.w(TAG, "buzz failed: ${it.message}") }
+    // Queued, spaced and deduped by the library's dispatcher; the same post twice is one buzz.
+    AirHost.buzz(applicationContext, sbn.packageName, "${sbn.key}|${sbn.postTime}", twice = own) { status ->
+      if (status != "COMPLETED") Log.w(TAG, "buzz: $status")
     }
   }
 
@@ -112,28 +106,24 @@ class AirRelayListener : NotificationListenerService() {
     return n.fullScreenIntent != null && n.extras?.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) != true
   }
 
+  /**
+   * The library's ring: one secure session, a pulse about every [RING_GAP_MS], until the call stops ringing or a
+   * minute passes. (Tapping once a second could never ring: each tap set up and tore down its own session, so every
+   * pulse after the first found the Air still busy.)
+   */
   private fun startRinging(key: String) {
     stopRinging()
     ringing = key
-    ringStarted = System.currentTimeMillis()
-    AirHost.call(applicationContext, "keepLinkWarm", mapOf("enabled" to true)) { ring(key) }
-  }
-
-  /** One pulse, then the next a second after it lands, while this call still rings (a minute at most). */
-  private fun ring(key: String) {
-    if (ringing != key) return
-    if (System.currentTimeMillis() - ringStarted > RING_MAX_MS) return stopRinging()
-    AirHost.call(applicationContext, "tap", null) { r ->
+    AirHost.ring(applicationContext, RING_GAP_MS) { r ->
       r.exceptionOrNull()?.let { Log.w(TAG, "ring failed: ${it.message}") }
-      main.postDelayed({ ring(key) }, RING_GAP_MS)
+      if (ringing == key) ringing = null
     }
   }
 
   private fun stopRinging() {
     if (ringing == null) return
     ringing = null
-    // Let Google Health have the band back.
-    AirHost.call(applicationContext, "keepLinkWarm", mapOf("enabled" to false)) {}
+    AirHost.stopRing()
   }
 
   private fun log(sbn: StatusBarNotification, from: String, kind: String, why: String?) {
@@ -152,8 +142,7 @@ class AirRelayListener : NotificationListenerService() {
     private const val TAG = "HaloAirRelay"
     /** Messages from one app inside this window are one buzz. */
     private const val BURST_MS = 15_000L
-    private const val RING_GAP_MS = 1_000L
-    private const val RING_MAX_MS = 60_000L
+    private const val RING_GAP_MS = 700L
     /** Never worth a buzz: promotions, suggestions, status and progress, likes and other social updates. */
     private val SKIP = setOf(
       Notification.CATEGORY_PROMO, Notification.CATEGORY_RECOMMENDATION, Notification.CATEGORY_STATUS,
