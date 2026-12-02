@@ -107,7 +107,7 @@ function StrainView({ tab = false }: { tab?: boolean }) {
   return (
     <DetailScreen
       {...common}
-      hero={<ScoreHero variant="strain" value={s.value} reason={s.reason} target={t ? [t.low, t.high] : null} extraTags={vm.soFar && s.value !== null ? ["so_far"] : undefined} sentence={targetLine(s.value, t)} />}
+      hero={<ScoreHero variant="strain" value={s.value} reason={s.reason} target={t ? [t.low, t.high] : null} extraTags={vm.soFar && s.value !== null ? ["so_far"] : undefined} sentence={targetLine(s.value, t, vm.isToday)} />}
       summary={
         <ListGroup footer="Each part against your prior 30 days: green better, orange worse.">
           <TargetRow vm={vm} />
