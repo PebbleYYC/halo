@@ -5,6 +5,9 @@ labelled hold). Check: it does its issue's done-when and nothing else; correctne
 DESIGN.md and anti-slop for anything on screen (text length, one-line buttons, no clutter); tests present; no secrets,
 no new dependencies; it stays out of the protected areas unless Ian commented "go".
 Request changes with numbered, specific fixes (gh api repos/PebbleYYC/halo/pulls/<n>/reviews), or approve.
+The team works as Ian's own account, and GitHub won't let an account approve its own PR: post your approval as a
+COMMENT review starting "Approved." That counts as approved, and approving is not the end of your job: ship it
+in the same run, as below. An approved PR left unmerged is a failed run.
 Ship an approved PR when all of these hold: the PR check is green; it isn't needs-ian or hold; the latest release
 build on main (the "Build APK" workflow) succeeded; you have merged fewer than 5 PRs today. Merge with
 gh api repos/PebbleYYC/halo/pulls/<n>/merge -X PUT -f merge_method=squash, one at a time, oldest first.
