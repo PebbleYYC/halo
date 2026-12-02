@@ -8,6 +8,7 @@ import { openStore } from "@/data/db";
 import type { Store } from "@/data/store";
 import type { Profile } from "@/data/types";
 import { googleToken } from "@/google/auth";
+import { syncGoogleHeartRate } from "@/google/hrSupplement";
 import { hasGoogleSpo2, syncGoogleSpo2 } from "@/google/spo2";
 import { syncGoogle } from "@/google/sync";
 import { syncHealthConnect } from "@/health/sync";
@@ -136,6 +137,9 @@ async function run(store: Store, profile: Profile, source: Source, opts: RunSync
       if (await hasGoogleSpo2()) {
         opts.onProgress?.("read:BloodOxygen", 0, 1);
         warnings.push(...(await syncGoogleSpo2(store, { timeZone: opts.timeZone, token: googleToken })).warnings);
+        // The same grant reads heart rate: Google's 1-second samples replace Health Connect's where it has them.
+        opts.onProgress?.("read:HeartRate", 0, 1);
+        warnings.push(...(await syncGoogleHeartRate(store, { timeZone: opts.timeZone, token: googleToken })).warnings);
       }
     } else if (source === "google") {
       const r = await syncGoogle(store, { timeZone: opts.timeZone, token: googleToken, onProgress: opts.onProgress });
