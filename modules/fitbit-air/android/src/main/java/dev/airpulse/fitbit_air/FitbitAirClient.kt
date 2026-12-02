@@ -2,7 +2,6 @@ package dev.airpulse.fitbit_air
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
@@ -24,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.os.ParcelUuid
+import android.util.Log
 import com.fitbit.goldengate.bindings.coap.CoapEndpoint
 import com.fitbit.goldengate.bindings.coap.data.Method
 import com.fitbit.goldengate.bindings.coap.data.OutgoingRequestBuilder
@@ -37,37 +37,33 @@ import com.fitbit.goldengate.bindings.node.NodeKey
 import com.fitbit.goldengate.bindings.stack.DtlsSocketNetifGattlink
 import com.fitbit.goldengate.bindings.stack.Stack
 import com.fitbit.goldengate.bindings.stack.StackEvent
-import io.flutter.embedding.engine.plugins.FlutterPlugin
-import io.flutter.embedding.engine.plugins.activity.ActivityAware
-import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
-import io.flutter.plugin.common.MethodCall
-import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.EventChannel
-import io.flutter.plugin.common.PluginRegistry.RequestPermissionsResultListener
 import io.reactivex.Single
 import io.reactivex.disposables.CompositeDisposable
 import java.util.ArrayDeque
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** Flutter bridge for the experimentally verified Fitbit Air haptic path. */
-class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
-    private lateinit var appContext: Context
-    private lateinit var channel: MethodChannel
-    private lateinit var heartRateChannel: EventChannel
-    private lateinit var deviceEventChannel: EventChannel
-    private lateinit var secureEventChannel: EventChannel
-    private var secureEvents: EventChannel.EventSink? = null
+/**
+ * The Fitbit Air, without Flutter: haptics, device reads, the warm link and
+ * the research streams. The Flutter plugin is a thin adapter over this class,
+ * and Android apps can use it directly.
+ *
+ * Call everything on the main thread; replies and events arrive there too.
+ * One operation runs at a time (others get `BUSY`). The client does not ask
+ * for permissions: request [requiredPermissions] first, or calls fail with
+ * `BLUETOOTH_PERMISSION`. Call [close] when done.
+ */
+internal class FitbitAirClient(context: Context) {
+    private var closed = false
+    private val appContext: Context = context.applicationContext
+    private var secureEvents: AirEventSink? = null
     private var secureCapture: AirSecureEventCapture? = null
     private var secureCaptureSeconds = 30
-    private var diagnosticEvents: EventChannel.EventSink? = null
+    @Volatile private var ringStopRequested = false
+    private var diagnosticEvents: AirEventSink? = null
     private var eventMonitor: AirEventMonitor? = null
-    private lateinit var finderChannel: EventChannel
     private var finder: AirFinder? = null
-    private var finderGeneration = 0
-    private lateinit var connectionChannel: EventChannel
     private var connectionWatcher: AirConnectionWatcher? = null
-    private lateinit var channelActivityChannel: EventChannel
     private var channelMonitor: AirChannelMonitor? = null
     private var warmLink: AirWarmLink? = null
     private var usingWarmLink = false
@@ -80,23 +76,10 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
     private var sessionRxPackets = 0
     private var warmSilenceCheck: Runnable? = null
     private var warmLinkFallback: String? = null
-    private var heartRateEvents: EventChannel.EventSink? = null
-    private var heartRateStreamGeneration = 0
-    private var activity: Activity? = null
-    private var activityBinding: ActivityPluginBinding? = null
-    private var pendingPermissionResult: MethodChannel.Result? = null
-    private var pendingAction: (() -> Unit)? = null
-    private val permissionListener = RequestPermissionsResultListener { requestCode, _, grantResults ->
-        if (requestCode != PERMISSION_REQUEST) return@RequestPermissionsResultListener false
-        val result = pendingPermissionResult
-        pendingPermissionResult = null
-        val action = pendingAction
-        pendingAction = null
-        if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) action?.invoke()
-        else result?.error("BLUETOOTH_PERMISSION", "Nearby devices permission is required.", null)
-        true
-    }
-    private var pendingResult: MethodChannel.Result? = null
+    /** Set when a command on the warm link got no reply; the link is replaced at cleanup. */
+    private var warmLinkUnresponsive = false
+    private var heartRateEvents: AirEventSink? = null
+    private var pendingResult: AirReply? = null
     private val transportOwner = Any()
     private val handler = Handler(Looper.getMainLooper())
     private var gatt: BluetoothGatt? = null
@@ -108,8 +91,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
     private val gattCallbacks = AirSessionCallbacks({ gatt }) { action -> handler.post { action() } }
     private val sessionCallbacks = AirSessionCallbacks({ endpoint }) { action -> handler.post { action() } }
     private val disposables = CompositeDisposable()
-    private val txQueue = ArrayDeque<ByteArray>()
-    private var writeInFlight = false
+    private val txQueue = AirTxQueue()
     private var sessionStarted = false
     private var timeout: Runnable? = null
     private var activeOperation: Operation? = null
@@ -127,367 +109,389 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
     private var holdTick: Runnable? = null
     private var channelHoldOutcome: String? = null
 
-    /** Halo: the method channel made in onAttachedToEngine, for app.halo.air.AirHost to call into. */
-    fun methodChannelForHost(): MethodChannel = channel
+    /** True while an operation or the device-event stream holds the transport. */
+    val isBusy: Boolean get() = pendingResult != null || diagnosticEvents != null
 
-    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        appContext = binding.applicationContext
-        channel = MethodChannel(binding.binaryMessenger, CHANNEL)
-        channel.setMethodCallHandler(this)
-        heartRateChannel = EventChannel(binding.binaryMessenger, "fitbit_air/heart_rate")
-        heartRateChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                val address = (arguments as? Map<*, *>)?.get("deviceId") as? String
-                if (address != null && !BluetoothAdapter.checkBluetoothAddress(address)) {
-                    events.error("INVALID_DEVICE", "Select a discovered heart-rate sensor first.", null)
-                    events.endOfStream()
-                    return
-                }
-                if (pendingResult != null || pendingPermissionResult != null || diagnosticEvents != null) {
-                    events.error("BUSY", "Another Bluetooth operation is running.", null)
-                    events.endOfStream()
-                    return
-                }
-                heartRateEvents = events
-                val generation = ++heartRateStreamGeneration
-                val streamResult = object : MethodChannel.Result {
-                    override fun success(result: Any?) { }
-                    override fun error(code: String, message: String?, details: Any?) {
-                        if (heartRateEvents === events) heartRateEvents = null
-                        events.error(code, message, details)
-                        events.endOfStream()
-                    }
-                    override fun notImplemented() = error("INTERNAL", "Heart-rate stream unavailable.", null)
-                }
-                withBluetoothPermission(streamResult) {
-                    if (generation == heartRateStreamGeneration && heartRateEvents === events) {
-                        startOperation(streamResult, Operation.ReadHeartRate, address)
-                    }
-                }
-            }
+    // Commands
 
-            override fun onCancel(arguments: Any?) {
-                heartRateStreamGeneration++
-                heartRateEvents = null
-                if (activeOperation == Operation.ReadHeartRate) {
-                    // Do not emit an error into a stream the consumer cancelled.
-                    pendingResult = null
-                    activeOperation = null
-                    closeTransport()
-                }
-            }
-        })
-        secureEventChannel = EventChannel(binding.binaryMessenger, "fitbit_air/secure_events")
-        secureEventChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                if (pendingResult != null || pendingPermissionResult != null || diagnosticEvents != null || secureEvents != null) {
-                    events.error("BUSY", "Another Bluetooth operation is running.", null)
-                    events.endOfStream()
-                    return
-                }
-                val requestedSeconds = (arguments as? Map<*, *>)?.get("durationSeconds") ?: 30
-                if (requestedSeconds !is Int || requestedSeconds !in 30..90) {
-                    events.error("INVALID_ARGUMENT", "durationSeconds must be an integer from 30 to 90.", null)
-                    events.endOfStream()
-                    return
-                }
-                secureCaptureSeconds = requestedSeconds
-                secureEvents = events
-                val reply = object : MethodChannel.Result {
-                    override fun success(result: Any?) {
-                        if (secureEvents === events) {
-                            events.success((result as Map<*, *>) + mapOf("kind" to "complete", "receivedAtMillis" to System.currentTimeMillis()))
-                            secureEvents = null
-                            events.endOfStream()
-                        }
-                    }
-                    override fun error(code: String, message: String?, details: Any?) {
-                        if (secureEvents === events) {
-                            secureEvents = null
-                            events.error(code, message, details)
-                            events.endOfStream()
-                        }
-                    }
-                    override fun notImplemented() = error("INTERNAL", "Secure event capture unavailable.", null)
-                }
-                withBluetoothPermission(reply) {
-                    if (secureEvents === events) startOperation(reply, Operation.CaptureSecureEvents)
-                }
-            }
-            override fun onCancel(arguments: Any?) {
-                secureEvents = null
-                if (activeOperation == Operation.CaptureSecureEvents) {
-                    pendingResult = null
-                    activeOperation = null
-                    closeTransport()
-                }
-            }
-        })
-        finderChannel = EventChannel(binding.binaryMessenger, "fitbit_air/finder")
-        finderChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                finder?.close()
-                finder = null
-                val generation = ++finderGeneration
-                withBluetoothPermission(streamPermissionResult(events)) {
-                    if (generation != finderGeneration) return@withBluetoothPermission
-                    val device = findBondedAir()
-                    if (device == null) {
-                        events.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.", null)
-                        events.endOfStream()
-                    } else {
-                        finder = AirFinder(appContext, device, events).also { it.start() }
-                    }
-                }
-            }
-            override fun onCancel(arguments: Any?) {
-                finderGeneration++
-                finder?.close()
-                finder = null
-            }
-        })
-        connectionChannel = EventChannel(binding.binaryMessenger, "fitbit_air/connection")
-        connectionChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                withBluetoothPermission(streamPermissionResult(events)) {
-                    val device = findBondedAir() ?: run {
-                        events.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.", null)
-                        events.endOfStream()
-                        return@withBluetoothPermission
-                    }
-                    connectionWatcher?.close()
-                    connectionWatcher = AirConnectionWatcher(appContext, device) { events.success(it) }
-                        .also { it.start() }
-                }
-            }
+    /** Recent transport cleanups and link recoveries, for bug reports. */
+    fun transportDiagnostics(): Map<String, Any> = AirTransportDiagnostics.snapshot()
 
-            override fun onCancel(arguments: Any?) {
-                connectionWatcher?.close()
-                connectionWatcher = null
-            }
-        })
-        channelActivityChannel = EventChannel(binding.binaryMessenger, "fitbit_air/channel_activity")
-        channelActivityChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                withBluetoothPermission(streamPermissionResult(events)) {
-                    val device = findBondedAir() ?: run {
-                        events.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.", null)
-                        events.endOfStream()
-                        return@withBluetoothPermission
-                    }
-                    channelMonitor?.close()
-                    val monitor = AirChannelMonitor(appContext, { events.success(it) }) { code, message ->
-                        events.error(code, message, null)
-                        events.endOfStream()
-                    }
-                    channelMonitor = monitor
-                    monitor.start(device)
-                }
-            }
-
-            override fun onCancel(arguments: Any?) {
-                channelMonitor?.close()
-                channelMonitor = null
-            }
-        })
-        deviceEventChannel = EventChannel(binding.binaryMessenger, "fitbit_air/device_events")
-        deviceEventChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                if (pendingResult != null || pendingPermissionResult != null || diagnosticEvents != null) {
-                    events.error("BUSY", "Another Bluetooth operation is running.", null)
-                    events.endOfStream()
-                    return
-                }
-                diagnosticEvents = events
-                val permissionResult = object : MethodChannel.Result {
-                    override fun success(result: Any?) { }
-                    override fun error(code: String, message: String?, details: Any?) {
-                        if (diagnosticEvents === events) {
-                            eventMonitor?.close()
-                            eventMonitor = null
-                            diagnosticEvents = null
-                            AirTransportLease.release(transportOwner)
-                        }
-                        events.error(code, message, details)
-                        events.endOfStream()
-                    }
-                    override fun notImplemented() = error("INTERNAL", "Diagnostic events unavailable.", null)
-                }
-                withBluetoothPermission(permissionResult) {
-                    if (diagnosticEvents !== events) return@withBluetoothPermission
-                    val device = findBondedAir()
-                    if (device == null) {
-                        permissionResult.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.", null)
-                    } else {
-                        if (!AirTransportLease.tryAcquire(transportOwner)) {
-                            permissionResult.error("BUSY", "Another Flutter engine owns the Bluetooth transport.", null)
-                            return@withBluetoothPermission
-                        }
-                        val monitor = AirEventMonitor(appContext, { event ->
-                            if (diagnosticEvents === events) events.success(event)
-                        }, { code, message -> permissionResult.error(code, message, null) })
-                        eventMonitor = monitor
-                        try {
-                            monitor.start(device)
-                        } catch (error: Exception) {
-                            permissionResult.error("EVENT_CONNECT", error.message ?: "Could not start diagnostic connection.", null)
-                        }
-                    }
-                }
-            }
-
-            override fun onCancel(arguments: Any?) {
-                val wasActive = diagnosticEvents != null
-                diagnosticEvents = null
-                eventMonitor?.close()
-                eventMonitor = null
-                if (wasActive) AirTransportLease.release(transportOwner)
-            }
-        })
+    /**
+     * Cancels the running operation. A ring stops (and restores); a haptic
+     * write that is being verified cannot be cancelled (`CANNOT_CANCEL_WRITE`).
+     */
+    fun cancelOperation(reply: AirReply) {
+        if (closed) return reply.error("CANCELLED", "Fitbit Air client is closed.")
+        if (diagnosticEvents != null) {
+            eventMonitor?.close()
+            eventMonitor = null
+            diagnosticEvents?.endOfStream()
+            diagnosticEvents = null
+            AirTransportLease.release(transportOwner)
+        }
+        if (activeOperation is Operation.Ring) {
+            // Cancelling a ring is stopping it; it then restores and finishes normally.
+            ringStopRequested = true
+            reply.success(null)
+            return
+        }
+        if (verifyingHapticWrite()) {
+            reply.error("CANNOT_CANCEL_WRITE", "Wait for the haptic write and verification to finish.")
+            return
+        }
+        finishError("CANCELLED", "Fitbit Air operation cancelled.")
+        reply.success(null)
     }
 
-    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        when (call.method) {
-            "transportDiagnostics" -> result.success(AirTransportDiagnostics.snapshot())
-            "cancelOperation" -> {
-                if (diagnosticEvents != null) {
+    private fun verifyingHapticWrite(): Boolean =
+        activeOperation == Operation.PreviewHaptic ||
+            activeOperation == Operation.SinglePulse || activeOperation is Operation.Tap ||
+            activeOperation is Operation.SetHapticIntensity
+
+    /** Heart-rate sensors nearby, scanned for 8 s: `{devices: [{deviceId, name, rssi}]}`. */
+    fun scanHeartRateDevices(reply: AirReply) = withBluetoothPermission(reply, needsScan = true) { startHeartRateScan(reply) }
+
+    /** One standard heart-rate measurement, from the Air or from [deviceId]. */
+    fun readHeartRate(deviceId: String?, reply: AirReply) = withBluetoothPermission(reply) {
+        if (deviceId != null && !BluetoothAdapter.checkBluetoothAddress(deviceId)) {
+            reply.error("INVALID_DEVICE", "Select a discovered heart-rate sensor first.")
+        } else startOperation(reply, Operation.ReadHeartRate, deviceId)
+    }
+
+    fun readDeviceInfo(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.ReadDeviceInfo) }
+
+    /** Whether a Fitbit Air is bonded to this phone (paired in Google Health). */
+    fun isAirPaired(reply: AirReply) = withBluetoothPermission(reply) { reply.success(findBondedAir() != null) }
+
+    /** Whether the paired Air is connected to this phone right now. */
+    fun isAirConnected(reply: AirReply) = withBluetoothPermission(reply) {
+        val device = findBondedAir()
+        reply.success(device != null && AirConnectionWatcher.isConnected(appContext, device))
+    }
+
+    fun vibrate(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.PreviewHaptic) }
+
+    fun getHapticIntensity(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.ReadHapticIntensity) }
+
+    /** [intensity] 2 (low) or 3 (high). */
+    fun setHapticIntensity(intensity: Int?, reply: AirReply) {
+        if (intensity !in INTENSITIES) {
+            reply.error("INVALID_INTENSITY", "Haptic intensity must be 2 (low) or 3 (high).")
+        } else withBluetoothPermission(reply) { startOperation(reply, Operation.SetHapticIntensity(intensity!!)) }
+    }
+
+    /**
+     * Keeps a listen-only link to the Air between commands, so commands skip
+     * connection setup. Google Health keeps syncing.
+     */
+    fun keepLinkWarm(enabled: Boolean, reply: AirReply) {
+        if (closed) return reply.error("CANCELLED", "Fitbit Air client is closed.")
+        if (!enabled) {
+            stopWarmLink()
+            reply.success(null)
+        } else withBluetoothPermission(reply) {
+            val device = findBondedAir()
+            if (device == null) {
+                reply.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.")
+            } else {
+                startWarmLink(device)
+                reply.success(null)
+            }
+        }
+    }
+
+    fun readBattery(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.ReadBattery) }
+
+    fun readSignalStrength(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.ReadSignalStrength) }
+
+    fun probeBatteryAccess(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.ProbeBatteryAccess) }
+
+    fun probeReadOnlyResources(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.ProbeReadOnlyResources) }
+
+    fun pulse(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.SinglePulse) }
+
+    /** One tap at [intensity] (2 or 3), or at the wearer's own strength when null. */
+    fun tap(intensity: Int?, reply: AirReply) {
+        if (intensity != null && intensity !in INTENSITIES) {
+            reply.error("INVALID_INTENSITY", "Haptic intensity must be 2 (low) or 3 (high).")
+        } else withBluetoothPermission(reply) { startOperation(reply, Operation.Tap(intensity)) }
+    }
+
+    /**
+     * Pulses inside one secure session every [gapMillis] until [stopRing],
+     * [cancelOperation], [maxMillis] or [pulses].
+     */
+    fun ring(intensity: Int?, gapMillis: Long = 700, maxMillis: Long = 45_000, pulses: Int? = null, reply: AirReply) {
+        when {
+            pulses != null && pulses !in 1..100 ->
+                reply.error("INVALID_PULSES", "A ring is 1-100 pulses, or unbounded.")
+            intensity != null && intensity !in INTENSITIES ->
+                reply.error("INVALID_INTENSITY", "Haptic intensity must be 2 (low) or 3 (high).")
+            gapMillis !in MIN_RING_GAP_MS..5_000L ->
+                reply.error("INVALID_GAP", "Pulses must be ${MIN_RING_GAP_MS}-5000 ms apart.")
+            maxMillis !in 1_000L..300_000L ->
+                reply.error("INVALID_DURATION", "A ring must last 1-300 seconds.")
+            else -> withBluetoothPermission(reply) {
+                ringStopRequested = false
+                startOperation(reply, Operation.Ring(intensity, gapMillis, maxMillis, pulses))
+            }
+        }
+    }
+
+    /**
+     * Stops the running ring; never refused, since the wearer is being
+     * buzzed. A stray stop must not end a later, unrelated ring.
+     */
+    fun stopRing() {
+        if (activeOperation is Operation.Ring) ringStopRequested = true
+    }
+
+    // Streams. Each listen replaces the previous listener of that stream.
+
+    /** Heart-rate measurements until [cancelHeartRate]. */
+    fun listenHeartRate(deviceId: String?, events: AirEventSink) {
+        if (deviceId != null && !BluetoothAdapter.checkBluetoothAddress(deviceId)) {
+            events.error("INVALID_DEVICE", "Select a discovered heart-rate sensor first.")
+            events.endOfStream()
+            return
+        }
+        if (isBusy) {
+            events.error("BUSY", "Another Bluetooth operation is running.")
+            events.endOfStream()
+            return
+        }
+        heartRateEvents = events
+        val streamResult = object : AirReply {
+            override fun success(value: Any?) { }
+            override fun error(code: String, message: String) {
+                if (heartRateEvents === events) heartRateEvents = null
+                events.error(code, message)
+                events.endOfStream()
+            }
+        }
+        withBluetoothPermission(streamResult) {
+            if (heartRateEvents === events) startOperation(streamResult, Operation.ReadHeartRate, deviceId)
+        }
+    }
+
+    fun cancelHeartRate() {
+        if (heartRateEvents == null) return
+        heartRateEvents = null
+        if (activeOperation == Operation.ReadHeartRate) {
+            // Do not emit an error into a stream the consumer cancelled.
+            pendingResult = null
+            activeOperation = null
+            closeTransport()
+        }
+    }
+
+    /** Secure device events for [durationSeconds] (30-90), then a summary. */
+    fun listenSecureEvents(durationSeconds: Any?, events: AirEventSink) {
+        if (isBusy || secureEvents != null) {
+            events.error("BUSY", "Another Bluetooth operation is running.")
+            events.endOfStream()
+            return
+        }
+        val requestedSeconds = durationSeconds ?: 30
+        if (requestedSeconds !is Int || requestedSeconds !in 30..90) {
+            events.error("INVALID_ARGUMENT", "durationSeconds must be an integer from 30 to 90.")
+            events.endOfStream()
+            return
+        }
+        secureCaptureSeconds = requestedSeconds
+        secureEvents = events
+        val reply = object : AirReply {
+            override fun success(value: Any?) {
+                if (secureEvents === events) {
+                    events.success((value as Map<*, *>) + mapOf("kind" to "complete", "receivedAtMillis" to System.currentTimeMillis()))
+                    secureEvents = null
+                    events.endOfStream()
+                }
+            }
+            override fun error(code: String, message: String) {
+                if (secureEvents === events) {
+                    secureEvents = null
+                    events.error(code, message)
+                    events.endOfStream()
+                }
+            }
+        }
+        withBluetoothPermission(reply) {
+            if (secureEvents === events) startOperation(reply, Operation.CaptureSecureEvents)
+        }
+    }
+
+    fun cancelSecureEvents() {
+        secureEvents = null
+        if (activeOperation == Operation.CaptureSecureEvents) {
+            pendingResult = null
+            activeOperation = null
+            closeTransport()
+        }
+    }
+
+    /** Proximity readings for finding the Air, until [cancelFinder]. */
+    fun listenFinder(events: AirEventSink) {
+        cancelFinder()
+        withBluetoothPermission(streamReply(events)) {
+            val device = findBondedAir()
+            if (device == null) {
+                events.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.")
+                events.endOfStream()
+            } else {
+                finder = AirFinder(appContext, device, events).also { it.start() }
+            }
+        }
+    }
+
+    fun cancelFinder() {
+        finder?.close()
+        finder = null
+    }
+
+    /** The Air's connection state, now and on every change, until [cancelConnection]. */
+    fun listenConnection(events: AirEventSink) {
+        withBluetoothPermission(streamReply(events)) {
+            val device = findBondedAir() ?: run {
+                events.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.")
+                events.endOfStream()
+                return@withBluetoothPermission
+            }
+            connectionWatcher?.close()
+            connectionWatcher = AirConnectionWatcher(appContext, device) { events.success(it) }
+                .also { it.start() }
+        }
+    }
+
+    fun cancelConnection() {
+        connectionWatcher?.close()
+        connectionWatcher = null
+    }
+
+    /** Google Health's traffic on the tracker channel, until [cancelChannelActivity]. */
+    fun listenChannelActivity(events: AirEventSink) {
+        withBluetoothPermission(streamReply(events)) {
+            val device = findBondedAir() ?: run {
+                events.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.")
+                events.endOfStream()
+                return@withBluetoothPermission
+            }
+            channelMonitor?.close()
+            val monitor = AirChannelMonitor(appContext, { events.success(it) }) { code, message ->
+                events.error(code, message)
+                events.endOfStream()
+            }
+            channelMonitor = monitor
+            monitor.start(device)
+        }
+    }
+
+    fun cancelChannelActivity() {
+        channelMonitor?.close()
+        channelMonitor = null
+    }
+
+    /** Standard device events over a connection of its own, until [cancelDeviceEvents]. */
+    fun listenDeviceEvents(events: AirEventSink) {
+        if (isBusy) {
+            events.error("BUSY", "Another Bluetooth operation is running.")
+            events.endOfStream()
+            return
+        }
+        diagnosticEvents = events
+        val failed = object : AirReply {
+            override fun success(value: Any?) { }
+            override fun error(code: String, message: String) {
+                if (diagnosticEvents === events) {
                     eventMonitor?.close()
                     eventMonitor = null
-                    diagnosticEvents?.endOfStream()
                     diagnosticEvents = null
                     AirTransportLease.release(transportOwner)
                 }
-                if (activeOperation == Operation.PreviewHaptic ||
-                    activeOperation == Operation.SinglePulse || activeOperation is Operation.Tap ||
-                    activeOperation is Operation.SetHapticIntensity) {
-                    result.error("CANNOT_CANCEL_WRITE", "Wait for the haptic write and verification to finish.", null)
-                    return
-                }
-                finishError("CANCELLED", "Fitbit Air operation cancelled.")
-                result.success(null)
+                events.error(code, message)
+                events.endOfStream()
             }
-            "scanHeartRateDevices" -> withBluetoothPermission(result, needsScan = true) { scanHeartRateDevices(result) }
-            "readHeartRate" -> withBluetoothPermission(result) {
-                val address = call.argument<String>("deviceId")
-                if (address != null && !BluetoothAdapter.checkBluetoothAddress(address)) {
-                    result.error("INVALID_DEVICE", "Select a discovered heart-rate sensor first.", null)
-                } else startOperation(result, Operation.ReadHeartRate, address)
-            }
-            "readDeviceInfo" -> withBluetoothPermission(result) {
-                startOperation(result, Operation.ReadDeviceInfo)
-            }
-            "isAirPaired" -> withBluetoothPermission(result) {
-                result.success(findBondedAir() != null)
-            }
-            "vibrate" -> withBluetoothPermission(result) {
-                startOperation(result, Operation.PreviewHaptic)
-            }
-            "getHapticIntensity" -> withBluetoothPermission(result) {
-                startOperation(result, Operation.ReadHapticIntensity)
-            }
-            "keepLinkWarm" -> {
-                val enabled = call.argument<Boolean>("enabled") == true
-                if (!enabled) {
-                    stopWarmLink()
-                    result.success(null)
-                } else withBluetoothPermission(result) {
-                    val device = findBondedAir()
-                    if (device == null) {
-                        result.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.", null)
-                    } else {
-                        startWarmLink(device)
-                        result.success(null)
-                    }
-                }
-            }
-            "readBattery" -> withBluetoothPermission(result) {
-                startOperation(result, Operation.ReadBattery)
-            }
-            "readSignalStrength" -> withBluetoothPermission(result) {
-                startOperation(result, Operation.ReadSignalStrength)
-            }
-            "isAirConnected" -> withBluetoothPermission(result) {
-                val device = findBondedAir()
-                result.success(device != null && AirConnectionWatcher.isConnected(appContext, device))
-            }
-            "probeBatteryAccess" -> withBluetoothPermission(result) {
-                startOperation(result, Operation.ProbeBatteryAccess)
-            }
-            "probeReadOnlyResources" -> withBluetoothPermission(result) {
-                startOperation(result, Operation.ProbeReadOnlyResources)
-            }
-            "setHapticIntensity" -> {
-                val intensity = call.argument<Int>("intensity")
-                if (intensity !in setOf(2, 3)) {
-                    result.error("INVALID_INTENSITY", "Haptic intensity must be 2 (low) or 3 (high).", null)
-                } else {
-                    withBluetoothPermission(result) {
-                        startOperation(result, Operation.SetHapticIntensity(intensity!!))
-                    }
-                }
-            }
-            "pulse" -> withBluetoothPermission(result) {
-                startOperation(result, Operation.SinglePulse)
-            }
-            "tap" -> {
-                val intensity = call.argument<Int>("intensity")
-                if (intensity != null && intensity !in setOf(2, 3)) {
-                    result.error("INVALID_INTENSITY", "Haptic intensity must be 2 (low) or 3 (high).", null)
-                } else {
-                    withBluetoothPermission(result) { startOperation(result, Operation.Tap(intensity)) }
-                }
-            }
-            else -> result.notImplemented()
         }
+        withBluetoothPermission(failed) {
+            if (diagnosticEvents !== events) return@withBluetoothPermission
+            val device = findBondedAir()
+            if (device == null) {
+                failed.error("AIR_NOT_FOUND", "Pair your Air in Google Health first.")
+            } else {
+                if (!AirTransportLease.tryAcquire(transportOwner)) {
+                    failed.error("BUSY", "Another Fitbit Air client owns the Bluetooth transport.")
+                    return@withBluetoothPermission
+                }
+                val monitor = AirEventMonitor(appContext, { event ->
+                    if (diagnosticEvents === events) events.success(event)
+                }, { code, message -> failed.error(code, message) })
+                eventMonitor = monitor
+                try {
+                    monitor.start(device)
+                } catch (error: Exception) {
+                    failed.error("EVENT_CONNECT", error.message ?: "Could not start diagnostic connection.")
+                }
+            }
+        }
+    }
+
+    fun cancelDeviceEvents() {
+        val wasActive = diagnosticEvents != null
+        diagnosticEvents = null
+        eventMonitor?.close()
+        eventMonitor = null
+        if (wasActive) AirTransportLease.release(transportOwner)
+    }
+
+    /** Ends every stream and operation and releases the transport and the warm link. */
+    fun close() {
+        if (closed) return
+        closed = true
+        cancelFinder()
+        cancelConnection()
+        cancelChannelActivity()
+        cancelDeviceEvents()
+        secureEvents = null
+        heartRateEvents = null
+        stopWarmLink(preserveBorrowed = true)
+        // An accepted write still needs verification/restoration and an existing
+        // channel handoff already owns its result. Both have bounded deadlines.
+        if (activeOperation is Operation.Ring) ringStopRequested = true
+        if (activeOperation is Operation.Ring || verifyingHapticWrite() || handoff != null) return
+        if (pendingResult != null) finishError("CANCELLED", "Fitbit Air client is closed.")
+        else closeTransport()
     }
 
     /** Reports permission failures of a passive stream as stream errors. */
-    private fun streamPermissionResult(events: EventChannel.EventSink) = object : MethodChannel.Result {
-        override fun success(result: Any?) { }
-        override fun error(code: String, message: String?, details: Any?) {
-            events.error(code, message, details)
+    private fun streamReply(events: AirEventSink) = object : AirReply {
+        override fun success(value: Any?) { }
+        override fun error(code: String, message: String) {
+            events.error(code, message)
             events.endOfStream()
         }
-        override fun notImplemented() = error("INTERNAL", "Stream unavailable.", null)
     }
 
-    private fun withBluetoothPermission(result: MethodChannel.Result, needsScan: Boolean = false, action: () -> Unit) {
-        val permissions = if (Build.VERSION.SDK_INT >= 31) {
-            if (needsScan) arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
-            else arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
-        } else if (needsScan) arrayOf(Manifest.permission.ACCESS_FINE_LOCATION) else emptyArray()
-        if (permissions.all { appContext.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
-            action()
-            return
-        }
-        val host = activity
-        if (host == null) {
-            result.error("NO_ACTIVITY", "Attach the Flutter view before calling Fitbit Air.", null)
-            return
-        }
-        if (pendingPermissionResult != null) {
-            result.error("BUSY", "A Bluetooth permission request is already pending.", null)
-            return
-        }
-        pendingPermissionResult = result
-        pendingAction = action
-        host.requestPermissions(permissions, PERMISSION_REQUEST)
+    private fun withBluetoothPermission(reply: AirReply, needsScan: Boolean = false, action: () -> Unit) {
+        if (closed) reply.error("CANCELLED", "Fitbit Air client is closed.")
+        else if (hasPermissions(appContext, needsScan)) action()
+        else reply.error("BLUETOOTH_PERMISSION", "Nearby devices permission is required.")
     }
 
     @SuppressLint("MissingPermission")
-    private fun scanHeartRateDevices(result: MethodChannel.Result) {
+    private fun startHeartRateScan(result: AirReply) {
         if (pendingResult != null || diagnosticEvents != null) {
-            result.error("BUSY", "A Fitbit Air operation is already running.", null)
+            result.error("BUSY", "A Fitbit Air operation is already running.")
             return
         }
         val manager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val scanner = manager.adapter?.bluetoothLeScanner
         if (scanner == null) {
-            result.error("BLUETOOTH_OFF", "Enable Bluetooth before scanning.", null)
+            result.error("BLUETOOTH_OFF", "Enable Bluetooth before scanning.")
             return
         }
         if (!AirTransportLease.tryAcquire(transportOwner)) {
-            result.error("BUSY", "Another Flutter engine owns the Bluetooth transport.", null)
+            result.error("BUSY", "Another Fitbit Air client owns the Bluetooth transport.")
             return
         }
         pendingResult = result
@@ -531,9 +535,9 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
     }
 
     @SuppressLint("MissingPermission")
-    private fun startOperation(result: MethodChannel.Result, operation: Operation, deviceId: String? = null) {
+    private fun startOperation(result: AirReply, operation: Operation, deviceId: String? = null) {
         if (pendingResult != null || diagnosticEvents != null) {
-            result.error("BUSY", "A Fitbit Air operation is already running.", null)
+            result.error("BUSY", "A Fitbit Air operation is already running.")
             return
         }
         val device = if (deviceId == null) findBondedAir() else {
@@ -541,11 +545,11 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             manager.adapter?.getRemoteDevice(deviceId)
         }
         if (device == null) {
-            result.error("AIR_NOT_FOUND", "No bonded Fitbit Air found. Pair it in Google Health first.", null)
+            result.error("AIR_NOT_FOUND", "No bonded Fitbit Air found. Pair it in Google Health first.")
             return
         }
         if (!AirTransportLease.tryAcquire(transportOwner)) {
-            result.error("BUSY", "Another Flutter engine owns the Bluetooth transport.", null)
+            result.error("BUSY", "Another Fitbit Air client owns the Bluetooth transport.")
             return
         }
         pendingResult = result
@@ -564,6 +568,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             is Operation.SetHapticIntensity -> "SetHapticIntensity"
             Operation.SinglePulse -> "SinglePulse"
             is Operation.Tap -> "Tap"
+            is Operation.Ring -> "Ring"
         }
         sessionStarted = false
         handshakeAttempts = 0
@@ -575,8 +580,12 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             } else finishError("TIMEOUT", "Fitbit Air operation timed out.")
         }
         timeout = deadline
-        handler.postDelayed(deadline, if (operation == Operation.CaptureSecureEvents)
-            (secureCaptureSeconds + 15) * 1000L else OPERATION_TIMEOUT_MS)
+        handler.postDelayed(deadline, when {
+            operation == Operation.CaptureSecureEvents -> (secureCaptureSeconds + 15) * 1000L
+            // A ring holds the session for as long as it pulses, by design.
+            operation is Operation.Ring -> operation.maxMillis + OPERATION_TIMEOUT_MS
+            else -> OPERATION_TIMEOUT_MS
+        })
         val callback = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) = gattCallbacks.dispatch(g) {
                 if (g !== gatt) return@dispatch
@@ -587,7 +596,8 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                     // Signal strength needs only the link, not services or the tracker channel.
                     if (!g.readRemoteRssi()) finishError("RSSI", "Android rejected the signal-strength read.")
                 } else if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
-                    g.discoverServices()
+                    // Otherwise the operation would wait for a discovery that never starts until it times out.
+                    if (!g.discoverServices()) finishError("GATT_DISCOVERY", "Android did not start service discovery.")
                 } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
                     finishError("GATT_DISCONNECTED", "Air disconnected before the operation finished.")
                 }
@@ -670,8 +680,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             }
 
             override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) = gattCallbacks.dispatch(g) {
-                if (g !== gatt) return@dispatch
-                writeInFlight = false
+                if (g !== gatt || !txQueue.written(g)) return@dispatch
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     finishError("TX", "Tracker channel write failed (status $status).")
                 } else {
@@ -800,12 +809,27 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                     val link = warmLink
                     if (link == null || (link.isStuck(now) && now - lastWarmLinkRebuild >= WARM_REBUILD_MIN_MS)) {
                         rebuildWarmLink(if (link == null) "missing" else "stuck")
+                    } else if (pendingResult == null && link.delegate == null) {
+                        checkIdleWarmLink(link, now)
                     }
                     handler.postDelayed(this, WARM_WATCHDOG_MS)
                 }
             }
             warmLinkWatchdog = watchdog
             handler.postDelayed(watchdog, WARM_WATCHDOG_MS)
+        }
+    }
+
+    /** A connected warm link that hears nothing subscribes again, then is replaced ([AirWarmLink.idle]). */
+    private fun checkIdleWarmLink(link: AirWarmLink, now: Long) {
+        when (link.idleCheck(now)) {
+            AirWarmLink.Idle.OK -> Unit
+            AirWarmLink.Idle.RESUBSCRIBE -> {
+                android.util.Log.d("FitbitAir", "warm link heard nothing; subscribing again")
+                AirTransportDiagnostics.recordLinkRecovery("resubscribed_deaf")
+                if (!link.resubscribe()) rebuildWarmLink("resubscribe_failed")
+            }
+            AirWarmLink.Idle.REBUILD -> rebuildWarmLink("deaf")
         }
     }
 
@@ -820,12 +844,13 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         startWarmLink(device)
     }
 
-    private fun stopWarmLink() {
+    private fun stopWarmLink(preserveBorrowed: Boolean = false) {
         warmLinkWanted = false
         warmLinkWatchdog?.let(handler::removeCallbacks)
         warmLinkWatchdog = null
         adapterReceiver?.let { runCatching { appContext.unregisterReceiver(it) } }
         adapterReceiver = null
+        if (preserveBorrowed && usingWarmLink) return
         warmLink?.close()
         warmLink = null
     }
@@ -1021,7 +1046,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             disposables.add(sink.dataObservable.subscribe({ data ->
                 gattCallbacks.dispatch(activeGatt) {
                     if (txSink !== sink) return@dispatch
-                    synchronized(txQueue) { txQueue.addLast(data) }
+                    txQueue.add(data)
                     writeNextPacket(activeGatt)
                 }
             }, { error -> gattCallbacks.dispatch(activeGatt) {
@@ -1120,7 +1145,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         stack?.close(); stack = null
         rxSource?.close(); rxSource = null
         txSink?.close(); txSink = null
-        synchronized(txQueue) { txQueue.clear() }
+        txQueue.clear()
     }
 
     @SuppressLint("MissingPermission")
@@ -1166,6 +1191,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             is Operation.SetHapticIntensity -> runSetHapticIntensity(coap, operation.intensity)
             Operation.SinglePulse -> runSinglePulse(coap)
             is Operation.Tap -> runTap(coap, operation.intensity)
+            is Operation.Ring -> runRing(coap, operation)
             null -> finishSessionError(coap, "INTERNAL", "No Fitbit Air operation was selected.")
         }
     }
@@ -1224,7 +1250,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                 if (response.responseCode.responseClass.toInt() != 2 ||
                     !(body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 2)) ||
                         body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 3)))
-                ) throw IllegalStateException("Air returned an unsupported haptic setting.")
+                ) throw AirCommandFailure.Answered("Air returned an unsupported haptic setting.")
                 body.last().toInt()
             }
         }
@@ -1233,19 +1259,21 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         disposables.add(readIntensity(coap).subscribe({ intensity ->
             finishSessionSuccess(coap, mapOf("intensity" to intensity))
         }, { error ->
-            finishSessionError(coap, "HAPTIC_READ_FAILED", error.message ?: "Could not read haptic intensity.")
+            finishSessionError(coap, AirCommandFailure.code(error, sent = false, answeredCode = "HAPTIC_READ_FAILED"),
+                error.message ?: "Could not read haptic intensity.")
         }))
     }
 
     private fun runSetHapticIntensity(coap: CoapEndpoint, requested: Int) {
+        var sent = false
         disposables.add(readIntensity(coap).flatMap { previous ->
             if (previous == requested) {
                 Single.just(previous to false)
             } else {
-                writeIntensity(coap, requested)
+                Single.defer { sent = true; writeIntensity(coap, requested) }
                     .flatMap { readIntensity(coap) }
                     .map { verified ->
-                        if (verified != requested) throw IllegalStateException("Haptic intensity verification failed.")
+                        if (verified != requested) throw AirCommandFailure.Answered("Haptic intensity verification failed.")
                         previous to true
                     }
             }
@@ -1259,18 +1287,20 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                 ),
             )
         }, { error ->
-            finishSessionError(coap, "HAPTIC_WRITE_FAILED", error.message ?: "Could not set haptic intensity.")
+            finishSessionError(coap, AirCommandFailure.code(error, sent, answeredCode = "HAPTIC_WRITE_FAILED"),
+                error.message ?: "Could not set haptic intensity.")
         }))
     }
 
     /** One physical pulse: toggle to the other intensity and intentionally leave it there. */
     private fun runSinglePulse(coap: CoapEndpoint) {
+        var sent = false
         disposables.add(readIntensity(coap).flatMap { previous ->
             val current = if (previous == 2) 3 else 2
-            writeIntensity(coap, current)
+            Single.defer { sent = true; writeIntensity(coap, current) }
                 .flatMap { readIntensity(coap) }
                 .map { verified ->
-                    if (verified != current) throw IllegalStateException("Single-pulse verification failed.")
+                    if (verified != current) throw AirCommandFailure.Answered("Single-pulse verification failed.")
                     previous to current
                 }
         }.timeout(8, TimeUnit.SECONDS).subscribe({ (previous, current) ->
@@ -1283,7 +1313,8 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                 ),
             )
         }, { error ->
-            finishSessionError(coap, "HAPTIC_PULSE_FAILED", error.message ?: "Could not send a haptic pulse.")
+            finishSessionError(coap, AirCommandFailure.code(error, sent, answeredCode = "HAPTIC_PULSE_FAILED"),
+                error.message ?: "Could not send a haptic pulse.")
         }))
     }
 
@@ -1294,19 +1325,39 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
      * is a single change: the Air cannot pulse at one strength and keep another.
      */
     private fun runTap(coap: CoapEndpoint, requested: Int?) {
+        var sent = false
         disposables.add(readIntensity(coap).flatMap { original ->
             val target = requested ?: original
             val body = if (target == original) AirHapticSettings.tap(original) else AirHapticSettings.write(target)
-            postSettings(coap, body)
-                .flatMap { readIntensity(coap) }
-                .onErrorResumeNext { error: Throwable ->
-                    // The message may have been applied even without a reply.
-                    readIntensity(coap).onErrorResumeNext { Single.error(error) }
+            var writeError: Throwable? = null
+            var readError: Throwable? = null
+            Single.defer { sent = true; postSettings(coap, body) }
+                .map { AirTapCheck.Write.ACCEPTED }
+                .onErrorReturn { error ->
+                    writeError = error
+                    if (AirCommandFailure.answered(error)) AirTapCheck.Write.REJECTED else AirTapCheck.Write.NO_REPLY
                 }
-                .flatMap { verified ->
-                    if (verified == target) Single.just(original to target)
-                    else writeIntensity(coap, original).retry(2).flatMap {
-                        Single.error<Pair<Int, Int>>(IllegalStateException("Tap was not verified; the original strength was restored."))
+                .flatMap { write ->
+                    // Read once more if the first read goes unanswered; -1: the strength stays unknown.
+                    readIntensity(coap).onErrorResumeNext { readIntensity(coap) }
+                        .onErrorReturn { error -> readError = error; -1 }
+                        .map { write to it.takeIf { value -> value >= 0 } }
+                }
+                .flatMap { (write, readBack) ->
+                    when (val outcome = AirTapCheck.after(original, target, write, readBack)) {
+                        AirTapCheck.Verified -> Single.just(original to target)
+                        is AirTapCheck.Failed -> {
+                            val failure: Throwable = when (outcome.reason) {
+                                AirTapCheck.Reason.REJECTED -> AirCommandFailure.Answered("Air rejected the tap.")
+                                AirTapCheck.Reason.NOT_VERIFIED -> AirCommandFailure.Answered("Tap was not verified.")
+                                // Not an answer from the Air: reported as HAPTIC_UNCONFIRMED, never resent.
+                                AirTapCheck.Reason.UNCONFIRMED -> writeError ?: readError
+                                    ?: IllegalStateException("Tap was not confirmed.")
+                            }
+                            val restore: Single<Boolean> = if (outcome.restore) writeIntensity(coap, original).retry(2)
+                                else Single.just(true)
+                            restore.flatMap { Single.error<Pair<Int, Int>>(failure) }
+                        }
                     }
                 }
         }.subscribe({ (original, target) ->
@@ -1317,7 +1368,86 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                 "verified" to true,
             ))
         }, { error ->
-            finishSessionError(coap, "HAPTIC_TAP_FAILED", error.message ?: "Could not send a haptic tap; check vibration strength in Google Health.")
+            // Only an unexpected answer from the Air is HAPTIC_TAP_FAILED; silence is temporary.
+            finishSessionError(coap, AirCommandFailure.code(error, sent, answeredCode = "HAPTIC_TAP_FAILED"),
+                error.message ?: "Could not send a haptic tap; check vibration strength in Google Health.")
+        }))
+    }
+
+    /**
+     * Repeated pulses at one strength, inside a single secure session.
+     *
+     * A one-shot [runTap] spends most of its time on the session: connect,
+     * handshake, verify, hand the channel back. Repeating that per pulse puts
+     * seconds between buzzes, which reads as a reminder rather than a ring.
+     * Here the session is opened once and each pulse is a single `/settings`
+     * POST, so pulses can be a few hundred milliseconds apart.
+     *
+     * Every pulse posts `[alternate, target]`: the Air supersedes the first
+     * change and plays the second, so each pulse has the same strength and
+     * leaves `target` in place rather than alternating low and high.
+     *
+     * The Air plays one pulse per *change it notices*, so a gap shorter than a
+     * pulse merges them into fewer, longer buzzes; [MIN_RING_GAP_MS] is a floor,
+     * not a guarantee that every gap above it is felt as a separate pulse.
+     *
+     * A dropped pulse does not end the ring: the wearer would rather feel the
+     * next one than have the call go quiet. [MAX_RING_DROPS_IN_A_ROW] dropped
+     * in a row do, as the session is then gone. [stopRing], the duration and
+     * a lost link end it too. The wearer's strength is restored on every path
+     * that still has a link; a link lost mid-ring can leave `target` in place.
+     */
+    private fun runRing(coap: CoapEndpoint, operation: Operation.Ring) {
+        val until = SystemClock.elapsedRealtime() + operation.maxMillis
+        var sent = 0
+        var pulses = 0
+        var dropsInARow = 0
+        fun ringing() = !ringStopRequested && SystemClock.elapsedRealtime() < until &&
+            (operation.pulses == null || sent < operation.pulses)
+        disposables.add(readIntensity(coap).flatMap { original ->
+            val target = operation.intensity ?: original
+            val body = AirHapticSettings.tap(target)
+            fun pulse(): Single<Int> = Single.defer {
+                // Checked here, not only after the gap: a stop that lands while
+                // a pulse is being prepared must not still buzz the wrist after
+                // the call is over.
+                if (!ringing()) return@defer Single.just(pulses)
+                sent++
+                val sentAt = SystemClock.elapsedRealtime()
+                postSettings(coap, body).map {
+                    pulses++
+                    dropsInARow = 0
+                    Log.d("FitbitAir", "ring pulse $pulses rtt=${SystemClock.elapsedRealtime() - sentAt}ms")
+                    pulses
+                }.onErrorResumeNext { error: Throwable ->
+                    Log.w("FitbitAir", "ring pulse dropped after ${SystemClock.elapsedRealtime() - sentAt}ms: ${error.message}")
+                    // One dropped pulse is skipped. Several in a row mean the session is
+                    // gone; ringing on would hold the channel from Google Health for nothing.
+                    if (++dropsInARow >= MAX_RING_DROPS_IN_A_ROW) Single.error(error) else Single.just(pulses)
+                }
+            }
+                .flatMap { count ->
+                    if (!ringing()) Single.just(count)
+                    else Single.timer(operation.gapMillis, TimeUnit.MILLISECONDS)
+                        .flatMap { if (ringing()) pulse() else Single.just(pulses) }
+                }
+            // The last pulse left `target` behind; put the wearer's own strength
+            // back so the next notification feels as they set it.
+            val restore: Single<Boolean> = if (target == original) Single.just(true)
+                else writeIntensity(coap, original).retry(2)
+                    .flatMap { readIntensity(coap) }
+                    .map { it == original }
+                    .onErrorReturnItem(false)
+            pulse().flatMap { count -> restore.map { count to it } }
+                // Ended by failure: still try to restore before reporting it.
+                .onErrorResumeNext { error: Throwable -> restore.flatMap { Single.error<Pair<Int, Boolean>>(error) } }
+        }.subscribe({ (pulses, restored) ->
+            finishSessionSuccess(coap, mapOf("pulses" to pulses, "restored" to restored))
+        }, { error ->
+            // Silence from the Air is temporary (AIR_NO_REPLY before any pulse, else
+            // HAPTIC_UNCONFIRMED); only an unexpected answer is RING_FAILED.
+            finishSessionError(coap, AirCommandFailure.code(error, sent > 0, answeredCode = "RING_FAILED"),
+                error.message ?: "Could not ring the Air.")
         }))
     }
 
@@ -1326,19 +1456,20 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             .expectSuccess(false).forceNonBlockwise(true).maxResendCount(0)
             .body(body).build()
         return coap.responseFor(request).timeout(3, TimeUnit.SECONDS).map { response ->
-            if (response.responseCode.responseClass.toInt() != 2) throw IllegalStateException("Air rejected haptic setting change.")
+            if (response.responseCode.responseClass.toInt() != 2) throw AirCommandFailure.Answered("Air rejected haptic setting change.")
             true
         }
     }
 
     private fun runBoundedHaptic(coap: CoapEndpoint) {
+        var sent = false
         disposables.add(readIntensity(coap).flatMap { original ->
                 val alternate = if (original == 2) 3 else 2
-                writeIntensity(coap, alternate)
+                Single.defer { sent = true; writeIntensity(coap, alternate) }
                     .flatMap { Single.timer(800, TimeUnit.MILLISECONDS).map { original } }
                     .flatMap { prior -> writeIntensity(coap, prior).retry(2).map { prior } }
                     .flatMap { prior -> readIntensity(coap).map { verified ->
-                        if (verified != prior) throw IllegalStateException("Original haptic setting was not verified restored.")
+                        if (verified != prior) throw AirCommandFailure.Answered("Original haptic setting was not verified restored.")
                         prior
                     } }.onErrorResumeNext { hapticError: Throwable ->
                         // A timed-out write may still have reached the Air. Restore the
@@ -1359,7 +1490,10 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         // dispose the recovery write; the operation-wide 45s guard remains.
         }.subscribe({ original ->
             finishSessionSuccess(coap, mapOf("originalIntensity" to original, "restored" to true, "verified" to true))
-        }, { error -> finishSessionError(coap, "HAPTIC_FAILED", error.message ?: "Haptic command failed; check Google Health settings." ) }))
+        }, { error ->
+            finishSessionError(coap, AirCommandFailure.code(error, sent, answeredCode = "HAPTIC_FAILED"),
+                error.message ?: "Haptic command failed; check Google Health settings.")
+        }))
     }
 
     private fun writeIntensity(coap: CoapEndpoint, intensity: Int): Single<Boolean> =
@@ -1367,21 +1501,28 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
 
     @SuppressLint("MissingPermission")
     private fun writeNextPacket(activeGatt: BluetoothGatt?) {
-        if (activeGatt == null || writeInFlight) return
+        if (activeGatt == null) return
         val characteristic = txCharacteristic ?: return
-        val packet = synchronized(txQueue) { if (txQueue.isEmpty()) null else txQueue.removeFirst() } ?: return
-        writeInFlight = true
-        val accepted = if (Build.VERSION.SDK_INT >= 33) {
-            activeGatt.writeCharacteristic(characteristic, packet, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) == BluetoothGatt.GATT_SUCCESS
+        val packet = txQueue.next(activeGatt) ?: return
+        // Android's immediate answer; below API 33 only accepted or not (-1).
+        val status = if (Build.VERSION.SDK_INT >= 33) {
+            activeGatt.writeCharacteristic(characteristic, packet, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
         } else {
             @Suppress("DEPRECATION") characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
             @Suppress("DEPRECATION") characteristic.value = packet
-            @Suppress("DEPRECATION") activeGatt.writeCharacteristic(characteristic)
+            @Suppress("DEPRECATION") if (activeGatt.writeCharacteristic(characteristic)) BluetoothGatt.GATT_SUCCESS else -1
         }
-        if (!accepted) {
-            writeInFlight = false
-            synchronized(txQueue) { txQueue.addFirst(packet) }
+        if (status == BluetoothGatt.GATT_SUCCESS) return
+        // Declined before anything reached the Air. Busy (or unknown below API 33): try again
+        // shortly, as nothing else may move the queue on; bounded, so a lasting refusal ends in
+        // the operation's own timeout. Any other refusal will not pass on retry: fail now.
+        val retry = txQueue.declined(activeGatt, packet)
+        android.util.Log.d("FitbitAir", "tx declined status=$status retry=$retry")
+        if (status != -1 && status != WRITE_BUSY) {
+            handler.post { if (gatt === activeGatt) finishError("TX", "Android rejected the tracker channel write (status $status).") }
+            return
         }
+        if (retry) handler.postDelayed({ if (gatt === activeGatt) writeNextPacket(activeGatt) }, AirTxQueue.DECLINED_RETRY_MILLIS)
     }
 
     private fun finishSessionSuccess(coap: CoapEndpoint, value: Map<String, Any>) {
@@ -1414,6 +1555,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             return
         }
         val reply = pendingResult ?: return
+        if (usingWarmLink && AirCommandFailure.distrustsLink(code)) warmLinkUnresponsive = true
         handoff?.let { pending ->
             // The link failed or the handoff errored: release now.
             completeHandoff(pending, "link_lost")
@@ -1428,7 +1570,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         activeOperation = null
         val reportError = {
             pendingResult = null
-            reply.error(code, message, null)
+            reply.error(code, message)
         }
         if (code.startsWith("GATT_")) {
             closeTransport()
@@ -1477,7 +1619,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                 if (pending.muted) return@subscribe
                 gattCallbacks.dispatch(activeGatt) {
                     if (handoff !== pending || txSink !== sink || pending.muted) return@dispatch
-                    synchronized(txQueue) { txQueue.addLast(data) }
+                    txQueue.add(data)
                     writeNextPacket(activeGatt)
                 }
             }, { handler.post { completeHandoff(pending, "failed") } }))
@@ -1570,14 +1712,23 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         trace.step("rxSource", rxSource != null) { rxSource?.close() }; rxSource = null
         trace.step("txSink", txSink != null) { txSink?.close() }; txSink = null
         txCharacteristic = null
-        synchronized(txQueue) { txQueue.clear() }
-        writeInFlight = false
+        txQueue.reset()
         trace.step("linkPriority", closingGatt != null && linkBoosted) {
             closingGatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
         }
         linkBoosted = false
-        val keepWarm = closingGatt != null && closingGatt === warmLink?.gatt
-        if (keepWarm) {
+        val onWarmLink = closingGatt != null && closingGatt === warmLink?.gatt
+        val keepWarm = onWarmLink && !warmLinkUnresponsive
+        if (onWarmLink && warmLinkUnresponsive) {
+            // Connected and subscribed, yet the command got no reply. Reusing it
+            // would fail every following command the same way, and the watchdog
+            // only replaces links that are disconnected. Rebuild it instead.
+            android.util.Log.d("FitbitAir", "warm link unresponsive; replacing")
+            AirTransportDiagnostics.recordLinkRecovery("dropped_no_reply")
+            trace.note("warmLink", "dropped")
+            warmLink?.close()
+            warmLink = null
+        } else if (keepWarm) {
             // The warm link stays connected for the next command.
             warmLink?.delegate = null
             trace.note("warmLink", "kept")
@@ -1586,7 +1737,9 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             trace.step("gattClose", closingGatt != null) { closingGatt?.close() }
         }
         usingWarmLink = false
+        warmLinkUnresponsive = false
         AirTransportLease.release(transportOwner)
+        if (closed) stopWarmLink()
         if (warmLinkWanted && warmLink == null) {
             handler.postDelayed({ if (warmLink == null) rebuildWarmLink("after_fallback") }, 1_000L)
         }
@@ -1594,50 +1747,30 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         cleanupOperation = null
     }
 
-    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        finderGeneration++
-        finderChannel.setStreamHandler(null)
-        finder?.close()
-        finder = null
-        channel.setMethodCallHandler(null)
-        secureEventChannel.setStreamHandler(null)
-        secureEvents = null
-        heartRateChannel.setStreamHandler(null)
-        heartRateEvents = null
-        deviceEventChannel.setStreamHandler(null)
-        connectionChannel.setStreamHandler(null)
-        connectionWatcher?.close()
-        connectionWatcher = null
-        channelActivityChannel.setStreamHandler(null)
-        channelMonitor?.close()
-        channelMonitor = null
-        stopWarmLink()
-        diagnosticEvents = null
-        eventMonitor?.close()
-        eventMonitor = null
-        closeTransport()
-    }
-
-    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
-        activity = binding.activity
-        activityBinding = binding
-        binding.addRequestPermissionsResultListener(permissionListener)
-    }
-
-    override fun onDetachedFromActivityForConfigChanges() = detachActivity()
-    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) = onAttachedToActivity(binding)
-    override fun onDetachedFromActivity() = detachActivity()
-
-    private fun detachActivity() {
-        activityBinding?.removeRequestPermissionsResultListener(permissionListener)
-        activityBinding = null
-        activity = null
-    }
-
     companion object {
-        private const val CHANNEL = "fitbit_air"
-        private const val PERMISSION_REQUEST = 49217
+        /**
+         * The runtime permissions a host must hold before calling: Bluetooth
+         * connect, plus scan (or location before Android 12) for [scanHeartRateDevices].
+         */
+        @JvmStatic
+        fun requiredPermissions(needsScan: Boolean = false): Array<String> = if (Build.VERSION.SDK_INT >= 31) {
+            if (needsScan) arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+            else arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
+        } else if (needsScan) arrayOf(Manifest.permission.ACCESS_FINE_LOCATION) else emptyArray()
+
+        @JvmStatic
+        fun hasPermissions(context: Context, needsScan: Boolean = false): Boolean =
+            requiredPermissions(needsScan).all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+        private val INTENSITIES = setOf(2, 3)
+
+        /** BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY (API 33). */
+        private const val WRITE_BUSY = 201
         private const val OPERATION_TIMEOUT_MS = 45_000L
+        /** Below this, pulses merge into one longer buzz rather than repeating. */
+        internal const val MIN_RING_GAP_MS = 250L
+        /** Dropped pulses in a row after which the session counts as gone. */
+        private const val MAX_RING_DROPS_IN_A_ROW = 3
         private const val HANDOFF_TIMEOUT_MS = 10_000L
         private const val HANDSHAKE_RETRY_MS = 6_000L
         /** A working link delivers the Air's Gattlink answer within about a second. */
@@ -1679,5 +1812,13 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         data class SetHapticIntensity(val intensity: Int) : Operation
         data object SinglePulse : Operation
         data class Tap(val intensity: Int?) : Operation
+        /** Repeated pulses inside one secure session; see [runRing]. */
+        data class Ring(
+            val intensity: Int?,
+            val gapMillis: Long,
+            val maxMillis: Long,
+            /** Stop after this many pulses; null keeps going until stopped. */
+            val pulses: Int?,
+        ) : Operation
     }
 }
