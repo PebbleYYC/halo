@@ -48,6 +48,8 @@ export type DriverListProps = {
   inCard?: boolean;
   /** The impact empty state's action ("Check in"). */
   onCheckIn?: () => void;
+  /** One short line under the legend ("Grey: not clear yet."). */
+  note?: string;
 };
 
 const fmt = (v: number, unit: DriverListProps["unit"]) => (unit === "SD" ? `${formatValue("signed1", v)} SD` : `${formatValue("signedInt", v)}${unit === "%" ? "%" : ""}`);
@@ -67,11 +69,14 @@ function sentence(i: DriverItem, variant: DriverListProps["variant"], unit: Driv
   return `${i.label} ${verb}${ci}${n}`;
 }
 
-/** The legend over the rows: "Lowered" left in orange with a down mark, the unit in the middle, "Raised" right in green. */
-function Header({ variant, unit, provisional }: { variant: DriverListProps["variant"]; unit: DriverListProps["unit"]; provisional: boolean }) {
+/**
+ * The legend over the rows: "Lowered" left in orange with a down mark, the unit in the middle, "Raised" right in green;
+ * `note`, if given, one centred line under it.
+ */
+function Header({ variant, unit, provisional, note }: { variant: DriverListProps["variant"]; unit: DriverListProps["unit"]; provisional: boolean; note?: string }) {
   const c = useCalm();
   const [left, mid, right] = variant === "recovery" ? ["Lowered", "Points", "Raised"] : ["Hurts", unit === "SD" ? "Impact (SD)" : "% Impact", "Helps"];
-  return (
+  const legend = (
     <View style={{ marginBottom: 2, flexDirection: "row", alignItems: "center", gap: 8 }}>
       <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 5 }}>
         <DeltaGlyph dir="down" color={c.system.orange} size={8} />
@@ -85,6 +90,15 @@ function Header({ variant, unit, provisional }: { variant: DriverListProps["vari
         <Caption numberOfLines={1} color={c.tintInk.mint}>{right}</Caption>
         <DeltaGlyph dir="up" color={c.tintInk.mint} size={8} />
       </View>
+    </View>
+  );
+  if (!note) return legend;
+  return (
+    <View style={{ gap: 2 }}>
+      {legend}
+      <Txt size={13} lineHeight={18} color={c.sub} align="center" numberOfLines={1}>
+        {note}
+      </Txt>
     </View>
   );
 }
@@ -229,7 +243,7 @@ export function DriverList(p: DriverListProps) {
         const max = Math.max(...items.map((i) => Math.abs(i.delta)));
         return (
           <View style={{ gap: 8 }}>
-            <Header variant={p.variant} unit={p.unit} provisional={meta.provisional} />
+            <Header variant={p.variant} unit={p.unit} provisional={meta.provisional} note={p.note} />
             <Group inCard={p.inCard}>
               {items.map((i, k) => (
                 <Item key={i.key} i={i} max={max} p={p} index={k} />
@@ -243,13 +257,13 @@ export function DriverList(p: DriverListProps) {
 }
 
 /** Loading shape (spec §5.19): the real header and each row's own shape, with bars for the label, value and caption. */
-export function DriverListSkeleton({ variant = "impact", unit = "%", rows = 3, inCard }: { variant?: DriverListProps["variant"]; unit?: DriverListProps["unit"]; rows?: number; inCard?: boolean }) {
+export function DriverListSkeleton({ variant = "impact", unit = "%", rows = 3, inCard, note }: { variant?: DriverListProps["variant"]; unit?: DriverListProps["unit"]; rows?: number; inCard?: boolean; note?: string }) {
   const c = useCalm();
   const impact = variant === "impact";
   const value = <SkeletonText role="valueBase" chars={4} />;
   return (
     <View style={{ gap: 8 }}>
-      <Header variant={variant} unit={unit} provisional={false} />
+      <Header variant={variant} unit={unit} provisional={false} note={note} />
       <Group inCard={inCard}>
         {Array.from({ length: rows }, (_, k) => (
           <React.Fragment key={k}>
