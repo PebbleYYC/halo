@@ -32,6 +32,8 @@ const METRICS: { key: ImpactMetricKey; label: string; word: string }[] = [
 const WORD: Record<ImpactMetricKey, string> = { recovery: "Recovery", hrv: "HRV", sleep: "sleep performance" };
 const TITLE: Record<ImpactMetricKey, string> = { recovery: "Recovery", hrv: "HRV", sleep: "Sleep" };
 const FOOTER = "Averages, not proof of cause.";
+/** Under the legend: bars stay grey until the 90% interval clears zero. */
+const GREY_NOTE = "Grey: not clear yet.";
 const parseMetric = (raw: string | string[] | undefined): ImpactMetricKey => {
   const v = Array.isArray(raw) ? raw[0] : raw;
   return v === "hrv" || v === "sleep" ? v : "recovery";
@@ -66,7 +68,7 @@ export default function InsightsScreen() {
           <CalmSegmented value={metric} onChange={setMetric} on="ground" items={METRICS.map((m) => ({ value: m.key, label: m.label }))} accessibilityLabel="Outcome" />
         </View>
       }
-      summary={vm ? <ImpactList vm={vm} /> : <DriverListSkeleton rows={6} unit={metric === "hrv" ? "SD" : "%"} />}
+      summary={vm ? <ImpactList vm={vm} /> : <DriverListSkeleton rows={6} unit={metric === "hrv" ? "SD" : "%"} note={GREY_NOTE} />}
       footer={
         <View style={{ gap: 28 }}>
           {vm && vm.needsMore.length > 0 && <Unlock needsMore={vm.needsMore} word={WORD[metric]} />}
@@ -111,6 +113,7 @@ function ImpactList({ vm }: { vm: JournalInsightsVM }) {
           setLast(vm.items.find((i) => i.key === k) ?? null);
         }}
         outcome={word}
+        note={GREY_NOTE}
         onCheckIn={() => openCheckIn()}
       />
       <BottomSheet open={!!current} onClose={() => setOpen(null)} title={item?.label ?? "Behaviour"}>
