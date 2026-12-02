@@ -22,6 +22,15 @@ export async function runDataCheck(store: Store, opts: { timeZone: string; days?
   }
   const sleepRaw = granted.has("SleepSession") ? ((await readAll("SleepSession", { start: new Date(range.start.getTime() - 86_400_000), end: now }).catch(() => [])) as unknown as RawRecord[]) : [];
   const [metrics, sessions, policy, values] = await Promise.all([store.allMetrics(), store.allSessions(), getSourcePolicy(), store.dailyValues({ from: days[n - 1], to: today })]);
-  const checked = summarize(raw, sleepRaw, metrics, sessions, days, tz, values);
+  // Heart rate for the last two days only: a day is tens of thousands of samples.
+  const hrFrom = localMidnight(days[Math.min(1, n - 1)], tz);
+  const hr = granted.has("HeartRate")
+    ? {
+        raw: (await readAll("HeartRate", { start: new Date(hrFrom * 1000), end: now }).catch(() => [])) as unknown as RawRecord[],
+        stored: await store.readHr(hrFrom, Math.floor(now.getTime() / 1000) + 1),
+        days: 2,
+      }
+    : undefined;
+  const checked = summarize(raw, sleepRaw, metrics, sessions, days, tz, values, hr);
   return { days: checked, text: formatReport(checked, policy) };
 }
