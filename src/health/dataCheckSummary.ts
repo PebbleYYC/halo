@@ -52,7 +52,38 @@ export type MetricLine = { key: string; label: string; unit: string; pulse: numb
 export type DayCheck = { day: string; metrics: MetricLine[]; sleep: { pulse: string[]; sources: SourceLine[] } };
 
 /** Groups each metric's raw records by local day and source; `pulse` is what Halo stored for that day. */
-export function summarize(raw: Partial<Record<ReadType, RawRecord[]>>, sleepRaw: RawRecord[], metrics: Metrics[], sessions: Session[], days: string[], tz: string, values: { day: string; key: string; value: number }[] = []): DayCheck[] {
+/**
+ * Heart rate for one day: each source's samples (count, peak and when, mean) next to what Halo stored. A workout that
+ * reads far lower in Halo than in the Fitbit app is traced here: the same peak in Health Connect means Halo lost it;
+ * a lower one means Health Connect never had it.
+ */
+export function hrLine(day: string, raw: RawRecord[], stored: { ts: number; bpm: number }[], tz: string): MetricLine {
+  const groups = new Map<string, { fitbit: boolean; s: { t: number; v: number }[] }>();
+  for (const r of raw) {
+    const samples = (r.samples as { time?: string; beatsPerMinute?: number }[] | undefined) ?? [];
+    for (const x of samples) {
+      const ms = x.time ? Date.parse(x.time) : NaN;
+      if (!Number.isFinite(ms) || !(Number(x.beatsPerMinute) > 0)) continue;
+      const t = Math.floor(ms / 1000);
+      if (localDay(t, tz) !== day) continue;
+      const key = sourceOf(r);
+      const g = groups.get(key) ?? { fitbit: isFitbit("HeartRate", r), s: [] };
+      g.s.push({ t, v: Number(x.beatsPerMinute) });
+      groups.set(key, g);
+    }
+  }
+  const peak = (s: { t: number; v: number }[]) => s.reduce((a, x) => (x.v > a.v ? x : a), s[0]);
+  const sources: SourceLine[] = [...groups].map(([source, g]) => {
+    const p = peak(g.s);
+    const mean = g.s.reduce((a, x) => a + x.v, 0) / g.s.length;
+    return { source, fitbit: g.fitbit, records: g.s.length, value: p.v, detail: `peak at ${hhmm(p.t, tz)}, mean ${Math.round(mean)}` };
+  });
+  sources.sort((a, b) => Number(b.fitbit) - Number(a.fitbit) || b.records - a.records);
+  const mine = stored.filter((s) => localDay(s.ts, tz) === day);
+  return { key: "hr", label: "Heart rate (peak)", unit: "bpm", pulse: mine.length ? Math.max(...mine.map((s) => s.bpm)) : null, sources };
+}
+
+export function summarize(raw: Partial<Record<ReadType, RawRecord[]>>, sleepRaw: RawRecord[], metrics: Metrics[], sessions: Session[], days: string[], tz: string, values: { day: string; key: string; value: number }[] = [], hr?: { raw: RawRecord[]; stored: { ts: number; bpm: number }[]; days: number }): DayCheck[] {
   const byDay = new Map(metrics.map((m) => [m.day, m]));
   const valueOn = (day: string, key: string) => values.find((v) => v.day === day && v.key === key)?.value ?? null;
   return days.map((day) => {
@@ -83,6 +114,7 @@ export function summarize(raw: Partial<Record<ReadType, RawRecord[]>>, sleepRaw:
       const pulse = cm.key === "distance" ? valueOn(day, "distance") : m && cm.pulse ? cm.pulse(m) : null;
       return { key: cm.key, label: cm.label, unit: cm.unit, pulse, sources };
     });
+    if (hr && days.indexOf(day) < hr.days) lines.push(hrLine(day, hr.raw, hr.stored, tz));
     // Sleep: Health Connect sessions ending on this day, and the sessions Halo kept.
     const sleepSources: SourceLine[] = [];
     for (const r of sleepRaw) {
