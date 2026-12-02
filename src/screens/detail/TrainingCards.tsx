@@ -7,7 +7,7 @@
 import * as React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { clock, formatValue } from "@/lib/format";
+import { formatValue } from "@/lib/format";
 import { reasonCopy } from "@/lib/reasons";
 import type { TrainingEffectVM, TrainingVM } from "@/queries";
 import { ReasonPlaceholder, SectionShell, Txt, type InfoContent } from "@/ui";
@@ -18,6 +18,7 @@ import { TonePill } from "@/ui/components/Meter";
 import { SOURCE_NOTE } from "./info";
 import { Caption, Num, Sentence, Title, toneInk } from "./calmKit";
 import { useGrowIn } from "./ios";
+import { readyLine } from "./lines";
 
 /** An info sheet's paragraph in the kit's body text. */
 function P({ children }: { children: React.ReactNode }) {
@@ -143,7 +144,7 @@ export function TrainingReadinessCard({ vm, timeZone }: { vm: TrainingVM; timeZo
                 </Txt>
                 {rt.hours > 0 ? <Num value={hoursText(rt.hours)} size={20} color={c.tintInk.peach} /> : <Sentence color={c.tintInk.mint}>Recovered</Sentence>}
               </View>
-              {rt.readyAt !== null && vm.isToday ? <Sentence size={13}>{`Ready for hard training around ${clock(rt.readyAt, timeZone)}${rt.hours >= 24 ? ` in ${Math.round(rt.hours / 24)} day${Math.round(rt.hours / 24) === 1 ? "" : "s"}` : ""}`}</Sentence> : null}
+              {rt.readyAt !== null && vm.isToday ? <Sentence size={13}>{readyLine(rt.readyAt, rt.readyAt - rt.hours * 3_600_000, timeZone)}</Sentence> : null}
             </View>
           )}
           <View style={{ gap: 12, borderTopWidth: 0.5, borderTopColor: c.line, paddingTop: 12 }}>
