@@ -85,7 +85,7 @@ export default function ActivitiesScreen() {
               </Sentence>
             )
           )}
-          <ReviewSheet item={reviewing} timeZone={timeZone} onClose={() => setReviewing(null)} />
+          <ReviewSheet item={reviewing} today={vm.today} timeZone={timeZone} onClose={() => setReviewing(null)} />
         </View>
       }
     />

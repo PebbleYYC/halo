@@ -1,4 +1,5 @@
 import type { DeltaDir, Tone } from "./bands";
+import { localDay } from "./time";
 
 // Number, date and spoken-label formatting (spec §3.3, §6), ported from the web app. Formatters are referenced
 // by key so view models can carry a format name.
@@ -109,6 +110,13 @@ export function clock(ms: number, timeZone?: string) {
     clocks.set(key, f);
   }
   return f.format(ms);
+}
+
+/** Epoch ms window → "07:12 – 07:40" when it started today, else led by its day: "Yesterday · 07:12 – 07:40". */
+export function windowLabel(start: number, end: number, today: string, timeZone: string) {
+  const day = localDay(Math.floor(start / 1000), timeZone);
+  const times = `${clock(start, timeZone)} – ${clock(end, timeZone)}`;
+  return day === today ? times : `${dayLabel(day, today)} · ${times}`;
 }
 
 /** "38 minutes", "1 hour 12 minutes". */
