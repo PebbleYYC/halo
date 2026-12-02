@@ -1,7 +1,7 @@
 // About (More), ported from the web's src/app/(app)/more/About.tsx and laid out as iOS lays out an app's About: the app
 // icon with its name and version on the ground, then one inset grouped list (the version, the scoring version, updates
 // with "Check for updates" or "Update to x.y.z" once GitHub has a newer release (src/update), "Report a bug" (a new
-// issue on Halo's GitHub) and "Contact me" (the developer's Reddit)), and the credits as the list's footer. Licence and
+// issue on Halo's GitHub) and "Contact me" (the developer's GitHub)), and the credits as the list's footer. Licence and
 // full credits stay in LICENSE and the README.
 import * as React from "react";
 import { Linking, View } from "react-native";
@@ -11,8 +11,8 @@ import { Mark, Txt } from "@/ui";
 import { Hairline, useCalm } from "../settings/calmKit";
 import { ButtonRow, InfoRow, InsetGroup, NavRow } from "../settings/list";
 
-/** Where "Contact me" goes: the developer's Reddit profile (messages there). */
-export const CONTACT_URL = "https://www.reddit.com/user/S0ulArkk/";
+/** Where "Contact me" goes: the developer's GitHub profile. */
+export const CONTACT_URL = "https://github.com/PebbleYYC";
 
 /** Halo's GitHub repo, where "Report a bug" files an issue; null hides the row until the repo exists. */
 export const REPO_URL: string | null = "https://github.com/PebbleYYC/halo";
@@ -73,7 +73,7 @@ export function About({ version, scoringVersion }: { version: string; scoringVer
         {REPO_URL && (
           <NavRow icon={Bug} system="red" label="Report a bug" description="Opens a new issue on GitHub" external onPress={() => void Linking.openURL(`${REPO_URL}/issues/new`)} accessibilityLabel="Report a bug (opens GitHub in the browser)" />
         )}
-        <NavRow icon={MessageCircle} system="orange" label="Contact me" description="Send the developer a message on Reddit" external onPress={() => void Linking.openURL(CONTACT_URL)} accessibilityLabel="Contact the developer (opens Reddit in the browser)" />
+        <NavRow icon={MessageCircle} system="orange" label="Contact me" description="The developer on GitHub" external onPress={() => void Linking.openURL(CONTACT_URL)} accessibilityLabel="Contact the developer (opens GitHub in the browser)" />
       </InsetGroup>
     </View>
   );
