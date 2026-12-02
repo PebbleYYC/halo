@@ -34,7 +34,7 @@ export const TRAINING_READINESS_INFO: InfoContent = {
         most (a quarter each), then your HRV status and load ratio, then your sleep over the last 3 nights and your stress over the last 3 days. One very
         weak factor caps the score, and a very long day awake before last night takes 10 off.
       </P>
-      <P>95-100 Prime, 75-94 High, 50-74 Moderate, 25-49 Low, 1-24 Poor. It is set at wake and drops after training as recovery time builds.</P>
+      <P>95–100 Prime, 75–94 High, 50–74 Moderate, 25–49 Low, 1–24 Poor. It is set at wake and drops after training as recovery time builds.</P>
       <P>
         Recovery time is how long until you are ready for another hard session: each workout adds hours from its Training Effect (about a day at 3.5, three at
         5), up to 96. It counts down faster during good sleep and slower in stressful hours or after a poor night.
@@ -73,7 +73,7 @@ export const TRAINING_EFFECT_INFO: InfoContent = {
         EPOC (the extra oxygen your body uses afterwards to recover) from your heart rate and VO2 max, and compares it with what your fitness and recent
         training make routine: the same run counts for less the fitter and busier you are.
       </P>
-      <P>0-0.9 No benefit, 1-1.9 Minor, 2-2.9 Maintaining, 3-3.9 Improving, 4-4.9 Highly improving, 5 Overreaching.</P>
+      <P>0–0.9 No benefit, 1–1.9 Minor, 2–2.9 Maintaining, 3–3.9 Improving, 4–4.9 Highly improving, 5 Overreaching.</P>
       <P>
         Garmin estimates EPOC with beat-to-beat data and constants it doesn’t publish; Halo’s comes from heart rate alone, fitted to Firstbeat’s published
         figures. There is no anaerobic Training Effect: it needs pace or power.
@@ -203,9 +203,6 @@ export function TrainingStatusCard({ vm }: { vm: TrainingVM }) {
                 {s.value.hrv ?? "Not yet"}
               </Sentence>
             </View>
-          </View>
-          <View style={{ flexDirection: "row" }}>
-            <TonePill tone={s.value.tone}>{s.value.status}</TonePill>
           </View>
         </View>
       )}
