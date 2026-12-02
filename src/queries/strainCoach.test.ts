@@ -25,3 +25,21 @@ describe("Strain Coach on a low-Recovery day", () => {
     expect(coachTitle(m(9), target, row(70))).toBe("Past your target");
   });
 });
+
+describe("Strain Coach on a past day", () => {
+  it("tells where the day ended, with no today or tonight", () => {
+    const below = coach(m(6.2), { low: 9, high: 12 }, row(70), false, true);
+    expect(below).toBe("You finished at 6.2, under the target of 9.0 to 12.0.");
+    expect(coach(m(7), target, row(17), false, true)).toBe("Your body needed rest that day. You finished at 7.0, inside the target of 5.5 to 8.2.");
+    expect(coach(m(9), target, row(70), false, true)).toContain("past the target");
+    for (const v of [2, 7, 9]) {
+      for (const r of [17, 70]) expect(`${coachTitle(m(v), target, row(r), false, true)} ${coach(m(v), target, row(r), false, true)}`).not.toMatch(/today|tonight/i);
+    }
+  });
+
+  it("titles the day by where it ended", () => {
+    expect(coachTitle(m(2), target, row(17), false, true)).toBe("Below your target");
+    expect(coachTitle(m(7), target, row(70), false, true)).toBe("In your optimal range");
+    expect(coachTitle(m(9), target, row(70), false, true)).toBe("Above your target");
+  });
+});
