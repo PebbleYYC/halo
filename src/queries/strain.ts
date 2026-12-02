@@ -106,8 +106,8 @@ export async function getStrain(day: string, ctx: QueryCtx): Promise<StrainVM> {
     target,
     // Distance in km or miles (Settings › Units).
     summary: summary.map((s) => localizeStat(s, unitsOf(ctx))),
-    coach: coach(strain, target.value, row, !!sick),
-    coachTitle: coachTitle(strain, target.value, row, !!sick),
+    coach: coach(strain, target.value, row, !!sick, !isToday),
+    coachTitle: coachTitle(strain, target.value, row, !!sick, !isToday),
     hr: hrChartOf(ctx, row, day, isToday, hrSeries, exs.filter((e) => e.day === day)),
     zones: zoneRows(row),
     maxHr: row?.s1?.maxHr ?? maxHrOf(ctx),
@@ -139,18 +139,26 @@ export function calorieSplit(rows: Map<string, DayRow>, day: string, provisional
 const fmt1 = (x: number) => x.toFixed(1);
 
 /** The Strain Coach card's title, the same on Today and Activity. While unwell (sick.ts) it says rest. */
-export function coachTitle(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false): string | null {
+export function coachTitle(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false): string | null {
   if (strain.value == null || !target) return null;
+  const v = strain.value;
+  // A day that is over gets where it ended, not advice for the rest of it.
+  if (past) return v > target.high ? "Above your target" : v < target.low ? "Below your target" : "In your optimal range";
   if (sick) return "Rest while you’re unwell";
   const red = row?.recovery?.value != null && row.recovery.value < 34;
-  const v = strain.value;
   // A low-Recovery day asks for a light one only while that is still possible: past the target, say so.
   return v > target.high ? "Past your target" : red ? "Keep strain light" : v < target.low ? "Room for more strain" : "In your optimal range";
 }
 
-/** Strain Coach copy (spec §7.3), by position against today's target. */
-export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false): string | null {
+/** Strain Coach copy (spec §7.3), by position against today's target. A past day (`past`) is told in the past tense. */
+export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false): string | null {
   if (strain.value == null || !target) return null;
+  if (past) {
+    const range = `${fmt1(target.low)} to ${fmt1(target.high)}`;
+    const where = strain.value > target.high ? "past" : strain.value >= target.low ? "inside" : "under";
+    const rest = row?.recovery?.value != null && row.recovery.value < 34 ? "Your body needed rest that day. " : "";
+    return `${rest}You finished at ${fmt1(strain.value)}, ${where} the target of ${range}.`;
+  }
   if (sick)
     return strain.value > target.low
       ? "You’re unwell and already past a light day. Rest from here and get to sleep early."
