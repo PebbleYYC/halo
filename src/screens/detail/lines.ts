@@ -1,7 +1,7 @@
 // The detail screens' small pure helpers, kept apart from their views so vitest runs them: the words a Strain band
 // goes by, the day against its Strain Target in a line, a night's dates as Apple Health writes them, and a daily series
 // from the chart explorer's query cut to end on the day a screen shows.
-import { DAY, formatDay, formatValue } from "@/lib/format";
+import { DAY, clock, formatDay, formatValue } from "@/lib/format";
 import { addDays, localDay } from "@/lib/time";
 import type { ChartSeriesVM } from "@/queries/chart";
 import type { TrendPoint } from "@/ui/components/TrendChart";
@@ -57,4 +57,17 @@ export function seriesPoints(s: Pick<ChartSeriesVM, "days" | "values" | "provisi
   const upto = end === -1 ? s.days.length : end;
   const from = Math.max(0, upto - 365);
   return s.days.slice(from, upto).map((date, i) => ({ date, value: s.values[from + i], provisional: s.provisional[from + i] }));
+}
+
+/**
+ * When hard training is ready again, by calendar day in `tz`: "around 06:00" today, "tomorrow around 06:00", within the week
+ * "Wednesday around 01:00", later "Wed, Dec 9 around 01:00". `now` and `readyAt` are epoch ms.
+ */
+export function readyLine(readyAt: number, now: number, tz: string): string {
+  const time = clock(readyAt, tz);
+  const today = localDay(now / 1000, tz);
+  const day = localDay(readyAt / 1000, tz);
+  const when =
+    day <= today ? "" : day === addDays(today, 1) ? "tomorrow " : day < addDays(today, 7) ? `${formatDay(day, { weekday: "long" })} ` : `${formatDay(day, DAY.short)} `;
+  return `Ready for hard training ${when}around ${time}`;
 }

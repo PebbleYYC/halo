@@ -1,7 +1,7 @@
 // The detail screens' pure helpers (lines.ts): Strain's band words, the target line, a night's dates and the cut of a
 // daily series to the day a screen shows.
 import { describe, expect, it } from "vitest";
-import { nightDates, nightFrom, plannerFooter, seriesPoints, sleepTitles, strainWord, targetLine } from "./lines";
+import { nightDates, nightFrom, plannerFooter, readyLine, seriesPoints, sleepTitles, strainWord, targetLine } from "./lines";
 
 describe("strainWord", () => {
   it("names the four bands at their edges, after rounding to the tenth shown", () => {
@@ -83,5 +83,26 @@ describe("Sleep's night titles and planner footer", () => {
   it("write a night across months in full", () => {
     expect(nightFrom("2026-09-30")).toBe("Sep 30 – Oct 1");
     expect(sleepTitles("2026-10-01", false).insight).toBe("Sleep, Sep 30 – Oct 1");
+  });
+});
+
+describe("readyLine", () => {
+  const tz = "America/Regina";
+  // Wednesday 2026-12-02 10:00 in Regina (UTC-6).
+  const now = Date.parse("2026-12-02T16:00:00Z");
+  const at = (h: number) => readyLine(now + h * 3_600_000, now, tz);
+
+  it("names no day when ready later today", () => {
+    expect(at(5)).toBe("Ready for hard training around 15:00");
+  });
+
+  it("says tomorrow by calendar day: 20 h and 36 h both land on Thursday", () => {
+    expect(at(20)).toBe("Ready for hard training tomorrow around 06:00");
+    expect(at(36)).toBe("Ready for hard training tomorrow around 22:00");
+  });
+
+  it("names the weekday after tomorrow, and the date past a week", () => {
+    expect(at(39)).toBe("Ready for hard training Friday around 01:00");
+    expect(at(24 * 8)).toBe("Ready for hard training Thu, Dec 10 around 10:00");
   });
 });
