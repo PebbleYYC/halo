@@ -89,10 +89,10 @@ export const STRAIN_INFO: InfoContent = {
       </P>
       <Rows
         rows={[
-          [null, "Light: 0 - 9.9"],
-          [null, "Moderate: 10 - 13.9"],
-          [null, "Strenuous: 14 - 17.9"],
-          [null, "All out: 18 - 21"],
+          [null, "Light: 0–9.9"],
+          [null, "Moderate: 10–13.9"],
+          [null, "Strenuous: 14–17.9"],
+          [null, "All out: 18–21"],
         ]}
       />
       <P>Your Strain Target is a range for today, set from your Recovery and your recent training load. Today’s Strain is a running total until midnight.</P>
@@ -116,14 +116,15 @@ export const CALORIES_INFO: InfoContent = {
   body: (
     <>
       <P>
-        Each bar is the day’s total from Health Connect (written there by the Google Health app), split into what you burned by moving and what your body
-        burned at rest. Today’s bar is a running total until midnight.
+        Each bar is the day’s total from Health Connect (written there by the Google Health app), split three ways. Today’s bar is a running total until
+        midnight.
       </P>
       <Rows
         rows={[
-          ["energyActive", "Active: walking, workouts and other movement."],
-          ["energyResting", "Resting: the rest of the total, your body’s baseline burn."],
-          ["dashed", "Dashed: a day with a total but no active figure, so Halo shows no split."],
+          ["energyResting", "Resting: your body’s base burn."],
+          ["energyActive", "Everyday: walking and moving outside workouts."],
+          ["chart4", "Workouts: burned inside your recorded workouts."],
+          ["dashed", "Dashed: a day with a total but no split."],
         ]}
       />
     </>

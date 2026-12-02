@@ -12,11 +12,16 @@ export function strainWord(v: number): string {
   return s >= 18 ? "All out" : s >= 14 ? "Strenuous" : s >= 10 ? "Moderate" : "Light";
 }
 
-/** The day against its Strain Target, in a line: below it (by how much), inside it, or past it; nothing without both. */
-export function targetLine(strain: number | null, t: { low: number; high: number } | null): string | null {
+/**
+ * The day against its Strain Target, in a line: below it (by how much), inside it, or past it; nothing without both.
+ * A past day speaks of "that day" and gives no advice for tonight.
+ */
+export function targetLine(strain: number | null, t: { low: number; high: number } | null, isToday = true): string | null {
   if (strain === null || !t) return null;
-  if (strain < t.low) return `${formatValue("decimal1", t.low - strain)} below today’s Strain Target of ${formatValue("decimal1", t.low)} to ${formatValue("decimal1", t.high)}.`;
-  return strain > t.high ? "Past today’s Strain Target: prioritise sleep tonight." : "Inside today’s Strain Target.";
+  const whose = isToday ? "today’s" : "that day’s";
+  if (strain < t.low) return `${formatValue("decimal1", t.low - strain)} below ${whose} Strain Target of ${formatValue("decimal1", t.low)} to ${formatValue("decimal1", t.high)}.`;
+  if (strain > t.high) return isToday ? "Past today’s Strain Target: prioritise sleep tonight." : "Past that day’s Strain Target.";
+  return `Inside ${whose} Strain Target.`;
 }
 
 /** A night's dates as Apple Health writes them: "Oct 16–17" across midnight, "Oct 17" within a day, "Sep 30 – Oct 1". */
