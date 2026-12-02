@@ -114,6 +114,10 @@ export class MemoryStore implements Store {
   async putHr(samples: HrSample[]) {
     this.hr.put(samples.map((s) => ({ ts: s.ts, v: s.bpm })));
   }
+  async replaceHr(lo: number, hi: number, samples: HrSample[]) {
+    this.hr.drop(lo, hi);
+    this.hr.put(samples.map((s) => ({ ts: s.ts, v: s.bpm })));
+  }
   async putSteps(minutes: StepsMinute[]) {
     this.steps.put(minutes);
   }
