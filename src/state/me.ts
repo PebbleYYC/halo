@@ -105,5 +105,5 @@ export async function removePhoto() {
   remove(old);
 }
 
-/** "the owner" from "Sam Lee": the greeting uses the first name. */
+/** "Sam" from "Sam Lee": the greeting uses the first name. */
 export const firstName = (name: string | null) => name?.split(/\s+/)[0] ?? null;
