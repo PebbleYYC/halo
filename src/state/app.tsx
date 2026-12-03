@@ -8,6 +8,7 @@ import { setSyncing } from "@/lib/rebuilding";
 import { rearmBackgroundSync } from "@/background/task";
 import * as React from "react";
 import { AppState as RNAppState, InteractionManager } from "react-native";
+import { clearWidgetSnapshot } from "@/widget/pushWidget";
 // Background sync and notifications (src/background): the run body shared with the WorkManager task, the task's
 // registration at boot, and the tapped-notification → screen hook.
 import { useNotificationDeepLinks } from "@/background/links";
@@ -25,7 +26,7 @@ import { askPermissions, availability, permissionState, type Availability } from
 import { refreshRecentHeartRate } from "@/health/live";
 import { forgetChanges } from "@/health/sync";
 import { toSignInError, type GoogleSignInError } from "../../modules/pulse-google/errors";
-import { deviceTimeZone, localDay } from "@/lib/time";
+import { addDays, deviceTimeZone, localDay } from "@/lib/time";
 import { unitsKey } from "@/lib/units";
 import type { QueryCtx } from "@/queries/ctx";
 import { useAfterTransition } from "@/ui/components/AfterTransition";
@@ -197,7 +198,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [timeZone]);
   // Reading the clock is the point: the midnight timer above re-renders when the day turns.
   // eslint-disable-next-line react-hooks/purity
-  const today = localDay(Date.now() / 1000, timeZone);
+ // Reading the clock is the point: the live ticker re-renders every minute when the day turns.
+  // eslint-disable-next-line react-hooks/purity
+  const nowS = Date.now() / 1000;
+  const civilToday = localDay(nowS, timeZone);
+  // Persisted wake-day cache so cold boot never flashes yesterday or triggers a duplicate rollover sync.
+  const [wokeDay, setWokeDay] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    void AsyncStorage.getItem("pulse.wokeDay").then((v) => {
+      if (v) setWokeDay(v);
+    }).catch(() => {});
+  }, []);
+  React.useEffect(() => {
+    if (!store) return;
+    let alive = true;
+    void store.allSessions().then((sessions) => {
+      if (!alive) return;
+      const hasMainSleepToday = sessions.some((s) => s.isMain && s.day === civilToday);
+    if (hasMainSleepToday) {
+        setWokeDay(civilToday);
+        void AsyncStorage.setItem("pulse.wokeDay", civilToday).catch(() => {});
+      } else {
+        setWokeDay((prev) => (prev === civilToday ? null : prev));
+        void AsyncStorage.getItem("pulse.wokeDay").then((v) => {
+          if (v === civilToday) void AsyncStorage.removeItem("pulse.wokeDay");
+        }).catch(() => {});
+      }
+    }).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [store, civilToday, state.dataVersion, state.liveVersion]);
+  // Stay on yesterday until main sleep wakes on civilToday, capped at 14:00 (2:00 PM) for true all-nighters.
+  const pastAllNighterCap = localDay(nowS - 14 * 3600, timeZone) === civilToday;
+  const today = wokeDay === civilToday || pastAllNighterCap ? civilToday : addDays(civilToday, -1);
   // A tapped notification opens its screen once the navigator exists (src/background/links.ts).
   useNotificationDeepLinks();
 
@@ -358,7 +392,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (scoredDay.current === today) return;
     scoredDay.current = today;
-    if (store && state.profile && state.source && state.status === "ready") void run(store, state.profile, state.source);
+    if (store && state.profile && state.source && state.status === "ready" && !syncedRecently(lastSync.current, zone.current)) {
+      void run(store, state.profile, state.source);
+    }
   }, [today, store, state.profile, state.source, state.status, run]);
 
   // Open and on screen: an import older than five minutes is redone, so new data shows without leaving the app.
@@ -443,8 +479,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (state.profile && state.source !== "demo") await AsyncStorage.setItem(OWN_PROFILE_KEY, JSON.stringify(state.profile));
       await store.clearAll();
       // Nothing imported is left: the next real source reads its whole history window.
-      await AsyncStorage.multiRemove([IMPORTED_KEY]).catch(() => {});
+      await AsyncStorage.multiRemove([IMPORTED_KEY, "pulse.wokeDay"]).catch(() => {});
+      setWokeDay(null);
       await forgetGoogleSync();
+      await clearWidgetSnapshot(today);
       const profile = await seedDemo(store, { today, timeZone });
       await store.setProfile(profile);
       await AsyncStorage.setItem(SOURCE_KEY, "demo");
@@ -532,16 +570,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (state.source === "google") await forgetGoogleSync();
       await run(store, state.profile, state.source);
     },
-    async reset() {
+   async reset() {
       if (!store) return;
       await store.clearAll();
-      await AsyncStorage.multiRemove([SOURCE_KEY, OWN_PROFILE_KEY, IMPORTED_KEY]);
-      await forgetChanges();
+      await AsyncStorage.multiRemove([SOURCE_KEY, OWN_PROFILE_KEY, IMPORTED_KEY, "pulse.wokeDay"]);
+      setWokeDay(null);
       // The Google grant stays with Google (Disconnect revokes it); Halo forgets the account and its cursors.
       await forgetGoogleSync();
       await clearConnection();
       forgetGoogleToken();
       await clearWeather();
+     await clearWidgetSnapshot("--");
       set((s) => ({ ...s, status: "needs_profile", profile: null, source: null, sync: EMPTY_SYNC, error: null, dataVersion: s.dataVersion + 1, liveHr: EMPTY_LIVE, google: null }));
     },
     refreshLiveHr,
