@@ -151,12 +151,10 @@ async function run(store: Store, profile: Profile, source: Source, opts: RunSync
     await AsyncStorage.setItem(SCORED_KEY, String(Date.now())).catch(() => {});
     // The scores are on disk: the lock goes now, before the network extras. A weather request that never answers
     // (no timer can cut it short in a headless task) used to hold the lock, and the app behind it, until it went stale.
-    await releaseLock(opts.owner);
-    await releaseLock(opts.owner);
-    const runDay = localDay(Date.now() / 1000, opts.timeZone);
-    await pushWidgetSnapshot(store, runDay);
-    return { ran: true, warnings };
-    return { ran: true, warnings };
+   await releaseLock(opts.owner);
+  const runDay = localDay(Date.now() / 1000, opts.timeZone);
+  await pushWidgetSnapshot(store, runDay);
+  return { ran: true, warnings };
   } finally {
     await releaseLock(opts.owner);
     await notifyAfterRun(store, opts.timeZone);
