@@ -169,7 +169,7 @@ function PhoneActivity({ stats, day, today, open }: { stats: KeyStat[]; day: str
 }
 
 /**
- * Unwell, by the owner's own logs: Today says so plainly, instead of guessing at it from the vitals, and says what that
+ * Unwell, by the user's own logs: Today says so plainly, instead of guessing at it from the vitals, and says what that
  * changes. "I'm better" ends it until the next illness is logged.
  */
 function SickCard({ sick, day }: { sick: NonNullable<HomeVM["sick"]>; day: string }) {

@@ -128,7 +128,7 @@ export function TodayBar({ y, title, streak, sync, onAvatar, onStreak }: { y: Sh
 export function TodayTitle({ y, day, today, firstDay, loading, onChange, greeting }: { y: SharedValue<number> | null; day: string; today: string; firstDay?: string | null; loading?: boolean; onChange: (day: string) => void; greeting?: string | null }) {
   const c = useCalm();
   const [calendar, setCalendar] = React.useState(false);
-  // On today the large title greets the person (Bevel's "Good morning, the owner"); past days keep their day name.
+  // On today the large title greets the person (Bevel's "Good morning, Sam"); past days keep their day name.
   const title = (day === today && greeting) || dayLabel(day, today);
   const fold = useAnimatedStyle(() => {
     const v = y ? y.value : 0;
