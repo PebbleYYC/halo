@@ -2,7 +2,7 @@
   "expo": {
     "name": "Halo",
     "slug": "halo",
-    "version": "1.26.165",
+    "version": "1.26.166",
     "scheme": "pulse",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -52,7 +52,8 @@
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION"
-      ]
+      ],
+      "versionCode": 2
     },
     "plugins": [
       "expo-router",
