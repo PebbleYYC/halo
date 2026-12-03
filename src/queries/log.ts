@@ -13,7 +13,7 @@ import { type QueryCtx, todayOf } from "./common";
 import { type FoodData, nutritionOn } from "./food";
 import { fluidText, METRIC, type Units, weightText } from "@/lib/units";
 import { unitsOf } from "./units";
-
+import { writeHydration, writeNutrition } from "@/health/connect";
 export { LOG_TYPES, type LoggedEntry, type LogType } from "./_lib";
 
 // lib/log.ts
@@ -236,7 +236,45 @@ export function newId(): string {
 
 /** Stores each entry, in order, with its local day (the web's saveEntries with no writer, as in demo mode). */
 export async function saveEntries(store: Store, entries: NewEntry[], o: { tz: string; now: number }): Promise<{ ok: true }> {
-  const rows: LoggedEntryRow[] = entries.map((e) => ({ id: newId(), type: e.type, ts: e.ts, day: localDay(e.ts, o.tz), data: e.data, createdAt: o.now, source: "pulse" }));
+  const rows: LoggedEntryRow[] = [];
+  for (const e of entries) {
+    if (e.type === "nutrition-log") {
+      const f = e.data as LogData["nutrition-log"];
+      const hcId = await writeNutrition({
+        ts: e.ts,
+        name: f.name,
+        meal: f.meal,
+        kcal: f.kcal,
+        protein: f.protein,
+        carbs: f.carbs,
+        fat: f.fat,
+        fiber: f.fiber,
+      });
+      rows.push({
+        id: hcId ? `hc-food-${hcId}` : newId(),
+        type: e.type,
+        ts: e.ts,
+        day: localDay(e.ts, o.tz),
+        data: e.data,
+        createdAt: o.now,
+        source: hcId ? "health_connect" : "pulse",
+      });
+    } else if (e.type === "hydration-log") {
+      const h = e.data as LogData["hydration-log"];
+      const hcId = await writeHydration({ ts: e.ts, ml: h.ml });
+      rows.push({
+        id: hcId ? `hc-water-${hcId}` : newId(),
+        type: e.type,
+        ts: e.ts,
+        day: localDay(e.ts, o.tz),
+        data: e.data,
+        createdAt: o.now,
+        source: hcId ? "health_connect" : "pulse",
+      });
+    } else {
+      rows.push({ id: newId(), type: e.type, ts: e.ts, day: localDay(e.ts, o.tz), data: e.data, createdAt: o.now, source: "pulse" });
+    }
+  }
   await store.addLoggedEntries(rows);
   return { ok: true };
 }
