@@ -19,10 +19,9 @@ import { STRESS_INFO } from "./info";
 import { DetailScreen, ErrorState, useDaySwitcher } from "./shells";
 import { ExpandButton } from "@/ui/components/ChartFrame";
 import { useOpenChart } from "@/screens/chart/href";
+import { stressEmpty } from "./format";
 import { StressChart, StressChartSkeleton } from "./StressChart";
 import { BreatheCard } from "@/screens/breathe/entries";
-
-const EMPTY = "No still minutes to score yet today.";
 
 const LEVEL_KEYS: { key: "lowMin" | "mediumMin" | "highMin"; word: string; color: ColorToken }[] = [
   { key: "lowMin", word: "Low", color: "stressLow" },
@@ -55,11 +54,11 @@ function typicalLine(l: Levels) {
  * The reference app's "Total day": the day's minutes per level over the typical same weekday (dimmed), then the three
  * durations in their level colours.
  */
-function TotalDay({ l, day }: { l: Levels; day: string }) {
+function TotalDay({ l, day, isToday }: { l: Levels; day: string; isToday: boolean }) {
   const { c } = useTheme();
   const calm = useCalm();
   const total = l.lowMin + l.mediumMin + l.highMin;
-  if (!total) return <EmptyState body={EMPTY} />;
+  if (!total) return <EmptyState body={stressEmpty(isToday)} />;
   const line = typicalLine(l);
   return (
     <View style={{ gap: 16 }}>
@@ -191,7 +190,7 @@ export default function StressScreen() {
           />
           {g.reason === "no_data" && (
             <View style={{ paddingHorizontal: 4 }}>
-              <Sentence size={13}>{EMPTY}</Sentence>
+              <Sentence size={13}>{stressEmpty(vm.isToday)}</Sentence>
             </View>
           )}
         </View>
@@ -204,8 +203,8 @@ export default function StressScreen() {
       }
       secondary={[
         <SectionShell key="levels" variant="card" title="Total day">
-          <MetricState metric={vm.levels} skeleton={<Skeleton style={{ height: 96, backgroundColor: alpha(c.muted, 0.6) }} />} renderReason={() => <EmptyState body={EMPTY} />}>
-            {(l) => <TotalDay l={l} day={dayName} />}
+          <MetricState metric={vm.levels} skeleton={<Skeleton style={{ height: 96, backgroundColor: alpha(c.muted, 0.6) }} />} renderReason={() => <EmptyState body={stressEmpty(vm.isToday)} />}>
+            {(l) => <TotalDay l={l} day={dayName} isToday={vm.isToday} />}
           </MetricState>
         </SectionShell>,
         <BreatheCard key="breathe" />,

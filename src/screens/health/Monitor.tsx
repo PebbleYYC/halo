@@ -22,6 +22,7 @@ import { TonePill } from "@/ui/components/Meter";
 import { CalmCard, Sentence } from "@/screens/detail/calmKit";
 import { HeartRhythm, HeartRhythmSkeleton } from "./HeartRhythm";
 import { MONITOR_INFO } from "./info";
+import { monitorTitles } from "./format";
 import { CardHead } from "./kit";
 import { DetailScreen, ErrorState, useDaySwitcher, usePush } from "./shells";
 import { Rows, statIcon } from "./view";
@@ -42,7 +43,7 @@ const CHIP = {
  * orange when one is, red with the illness signal), the count rolling into place in its middle. The ring is the one
  * Sleep, Activity and Recovery lead with — the same size, the same stroke, centred — so every lead card is one shape.
  */
-function Count({ count }: { count: MonitorVM["count"] | undefined }) {
+function Count({ count, title }: { count: MonitorVM["count"] | undefined; title: string }) {
   const c = useCalm();
   const v = count?.value ?? null;
   const reason = count && !v ? reasonCopy(count.reason) : null;
@@ -52,12 +53,12 @@ function Count({ count }: { count: MonitorVM["count"] | undefined }) {
     <Card style={{ alignSelf: "stretch" }}>
       <View style={{ gap: 14, alignItems: "center" }}>
         <View style={{ alignSelf: "stretch" }}>
-          <CardHead tint="sand" icon={ShieldCheck} title="Last night’s vitals" />
+          <CardHead tint="sand" icon={ShieldCheck} title={title} />
         </View>
         <View
           accessible
           accessibilityRole="image"
-          accessibilityLabel={!count ? "Loading last night's vitals" : v ? `${v.inRange} of ${v.total} metrics within range${chip ? `, ${chip.text}` : ""}` : `Metrics within range unavailable: ${reason!.long}`}
+          accessibilityLabel={!count ? "Loading vitals" : v ? `${v.inRange} of ${v.total} metrics within range${chip ? `, ${chip.text}` : ""}` : `Metrics within range unavailable: ${reason!.long}`}
         >
           <ActivityRings motionKey="monitor" size={HERO_RING} stroke={HERO_RING_STROKE} rings={[{ progress: v ? v.inRange / v.total : null, color, track: alpha(color, 0.18) }]} delay={120}>
             {!count ? (
@@ -158,6 +159,7 @@ export default function MonitorScreen() {
   const dateSwitcher = useDaySwitcher(d, today);
   // A query for another day is still in flight: show the loading shape, not the previous day.
   const vm = data && data.day === d ? data : undefined;
+  const titles = monitorTitles(d, d === today);
 
   if (error && !vm) return <DetailScreen title="Health Monitor" info={MONITOR_INFO} dateSwitcher={dateSwitcher} primary={<ErrorState error={error} />} />;
 
@@ -166,11 +168,11 @@ export default function MonitorScreen() {
       title="Health Monitor"
       dateSwitcher={dateSwitcher}
       info={MONITOR_INFO}
-      hero={<Count count={vm?.count} />}
+      hero={<Count count={vm?.count} title={titles.vitals} />}
       summary={vm?.illness ? <IllnessAlert /> : null}
       primary={
         <View>
-          <SectionTitle>Last night’s readings</SectionTitle>
+          <SectionTitle>{titles.readings}</SectionTitle>
           {vm ? <VitalTiles vitals={vm.vitals} /> : <VitalTilesSkeleton />}
         </View>
       }
