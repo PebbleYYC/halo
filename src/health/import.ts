@@ -844,8 +844,8 @@ export function* mapMetricsSteps(input: MetricsInput, sessions: Session[], steps
     return m;
   };
   const mainSleep = new Map<string, Interval>();
-  for (const s of sessions) if (s.isMain) mainSleep.set(s.day, { startTs: s.startTs, endTs: s.endTs });
-
+  // Extend endTs by 5 minutes (300s) so wake-stamped HRV written at or just after sleep end is captured.
+  for (const s of sessions) if (s.isMain) mainSleep.set(s.day, { startTs: s.startTs, endTs: s.endTs + 300 });
   // Days with anything nightly: a main sleep, or any instantaneous reading.
   const days = new Set<string>(mainSleep.keys());
   const instant = <T extends { time: string }>(xs: T[] | undefined) =>
