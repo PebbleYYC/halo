@@ -16,6 +16,7 @@ import { notifyHeadache } from "@/weather/notify";
 import { resolvePlace } from "@/weather/place";
 import { syncWeather } from "@/weather/sync";
 import { localDay } from "@/lib/time";
+import { pushWidgetSnapshot } from "@/widget/pushWidget";
 import { sendAfterSync } from "@/mcp/connector";
 import { runPipeline } from "@/pipeline";
 import { timed } from "@/lib/perf";
@@ -151,6 +152,10 @@ async function run(store: Store, profile: Profile, source: Source, opts: RunSync
     // The scores are on disk: the lock goes now, before the network extras. A weather request that never answers
     // (no timer can cut it short in a headless task) used to hold the lock, and the app behind it, until it went stale.
     await releaseLock(opts.owner);
+    await releaseLock(opts.owner);
+    const runDay = localDay(Date.now() / 1000, opts.timeZone);
+    await pushWidgetSnapshot(store, runDay);
+    return { ran: true, warnings };
     return { ran: true, warnings };
   } finally {
     await releaseLock(opts.owner);
