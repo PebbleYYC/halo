@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "Halo",
-    "slug": "pulse",
+    "slug": "halo",
+    "version": "1.26.165",
     "scheme": "pulse",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
