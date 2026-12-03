@@ -9,7 +9,7 @@ export function dayPart(nowS: number, tz: string): DayPart {
   return h >= 5 && h < 12 ? "morning" : h >= 12 && h < 17 ? "afternoon" : h >= 17 && h < 22 ? "evening" : "night";
 }
 
-/** "Good morning, Ian", or "Good morning" without a name. Late at night it's "Good evening": "good night" is a goodbye. */
+/** "Good morning, Sam", or "Good morning" without a name. Late at night it's "Good evening": "good night" is a goodbye. */
 export function greeting(nowS: number, tz: string, firstName: string | null): string {
   const part = dayPart(nowS, tz);
   const words = `Good ${part === "night" ? "evening" : part}`;

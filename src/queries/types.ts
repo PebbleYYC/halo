@@ -145,7 +145,7 @@ export type HomeVM = {
     /** The one reason line under the dials: Recovery's, else Sleep's, else Strain's. */
     reason: { reason: ReasonCode; nightsLeft?: number } | null;
   };
-  /** Unwell by Ian's own logs (sick.ts), today only: "since Thursday", "cough and congestion" ("" when only the check-in said so). */
+  /** Unwell by the user's own logs (sick.ts), today only: "since Thursday", "cough and congestion" ("" when only the check-in said so). */
   sick: { since: string; symptoms: string; logs: { when: string; what: string }[] } | null;
   monitorAlert: { kind: "flagged" | "illness"; count: number; names: string[] } | null;
   monitor: Metric<{ inRange: number; total: number; flagged: number }>;

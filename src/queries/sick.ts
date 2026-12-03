@@ -1,4 +1,4 @@
-// Being ill, as Ian logs it: symptoms that mean illness (feeling sick, fever, cough, congestion, sore throat) or the
+// Being ill, as the user logs it: symptoms that mean illness (feeling sick, fever, cough, congestion, sore throat) or the
 // check-in's Illness answer. While that is recent, Halo knows he is unwell: Today says so instead of warning that his
 // body "may be fighting something", the strain advice is rest, and low HRV reads as expected. It ends three days after
 // the last such log, or when he says he's better.
@@ -60,7 +60,7 @@ export function sickSpellFrom(entries: readonly (Pick<LoggedEntryRow, "type" | "
   }
   if (betterDay && since <= betterDay) since = days.find((d) => d > betterDay) ?? last;
   // The symptoms named are the recent ones (the last three days of logs), not every one since the start: a fever on
-  // day one of a two-week cold isn't what Ian has now.
+  // day one of a two-week cold isn't what the user has now.
   const recent = addDays(last, -SICK_GRACE_DAYS);
   const count = new Map<string, number>();
   for (const d of days) if (d >= since && d >= recent) for (const s of byDay.get(d)!) count.set(s, (count.get(s) ?? 0) + 1);

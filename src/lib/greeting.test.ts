@@ -15,9 +15,9 @@ describe("greeting", () => {
   });
 
   it("adds the first name when there is one, and says evening late at night", () => {
-    expect(greeting(at("08:30"), TZ, "Ian")).toBe("Good morning, Ian");
+    expect(greeting(at("08:30"), TZ, "Sam")).toBe("Good morning, Sam");
     expect(greeting(at("14:00"), TZ, null)).toBe("Good afternoon");
-    expect(greeting(at("23:30"), TZ, "Ian")).toBe("Good evening, Ian");
+    expect(greeting(at("23:30"), TZ, "Sam")).toBe("Good evening, Sam");
   });
 
   it("says when the Stress card waits: this morning until noon, then today", () => {
