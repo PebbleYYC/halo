@@ -504,7 +504,7 @@ object HaloWidgetRenderer {
         if (hasData && energyPct != null) "Remaining readiness" else "Sync to load"
       )
       views.setTextViewText(R.id.halo_recovery_val, recoveryPct?.let { "\${it}%" } ?: "--%")
-      views.setTextViewTextColor(R.id.halo_recovery_val, recoveryColor(recoveryPct))
+      views.setTextColor(R.id.halo_recovery_val, recoveryColor(recoveryPct))
       views.setTextViewText(
         R.id.halo_strain_val,
         strain?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "--"
@@ -524,7 +524,7 @@ object HaloWidgetRenderer {
       val views = RemoteViews(context.packageName, R.layout.halo_widget_pill)
       views.setTextViewText(R.id.halo_pill_energy, energyPct?.let { "\${it}%" } ?: "--%")
       views.setTextViewText(R.id.halo_pill_ready, "Ready \${recoveryPct?.let { "\${it}%" } ?: "--%"}")
-      views.setTextViewTextColor(R.id.halo_pill_ready, recoveryColor(recoveryPct))
+      views.setTextColor(R.id.halo_pill_ready, recoveryColor(recoveryPct))
       views.setTextViewText(
         R.id.halo_pill_strain,
         "Strain \${strain?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "--"}"
