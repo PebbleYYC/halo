@@ -213,10 +213,18 @@ function RingArc({ id, cx, cy, r, stroke, start = 0, sweep = 360, colors, track,
   const g1 = useAnimatedProps(() => first(p.value));
   const g2 = useAnimatedProps(() => second(p.value));
   const tail = useAnimatedProps(() => ({ fillOpacity: p.value > 0.001 ? 1 : 0 }));
+  // The head's colours live in shared values, so a ring that changes colour (a new day's Recovery band) moves its head
+  // to the new colours at once; read from the closure, the head kept the old day's colour (a red dot on a green ring).
+  const headColors = useSharedValue(list);
+  const headStops = useSharedValue(positions);
+  React.useEffect(() => {
+    headColors.set(list);
+    headStops.set(positions);
+  }, [list, positions, headColors, headStops]);
   const head = useAnimatedProps(() => {
     const v = clamp01(p.value);
     const a = ((start + sweep * v) * Math.PI) / 180;
-    return { cx: cx + r * Math.sin(a), cy: cy - r * Math.cos(a), fill: interpolateColor(v, positions, list), fillOpacity: v > 0.001 ? 1 : 0 };
+    return { cx: cx + r * Math.sin(a), cy: cy - r * Math.cos(a), fill: interpolateColor(v, headStops.value, headColors.value), fillOpacity: v > 0.001 ? 1 : 0 };
   });
   const tick = (t: number, i: number) => {
     const deg = start + sweep * Math.max(0, Math.min(1, t));
