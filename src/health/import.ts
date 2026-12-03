@@ -305,6 +305,9 @@ function spreadOverDays(r: Interval, tz: string): { day: string; share: number }
   return out;
 }
 
+/** Seconds after a main sleep ends in which an HRV reading still belongs to that night. */
+const HRV_WAKE_GRACE_S = 300;
+
 /** The local window [00:00, 12:00) of `day`: where a night's readings land when no sleep session exists. */
 function morningWindow(day: string, tz: string): Interval {
   const startTs = localMidnight(day, tz);
@@ -880,12 +883,13 @@ export function* mapMetricsSteps(input: MetricsInput, sessions: Session[], steps
     const morning = morningWindow(day, tz);
 
     // Nightly readings: inside the main sleep, else a fallback window.
-    const nightly = <T>(xs: { t: number; day: string; r: T }[], fallback: Map<string, { r: T }[]> | null) => {
-      const inNight = night ? within(xs, night) : [];
+    const nightly = <T>(xs: { t: number; day: string; r: T }[], fallback: Map<string, { r: T }[]> | null, grace = 0) => {
+      const inNight = night ? within(xs, { startTs: night.startTs, endTs: night.endTs + grace }) : [];
       if (inNight.length) return inNight.map((x) => x.r);
       return (fallback ? (fallback.get(day) ?? []) : within(xs, morning)).map((x) => x.r);
     };
-    const hrvMs = mean(nightly(hrv, null).map((r) => r.heartRateVariabilityMillis));
+    // HRV is often stamped at the moment of waking or just after: a few minutes past the sleep's end still count.
+    const hrvMs = mean(nightly(hrv, null, HRV_WAKE_GRACE_S).map((r) => r.heartRateVariabilityMillis));
     const respBpm = mean(nightly(resp, respDay).map((r) => r.rate));
     const spo2Pct = mean(nightly(spo2, spo2Day).map((r) => r.percentage));
     const latestRhr = rhrDay.get(day)?.at(-1);
