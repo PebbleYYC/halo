@@ -1,6 +1,6 @@
 // Health formatting helpers, ported from Halo's src/app/(app)/health/format.ts (tones are theme token names), and the
 // Halo Age screen's small pure sums: the age scale's span and the week-on-week change.
-import { formatValue } from "@/lib/format";
+import { durationWords, formatValue } from "@/lib/format";
 import { addDays } from "@/lib/time";
 import { nightFrom } from "@/screens/detail/lines";
 import type { CalmPalette } from "@/ui/calm";
@@ -54,6 +54,9 @@ export function categoryInk(c: CalmPalette, category: string): string {
 
 /** Stress's line for a day with no still minutes: "yet today" only on today, as a past day is over. */
 export const stressEmpty = (isToday: boolean) => (isToday ? "No still minutes to score yet today." : "No still minutes scored on this day.");
+
+/** The Stress card's spoken label: "Stress: 45 minutes of high stress today", then the line against a typical day. */
+export const stressCardLabel = (highMin: number, vsLine: string | null) => `Stress: ${durationWords(highMin)} of high stress today${vsLine ? `. ${vsLine}` : ""}`;
 
 /**
  * Health Monitor's two titles for the night that ended on `day`: "last night" on today, the night's dates on a past
