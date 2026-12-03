@@ -91,7 +91,7 @@
       ],
       "./plugins/withHighRefreshRate.js",
       "./plugins/withFastGradle.js",
-      "./plugins/withHaloWidget.js"
+      "./plugins/withHaloWidget.js",
       [
         "expo-image-picker",
         {
