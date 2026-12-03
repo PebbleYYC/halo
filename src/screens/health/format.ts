@@ -1,6 +1,8 @@
 // Health formatting helpers, ported from Halo's src/app/(app)/health/format.ts (tones are theme token names), and the
 // Halo Age screen's small pure sums: the age scale's span and the week-on-week change.
 import { formatValue } from "@/lib/format";
+import { addDays } from "@/lib/time";
+import { nightFrom } from "@/screens/detail/lines";
 import type { CalmPalette } from "@/ui/calm";
 import type { ColorToken } from "@/ui/theme";
 
@@ -48,4 +50,17 @@ export function categoryTone(c: string): ColorToken {
 export function categoryInk(c: CalmPalette, category: string): string {
   const t = categoryTone(category);
   return t === "optimal" ? c.tintInk.mint : t === "warning" ? c.tintInk.sand : c.ink;
+}
+
+/** Stress's line for a day with no still minutes: "yet today" only on today, as a past day is over. */
+export const stressEmpty = (isToday: boolean) => (isToday ? "No still minutes to score yet today." : "No still minutes scored on this day.");
+
+/**
+ * Health Monitor's two titles for the night that ended on `day`: "last night" on today, the night's dates on a past
+ * day, as Sleep names its nights ("Vitals, Nov 27–28").
+ */
+export function monitorTitles(day: string, isToday: boolean): { vitals: string; readings: string } {
+  if (isToday) return { vitals: "Last night’s vitals", readings: "Last night’s readings" };
+  const night = nightFrom(addDays(day, -1));
+  return { vitals: `Vitals, ${night}`, readings: `Readings, ${night}` };
 }
