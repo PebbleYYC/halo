@@ -868,9 +868,10 @@ export function* mapMetricsSteps(input: MetricsInput, sessions: Session[], steps
     }
     return m;
   };
-  const [rhrDay, vo2Day, weightDay, fatDay] = [byDay(rhr), byDay(vo2), byDay(weight), byDay(fat)];
+ const [rhrDay, vo2Day, weightDay, fatDay] = [byDay(rhr), byDay(vo2), byDay(weight), byDay(fat)];
   const respDay = byDay(resp);
   const spo2Day = byDay(spo2);
+  const hrvDay = byDay(hrv);
   const skin = (input.SkinTemperature ?? []).map((r) => ({ r, w: interval(r) }));
   for (const { w } of skin) days.add(localDay(w.endTs, tz));
 
@@ -885,7 +886,7 @@ export function* mapMetricsSteps(input: MetricsInput, sessions: Session[], steps
       if (inNight.length) return inNight.map((x) => x.r);
       return (fallback ? (fallback.get(day) ?? []) : within(xs, morning)).map((x) => x.r);
     };
-    const hrvMs = mean(nightly(hrv, null).map((r) => r.heartRateVariabilityMillis));
+    const hrvMs = mean(nightly(hrv, hrvDay).map((r) => r.heartRateVariabilityMillis));
     const respBpm = mean(nightly(resp, respDay).map((r) => r.rate));
     const spo2Pct = mean(nightly(spo2, spo2Day).map((r) => r.percentage));
     const latestRhr = rhrDay.get(day)?.at(-1);
