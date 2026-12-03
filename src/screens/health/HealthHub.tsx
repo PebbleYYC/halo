@@ -13,7 +13,8 @@ import { LEVEL as HEADACHE_LEVEL } from "./Headache";
 import { View } from "react-native";
 import { ChartLine, CloudRain, Dumbbell, HeartPulse, ShieldCheck, Utensils, Waves } from "lucide-react-native";
 import type { ChipTone } from "@/lib/bands";
-import { DAY, formatDay, formatValue, hmm, MISSING } from "@/lib/format";
+import { DAY, formatDay, formatValue, MISSING } from "@/lib/format";
+import { minutesText } from "@/queries/outlook";
 import { alpha } from "@/lib/utils";
 import { getHealthHub, getHome, getHrvStatus, TREND_GROUPS, TREND_METRICS, type HealthHubVM } from "@/queries";
 import { useApp, useQuery } from "@/state/app";
@@ -22,7 +23,7 @@ import { useCalm } from "@/ui/calm";
 import { ActivityRings } from "@/ui/components/Halo";
 import { Grow, HealthCard } from "./kit";
 import { toneInk } from "@/screens/detail/calmKit";
-import { categoryInk, categoryWord, ordinal } from "./format";
+import { categoryInk, categoryWord, ordinal, stressCardLabel } from "./format";
 import { LastReading } from "./LastReading";
 import { HaloAgeHero, HaloAgeHeroSkeleton, pacePill, weekPill, type AgePill } from "./HaloAge";
 import { ErrorState, TabShell, usePush } from "./shells";
@@ -173,7 +174,7 @@ function StressVsTypical({ today, typical, weekday }: { today: number; typical: 
           {label}
         </Txt>
         <Txt size={13} lineHeight={16} weight={700} style={{ color, fontVariant: ["tabular-nums"] }}>
-          {hmm(min)}
+          {minutesText(min)}
         </Txt>
       </View>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: c.fill, overflow: "hidden" }}>
@@ -227,7 +228,7 @@ function StressCard({ m, timeZone, onPress }: { m: HealthHubVM["stress"] | undef
   // minutes of high stress at 08:30 is not a calm Sunday yet), so that side is said as so far, and not in green.
   const vsLine = !v || !dir ? null : dir === "up" ? `More than a typical ${v.weekday}` : `So far, under a typical ${v.weekday}`;
   const vsInk = dir === "up" ? c.tintInk.peach : c.sub;
-  const label = !m ? "Stress" : !v ? "Stress: no still minutes yet today" : `Stress: ${hmm(v.highMin)} hours of high stress today${vsLine ? `. ${vsLine}` : ""}`;
+  const label = !m ? "Stress" : !v ? "Stress: no still minutes yet today" : stressCardLabel(v.highMin, vsLine);
   const spark = React.useMemo(() => (v && v.spark.length ? { value: { points: v.spark.map((p) => ({ t: p.t, value: p.v })) }, reason: null, provisional: false } : null), [v]);
   return (
     <HealthCard
@@ -236,8 +237,7 @@ function StressCard({ m, timeZone, onPress }: { m: HealthHubVM["stress"] | undef
       title="Stress"
       when="Today"
       loading={!m}
-      value={m ? (v ? hmm(v.highMin) : null) : undefined}
-      unit="hrs"
+      value={m ? (v ? minutesText(v.highMin) : null) : undefined}
       context={!m ? undefined : !v ? "No still minutes yet today" : "High stress today"}
       chart={spark ? <View style={{ width: 112 }}><StressChart variant="spark" data={spark} timeZone={timeZone} /></View> : undefined}
       onPress={onPress}
