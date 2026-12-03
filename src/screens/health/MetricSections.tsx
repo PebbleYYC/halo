@@ -11,6 +11,7 @@ import { EmptyState, KeyStatRow, MetricState, SectionShell } from "@/ui";
 import { useCalm } from "@/ui/calm";
 import { Num, Sentence, Title } from "@/screens/detail/calmKit";
 import { ColumnChart, ColumnChartSkeleton } from "./ColumnChart";
+import { weeklyText } from "./format";
 import { Grow, RollingValue } from "./kit";
 import { usePush } from "./shells";
 import { Rows, statProps } from "./view";
@@ -223,11 +224,12 @@ function Hourly({ s, vm, timeZone }: Ctx & { s: Extract<Section, { kind: "hourly
 function Weekly({ s, vm }: { s: Extract<Section, { kind: "weekly" }>; vm: MetricDetailVM }) {
   const c = useCalm();
   const pct = Math.min(100, (s.week.total / s.target) * 100);
+  const t = weeklyText(s.week.total, s.target, formatDay(s.week.from, DAY.monthDay), formatDay(s.week.to, DAY.monthDay));
   return (
     <SectionShell variant="card" title="This week">
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 6 }}>
-        <RollingValue value={hmm(s.week.total)} size={28} color={c.tintInk.sky} />
-        <Sentence>{`of ${hmm(s.target)}`}</Sentence>
+        <RollingValue value={t.value} size={28} color={c.tintInk.sky} />
+        <Sentence>{t.target}</Sentence>
       </View>
       <View
         accessibilityRole="progressbar"
@@ -240,7 +242,7 @@ function Weekly({ s, vm }: { s: Extract<Section, { kind: "weekly" }>; vm: Metric
         </Grow>
       </View>
       <View style={{ marginBottom: 16 }}>
-        <Sentence size={13}>{`${formatDay(s.week.from, DAY.monthDay)} – ${formatDay(s.week.to, DAY.monthDay)}, toward the ${s.target} minutes a week the WHO recommends`}</Sentence>
+        <Sentence size={13}>{t.sentence}</Sentence>
       </View>
       <ColumnChart
         summary={`${vm.label} per week, last ${s.weeks.length} weeks. Target met in ${s.met}.`}
