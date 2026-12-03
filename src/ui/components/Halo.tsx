@@ -521,14 +521,22 @@ export function HeroSheen({ radius, color = "rgba(255,255,255,0.55)" }: { radius
 
 const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-/** One digit's column: the digits 0-9 stacked, slid by a transform so `digit` shows; it rolls up from 0 on mount. */
-function DigitColumn({ digit, line, textStyle, delay, duration }: { digit: number; line: number; textStyle: StyleProp<TextStyle>; delay: number; duration: number }) {
+/**
+ * One digit's column: the digits 0-9 stacked, slid by a transform so `digit` shows; it rolls up from 0 on mount, after
+ * `delay`. A later change rolls from where it is at once, in step with its ring's sweep (waiting out the entrance
+ * delay again left the old figure beside the new day's colours and word).
+ */
+function DigitColumn({ digit, line, textStyle, delay, duration, settled }: { digit: number; line: number; textStyle: StyleProp<TextStyle>; delay: number; duration: number; settled: React.RefObject<boolean> }) {
   const [still] = React.useState(() => entranceStill());
   const y = useSharedValue(still ? digit : 0);
+  const first = React.useRef(true);
   React.useEffect(() => {
-    y.set(entranceStill() ? digit : withDelay(delay, withTiming(digit, { duration, easing: DRAW_EASE })));
+    // A column that mounts into a number already on screen (7.8 → 10.6's new tens) rolls in at once too.
+    const wait = first.current && !settled.current ? delay : 0;
+    first.current = false;
+    y.set(entranceStill() ? digit : withDelay(wait, withTiming(digit, { duration, easing: DRAW_EASE })));
     return () => cancelAnimation(y);
-  }, [digit, delay, duration, y]);
+  }, [digit, delay, duration, y, settled]);
   const roll = useAnimatedStyle(() => ({ transform: [{ translateY: -y.value * line }] }));
   return (
     <View style={{ height: line, overflow: "hidden" }}>
@@ -556,14 +564,18 @@ function DigitColumn({ digit, line, textStyle, delay, duration }: { digit: numbe
 export function RollingNumber({ text, lineHeight, style, delay = 0, duration = DRAW_MS }: { text: string; lineHeight: number; style: StyleProp<TextStyle>; delay?: number; duration?: number }) {
   const chars = text.split("");
   const face: StyleProp<TextStyle> = [style, { lineHeight, includeFontPadding: false }];
-  // A different length re-keys the columns, so a changed digit count rolls fresh rather than reusing a column.
+  // Columns are keyed from the right, so 7.8 → 10.6 keeps its ones and tenths rolling; only the new tens column mounts.
+  const shown = React.useRef(false);
+  React.useEffect(() => {
+    shown.current = true;
+  }, []);
   return (
-    <View key={chars.length} accessible accessibilityRole="text" accessibilityLabel={text} style={{ flexDirection: "row", alignItems: "flex-start", height: lineHeight }}>
+    <View accessible accessibilityRole="text" accessibilityLabel={text} style={{ flexDirection: "row", alignItems: "flex-start", height: lineHeight }}>
       {chars.map((ch, i) =>
         /\d/.test(ch) ? (
-          <DigitColumn key={i} digit={Number(ch)} line={lineHeight} textStyle={face} delay={delay + i * 40} duration={duration} />
+          <DigitColumn key={`d${chars.length - i}`} digit={Number(ch)} line={lineHeight} textStyle={face} delay={delay + i * 40} duration={duration} settled={shown} />
         ) : (
-          <Text key={i} allowFontScaling={false} style={face}>
+          <Text key={`t${chars.length - i}`} allowFontScaling={false} style={face}>
             {ch}
           </Text>
         ),
