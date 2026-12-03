@@ -298,6 +298,20 @@ describe("metrics", () => {
     expect(metrics[0]).toMatchObject({ day: "2026-10-02", hrvMs: 45, rhrBpm: 53, respBpm: 14.5, spo2Pct: 96.4, vo2maxDaily: 42.3, steps: null, calories: null });
   });
 
+  it("counts HRV stamped up to 5 minutes after waking as the sleep's, even after an afternoon wake-up", () => {
+    // A day sleeper: 07:00–14:00, past the 00:00–12:00 fallback.
+    const day = { metadata: meta("day"), startTime: at("2026-10-02", "07:00:00"), endTime: at("2026-10-02", "14:00:00"), stages: [{ startTime: at("2026-10-02", "07:00:00"), endTime: at("2026-10-02", "14:00:00"), stage: SLEEPING }] };
+    const hrvAt = (t: string, ms: number) => ({ metadata: meta(`v${t}`), time: at("2026-10-02", t), heartRateVariabilityMillis: ms });
+    const hrvOf = (readings: ReturnType<typeof hrvAt>[]) => mapRecords({ SleepSession: [day], HeartRateVariabilityRmssd: readings }, TZ).metrics[0]?.hrvMs ?? null;
+    expect(hrvOf([hrvAt("14:00:00", 48)])).toBe(48); // stamped at waking
+    expect(hrvOf([hrvAt("14:04:59", 52)])).toBe(52); // within the grace
+    expect(hrvOf([hrvAt("14:05:00", 90)])).toBeNull(); // after it: not the sleep's
+    expect(hrvOf([hrvAt("10:00:00", 40), hrvAt("14:02:00", 50)])).toBe(45); // pooled with readings in the sleep
+    // Respiration keeps the sleep's exact end.
+    const resp = mapRecords({ SleepSession: [night], RespiratoryRate: [{ metadata: meta("b1"), time: at("2026-10-02", "02:00:00"), rate: 14 }, { metadata: meta("b2"), time: at("2026-10-02", "06:02:00"), rate: 20 }] }, TZ);
+    expect(resp.metrics[0].respBpm).toBe(14);
+  });
+
   it("splits VO2 max by Health Connect's measurement method: lab and field tests are measured, the rest estimates", () => {
     const v = (id: string, t: string, value: number, measurementMethod: number) => ({ metadata: meta(id), time: at("2026-10-02", t), vo2MillilitersPerMinuteKilogram: value, measurementMethod });
     const one = (records: ReturnType<typeof v>[]) => mapRecords({ Vo2Max: records }, TZ).metrics[0];
