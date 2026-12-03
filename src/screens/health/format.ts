@@ -2,6 +2,7 @@
 // Halo Age screen's small pure sums: the age scale's span and the week-on-week change.
 import { formatValue } from "@/lib/format";
 import { addDays } from "@/lib/time";
+import { minutesText } from "@/queries/outlook";
 import { nightFrom } from "@/screens/detail/lines";
 import type { CalmPalette } from "@/ui/calm";
 import type { ColorToken } from "@/ui/theme";
@@ -63,4 +64,13 @@ export function monitorTitles(day: string, isToday: boolean): { vitals: string; 
   if (isToday) return { vitals: "Last night’s vitals", readings: "Last night’s readings" };
   const night = nightFrom(addDays(day, -1));
   return { vitals: `Vitals, ${night}`, readings: `Readings, ${night}` };
+}
+
+/** A metric's "This week" card in one duration form: "2 h 15 min" of "2 h 30 min", and the sentence under its bar. */
+export function weeklyText(total: number, target: number, from: string, to: string) {
+  return {
+    value: minutesText(total),
+    target: `of ${minutesText(target)}`,
+    sentence: `${from} – ${to}, toward the ${minutesText(target)} a week the WHO recommends`,
+  };
 }
