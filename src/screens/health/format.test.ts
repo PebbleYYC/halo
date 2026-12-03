@@ -1,7 +1,7 @@
 // The Halo Age screen's pure sums: the age scale's span around two ages, and the week-on-week change's reading from
 // the weekly history.
 import { describe, expect, it } from "vitest";
-import { ageSpan, monitorTitles, stressEmpty, weekBefore } from "./format";
+import { ageSpan, monitorTitles, stressEmpty, weekBefore, weeklyText } from "./format";
 
 describe("ageSpan", () => {
   it("spans whole fives with a few years of air around both ages", () => {
@@ -61,5 +61,15 @@ describe("past-day copy on Stress and Health Monitor", () => {
     expect(stressEmpty(false)).toBe("No still minutes scored on this day.");
     expect(monitorTitles("2026-11-30", false)).toEqual({ vitals: "Vitals, Nov 29–30", readings: "Readings, Nov 29–30" });
     expect(monitorTitles("2026-12-01", false).vitals).toBe("Vitals, Nov 30 – Dec 1");
+  });
+});
+
+describe("weeklyText", () => {
+  it("writes the week, its target and the sentence in one form", () => {
+    const t = weeklyText(135, 150, "Nov 30", "Dec 3");
+    expect(t.value).toBe("2 h 15 min");
+    expect(t.target).toBe("of 2 h 30 min");
+    expect(t.sentence).toBe("Nov 30 – Dec 3, toward the 2 h 30 min a week the WHO recommends");
+    expect(weeklyText(45, 150, "Nov 30", "Dec 3").value).toBe("45 min");
   });
 });
