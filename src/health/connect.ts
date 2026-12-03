@@ -7,7 +7,7 @@ import {
   openHealthConnectSettings,
   readRecords,
   requestPermission,
-  writeRecords,
+  insertRecords,
   SdkAvailabilityStatus,
   type BackgroundAccessPermission,
   type Permission,
@@ -175,7 +175,7 @@ export async function writeNutrition(input: {
     await ensureInitialized();
     const startTime = new Date(input.ts * 1000).toISOString();
     const endTime = new Date((input.ts + 60) * 1000).toISOString();
-    const ids = await writeRecords([
+    const ids = await insertRecords([
       {
         recordType: "Nutrition",
         startTime,
@@ -201,7 +201,7 @@ export async function writeHydration(input: { ts: number; ml: number }): Promise
     await ensureInitialized();
     const startTime = new Date(input.ts * 1000).toISOString();
     const endTime = new Date((input.ts + 1) * 1000).toISOString();
-    const ids = await writeRecords([
+    const ids = await insertRecords([
       {
         recordType: "Hydration",
         startTime,
