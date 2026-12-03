@@ -6,6 +6,10 @@ run npm ci before any check. Use the gh CLI through its REST API only (gh api re
 commands such as gh pr list or gh issue create fail here. Open a PR with
 gh api repos/PebbleYYC/halo/pulls -X POST -f title=... -f head=... -f base=main -f body=...
 
+Other repos (S0ulArk/halo, ryanbr/noop and its forks): gh api reaches only PebbleYYC/halo. For what changed, read the
+issue titled "Upstream digest" (refreshed daily). To read their code, git clone --depth 50 https://github.com/<owner>/<repo>
+into /tmp: plain git works. Don't report these repos as unreachable.
+
 Read AGENTS.md and DESIGN.md first; they win over anything here. UI work also passes the anti-slop filter.
 One task per run. Finish it, or comment where you stopped and why.
 Never: push to main, bump versions (the release does), spend money, or ask for or handle secrets. Only the Reviewer

@@ -1,0 +1,21 @@
+# Writes what changed upstream (S0ulArk/halo, ryanbr/noop and noop's active forks) into one issue, "Upstream digest".
+# The team's sessions can only reach PebbleYYC/halo through the GitHub API, so this runs here and they read the issue.
+name: Upstream digest
+
+on:
+  schedule:
+    - cron: "17 10 * * *" # 04:17 Regina, before the Scout
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/upstream_digest.py
+        env:
+          GH_TOKEN: ${{ github.token }}
