@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { Activity } from "lucide-react-native";
 import { setReview, type ReviewKind } from "@/lib/detectedReview";
 import { RPE_LEVELS, setRpe } from "@/lib/sessionRpe";
-import { clock, formatValue } from "@/lib/format";
+import { formatValue, windowLabel } from "@/lib/format";
 import { localMinutes } from "@/lib/time";
 import { getToReview } from "@/queries/activityCost";
 import type { DetectedItem } from "@/queries";
@@ -25,11 +25,11 @@ const SPORTS: readonly (readonly [ReviewKind, string])[] = [
   ["cardio", "Other cardio"],
 ];
 
-const summary = (it: DetectedItem, timeZone: string) =>
-  `${clock(it.start, timeZone)} – ${clock(it.end, timeZone)} · ${it.avgHr} bpm avg${it.steps ? ` · ${formatValue("grouped", it.steps)} steps` : ""}`;
+const summary = (it: DetectedItem, today: string, timeZone: string) =>
+  `${windowLabel(it.start, it.end, today, timeZone)} · ${it.avgHr} bpm avg${it.steps ? ` · ${formatValue("grouped", it.steps)} steps` : ""}`;
 
 /** What one detected activity was. Opens on the sport its steps suggest. */
-export function ReviewSheet({ item, timeZone, onClose }: { item: DetectedItem | null; timeZone: string; onClose: () => void }) {
+export function ReviewSheet({ item, today, timeZone, onClose }: { item: DetectedItem | null; today: string; timeZone: string; onClose: () => void }) {
   const app = useApp();
   const [sport, setSport] = React.useState<ReviewKind>(item?.kind ?? "cardio");
   const [rpe, setRpeChoice] = React.useState<number | null>(null);
@@ -53,7 +53,7 @@ export function ReviewSheet({ item, timeZone, onClose }: { item: DetectedItem | 
     toast(verdict === "workout" ? "Saved" : "Dismissed");
   };
   return (
-    <BottomSheet open={!!item} onClose={onClose} title="What was this?" description={it ? summary(it, timeZone) : undefined} done={{ label: "Confirm", onPress: () => void done("workout") }}>
+    <BottomSheet open={!!item} onClose={onClose} title="What was this?" description={it ? summary(it, today, timeZone) : undefined} done={{ label: "Confirm", onPress: () => void done("workout") }}>
       <View style={{ gap: 18, paddingTop: 4 }}>
         <Chips label="Sport" options={SPORTS} value={sport} onChange={(v) => typeof v === "string" && v && setSport(v as ReviewKind)} />
         {sport === "strength" && (
@@ -90,10 +90,10 @@ export function ToReviewCard({ day, timeZone }: { day: string; timeZone: string 
         gap={6}
       >
         <Txt size={15} lineHeight={20} style={{ color: c.sub, fontVariant: ["tabular-nums"] }}>
-          {`Likely ${first.label.toLowerCase()} · ${summary(first, timeZone)}`}
+          {`Likely ${first.label.toLowerCase()} · ${summary(first, day, timeZone)}`}
         </Txt>
       </HomeCard>
-      <ReviewSheet item={open} timeZone={timeZone} onClose={() => setOpen(null)} />
+      <ReviewSheet item={open} today={day} timeZone={timeZone} onClose={() => setOpen(null)} />
     </>
   );
 }
