@@ -1,4 +1,4 @@
-# Every pull request: typecheck, lint and tests, so the Halo team's agents (docs/team/) and Ian see red before a merge.
+# Every pull request: typecheck, lint and tests, so the Halo team's agents (docs/team/) and the owner see red before a merge.
 # Merging to main still builds and releases through build-apk.yml.
 name: PR check
 
