@@ -1,0 +1,23 @@
+apply plugin: 'com.android.library'
+
+group = 'app.halo.health.laith.widget'
+version = '0.1.0'
+
+android {
+  namespace "app.halo.health.laith.widget"
+  compileSdkVersion safeExtGet('compileSdkVersion', 36)
+
+  defaultConfig {
+    minSdkVersion safeExtGet('minSdkVersion', 26)
+    targetSdkVersion safeExtGet('targetSdkVersion', 36)
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+dependencies {
+  implementation project(':expo-modules-core')
+}
