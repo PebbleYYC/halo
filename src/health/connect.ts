@@ -7,6 +7,7 @@ import {
   openHealthConnectSettings,
   readRecords,
   requestPermission,
+  writeRecords,
   SdkAvailabilityStatus,
   type BackgroundAccessPermission,
   type Permission,
@@ -54,7 +55,8 @@ const readPermissions: Permission[] = READ_TYPES.map((recordType) => ({ accessTy
 const historyPermission: ReadHealthDataHistoryPermission = { accessType: "read", recordType: "ReadHealthDataHistory" };
 /** Lets a closed Halo read Health Connect (READ_HEALTH_DATA_IN_BACKGROUND), for the background sync task (src/background/task.ts); without it the task skips. */
 const backgroundPermission: BackgroundAccessPermission = { accessType: "read", recordType: "BackgroundAccessPermission" };
-
+const nutritionWritePermission: Permission = { accessType: "write", recordType: "Nutrition" };
+const hydrationWritePermission: Permission = { accessType: "write", recordType: "Hydration" };
 export type Availability = "available" | "update_required" | "unavailable";
 
 export async function availability(): Promise<Availability> {
@@ -110,7 +112,7 @@ export async function permissionState(): Promise<PermissionState> {
 /** Shows the system sheet. Returns what the person granted; they may grant a subset. */
 export async function askPermissions(): Promise<PermissionState> {
   await ensureInitialized();
-  await requestPermission([...readPermissions, historyPermission, backgroundPermission]);
+  await requestPermission([...readPermissions, nutritionWritePermission, hydrationWritePermission, historyPermission, backgroundPermission]);
   return permissionState();
 }
 
@@ -148,4 +150,68 @@ export async function readAll<T extends ReadType>(type: T, range: Range, pageSiz
     onPage?.();
   } while (pageToken);
   return out;
+}
+
+
+const HC_MEAL_TYPE: Record<string, number> = {
+  UNKNOWN: 0,
+  BREAKFAST: 1,
+  LUNCH: 2,
+  DINNER: 3,
+  SNACK: 4,
+};
+
+export async function writeNutrition(input: {
+  ts: number;
+  name?: string | null;
+  meal?: string;
+  kcal: number;
+  protein?: number | null;
+  carbs?: number | null;
+  fat?: number | null;
+  fiber?: number | null;
+}): Promise<string | null> {
+  try {
+    await ensureInitialized();
+    const startTime = new Date(input.ts * 1000).toISOString();
+    const endTime = new Date((input.ts + 60) * 1000).toISOString();
+    const ids = await writeRecords([
+      {
+        recordType: "Nutrition",
+        startTime,
+        endTime,
+        mealType: HC_MEAL_TYPE[input.meal ?? "UNKNOWN"] ?? 0,
+        ...(input.name ? { name: input.name } : {}),
+        energy: { value: input.kcal, unit: "kilocalories" },
+        ...(input.protein != null ? { protein: { value: input.protein, unit: "grams" } } : {}),
+        ...(input.carbs != null ? { totalCarbohydrate: { value: input.carbs, unit: "grams" } } : {}),
+        ...(input.fat != null ? { totalFat: { value: input.fat, unit: "grams" } } : {}),
+        ...(input.fiber != null ? { dietaryFiber: { value: input.fiber, unit: "grams" } } : {}),
+      },
+    ]);
+    return ids[0] ?? null;
+  } catch (e) {
+    console.warn("[health-connect] writeNutrition failed", e);
+    return null;
+  }
+}
+
+export async function writeHydration(input: { ts: number; ml: number }): Promise<string | null> {
+  try {
+    await ensureInitialized();
+    const startTime = new Date(input.ts * 1000).toISOString();
+    const endTime = new Date((input.ts + 1) * 1000).toISOString();
+    const ids = await writeRecords([
+      {
+        recordType: "Hydration",
+        startTime,
+        endTime,
+        volume: { value: input.ml, unit: "milliliters" },
+      },
+    ]);
+    return ids[0] ?? null;
+  } catch (e) {
+    console.warn("[health-connect] writeHydration failed", e);
+    return null;
+  }
 }
