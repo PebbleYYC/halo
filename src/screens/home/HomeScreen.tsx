@@ -15,7 +15,7 @@ import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CircleAlert } from "lucide-react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { RevealScroll, useRevealScroll } from "@/ui/motion/Rise";
 import { dayLabel } from "@/lib/format";
 import { greeting } from "@/lib/greeting";
@@ -108,7 +108,8 @@ export default function HomeScreen() {
       if (timer) clearTimeout(timer);
     };
   }, [qctx, stamp, warmFor]);
-  // While another day loads, the last one stays on screen, dimmed, and its links keep its own day.
+  // While another day loads, the last one stays on screen (the title's spinner says it is loading) and its links keep
+  // its own day. It isn't dimmed: faded, the rings' overlapping caps and seams showed through as ghosts.
   const dayLoading = home.loading && !!vm && vm.day !== d;
   const shown = vm?.day ?? d;
   const at = React.useCallback((path: string) => dayHref(path, shown, today), [shown, today]);
@@ -179,7 +180,7 @@ export default function HomeScreen() {
           >
             <TodayTitle y={scrollY} day={d} today={today} firstDay={app.sync.firstDay} loading={dayLoading} onChange={setDay} greeting={greeting(now / 1000, app.timeZone, firstName(me.name))} />
             <RevealScroll.Provider value={scrollY}>
-              <DayDim dim={dayLoading}>{content}</DayDim>
+              <View style={{ gap: 12, marginTop: 10 }}>{content}</View>
             </RevealScroll.Provider>
           </Animated.ScrollView>
         </PullToRefresh>
@@ -188,20 +189,3 @@ export default function HomeScreen() {
   );
 }
 
-/**
- * The page while another day loads: it eases down to 60 % and back rather than snapping. It is dimmed as one layer
- * (offscreen compositing): faded child by child, every overlap showed through, so the rings' laps and the cards'
- * glows doubled up into a ghost of each ring.
- */
-function DayDim({ dim, children }: { dim: boolean; children: React.ReactNode }) {
-  const o = useSharedValue(1);
-  React.useEffect(() => {
-    o.set(withTiming(dim ? 0.6 : 1, { duration: dim ? 160 : 220 }));
-  }, [dim, o]);
-  const style = useAnimatedStyle(() => ({ opacity: o.value }));
-  return (
-    <Animated.View needsOffscreenAlphaCompositing={dim} style={[{ gap: 12, marginTop: 10 }, style]}>
-      {children}
-    </Animated.View>
-  );
-}
