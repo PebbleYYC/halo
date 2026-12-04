@@ -66,7 +66,7 @@ export type ScoreHeroProps = {
 };
 
 export function ScoreHero({ variant, value, reason, nightsLeft, provisional, tags, extraTags, target, label, sentence, loading, word: wordProp, note, children }: ScoreHeroProps) {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const calm = useCalm();
   // Subscribed so the reason line follows a rebuild in and out, whether or not the day's query has run again.
   useRebuilding();
@@ -76,6 +76,9 @@ export function ScoreHero({ variant, value, reason, nightsLeft, provisional, tag
   const empty = value === null;
   const name = label ?? (strain ? "Strain" : sleep ? "Sleep" : "Recovery");
   const inks = strain ? { fill: c.strain, ink: calm.tintInk.peach } : sleep ? { fill: c.sleep, ink: calm.tintInk.lavender } : value === null ? { fill: c.recoveryGreen, ink: calm.tintInk.mint } : recoveryInks(c, calm, value);
+  // Sleep's stars: white on the dark scheme's night; on the light card, the sleep colour (black specks and a black
+  // shooting star across the number read as dirt).
+  const skyInk = scheme === "dark" ? calm.ink : c.sleep;
   const word = empty ? null : wordProp !== undefined ? wordProp : strain ? strainWord(value) : sleep ? null : BAND_WORD[recoveryBand(value)];
   const text = formatValue(strain ? "decimal1" : "int", value);
   const why = empty ? reasonCopy(reason, nightsLeft) : null;
@@ -123,7 +126,7 @@ export function ScoreHero({ variant, value, reason, nightsLeft, provisional, tag
       <View accessible accessibilityRole="image" accessibilityLabel={aria}>
         <ActivityRings size={RING} stroke={STROKE} motionKey={`hero:${variant}`} rings={[{ progress: frac, color: inks.fill, track: alpha(inks.fill, 0.18), segments, ticks, tickColor: alpha(calm.ink, 0.85) }]}>
           {/* Sleep's sky and Activity's pulses, under the number: they arrive with the ring and settle (HeroField). */}
-          {!loading && !empty && (sleep || strain) ? <HeroField kind={sleep ? "stars" : "wave"} size={HOLE} color={sleep ? calm.ink : inks.fill} /> : null}
+          {!loading && !empty && (sleep || strain) ? <HeroField kind={sleep ? "stars" : "wave"} size={HOLE} color={sleep ? skyInk : inks.fill} /> : null}
           {loading ? (
             <SkeletonText role="valueHero" size={NUMBER} lineHeight={NUMBER_LINE} chars={2.4} />
           ) : empty ? (
