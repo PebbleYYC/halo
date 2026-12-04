@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import type { Store } from "@/data/store";
-import { applyNativeWidgetSnapshot } from "../../modules/pulse-widget";
+import { applyNativeWidgetSnapshot, clearNativeWidgetSnapshot } from "../../modules/pulse-widget";
 
 export const WIDGET_SNAPSHOT_KEY = "halo.widget.snapshot.v1";
 
@@ -48,13 +48,20 @@ export async function pushWidgetSnapshot(store: Store, day: string): Promise<Wid
       store.allMetrics().catch(() => []),
     ]);
 
-    const dayMetrics = allMetrics.find((m) => m.day === day) ?? allMetrics[allMetrics.length - 1] ?? null;
+    const sortedMetrics = [...allMetrics].sort((a, b) => String(a.day).localeCompare(String(b.day)));
+    const dayMetrics =
+      sortedMetrics.find((m) => m.day === day) ??
+      sortedMetrics[sortedMetrics.length - 1] ??
+      null;
 
-    const rawEnergy = extractNumber(scoreRow?.energy_bank, ["current", "remaining", "end", "balance", "score", "value"]);
-    const rawRecovery = extractNumber(scoreRow?.recovery, ["score", "recovery", "value", "percentage"]);
-    const rawStrain = extractNumber(scoreRow?.strain, ["strain", "score", "dayStrain", "value"]);
-    const rawSleep = extractNumber(scoreRow?.sleep, ["performance", "score", "efficiency", "value"]);
+    const effectiveRow = scoreRow ?? (dayMetrics?.day ? await store.getScores(dayMetrics.day).catch(() => null) : null);
 
+    const rawEnergy = extractNumber(effectiveRow?.energy_bank, ["current", "remaining", "end", "balance", "score", "value"]);
+    const rawRecovery = extractNumber(effectiveRow?.recovery, ["score", "recovery", "value", "percentage"]);
+    const rawStrain = extractNumber(effectiveRow?.strain, ["strain", "score", "dayStrain", "value"]);
+    const rawSleep = extractNumber(effectiveRow?.sleep, ["performance", "score", "efficiency", "value"]);
+
+    snap.day = effectiveRow?.day ?? dayMetrics?.day ?? day;
     snap.energyPct = rawEnergy !== null ? Math.max(0, Math.min(100, Math.round(rawEnergy))) : null;
     snap.recoveryPct = rawRecovery !== null ? Math.max(0, Math.min(100, Math.round(rawRecovery))) : null;
     snap.strain = rawStrain !== null ? Math.max(0, Math.min(21, Number(rawStrain.toFixed(1)))) : null;
@@ -81,7 +88,7 @@ export async function pushWidgetSnapshot(store: Store, day: string): Promise<Wid
       rhrBpm: snap.rhrBpm,
     });
   } catch {
-    // Keep sync resilient
+    // Keep sync and app resilient
   }
 
   return snap;
@@ -101,15 +108,6 @@ export async function clearWidgetSnapshot(day = "--"): Promise<void> {
   };
   await AsyncStorage.setItem(WIDGET_SNAPSHOT_KEY, JSON.stringify(empty)).catch(() => {});
   if (Platform.OS === "android") {
-    applyNativeWidgetSnapshot({
-      hasData: false,
-      day,
-      energyPct: null,
-      recoveryPct: null,
-      strain: null,
-      sleepPct: null,
-      hrvMs: null,
-      rhrBpm: null,
-    });
+    clearNativeWidgetSnapshot();
   }
 }
