@@ -1,0 +1,400 @@
+12-04 21:04:45.611  7978  7978 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:04:45.611  7978  7978 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:04:45.611  7978  7978 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:04:45.613  7978  7978 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:04:46.644  7978  7978 D AndroidRuntime: Shutting down VM
+12-04 21:04:49.579  8000  8000 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:04:49.583  8000  8000 I AndroidRuntime: Using default boot image
+12-04 21:04:49.583  8000  8000 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:04:49.643  8000  8000 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:04:49.669  8000  8000 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:04:49.670  8000  8000 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:04:49.670  8000  8000 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:04:49.671  8000  8000 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:04:50.696  8000  8000 D AndroidRuntime: Shutting down VM
+12-04 21:04:53.609  8019  8019 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:04:53.613  8019  8019 I AndroidRuntime: Using default boot image
+12-04 21:04:53.613  8019  8019 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:04:53.666  8019  8019 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:04:53.691  8019  8019 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:04:53.692  8019  8019 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:04:53.692  8019  8019 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:04:53.693  8019  8019 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:04:54.716  8019  8019 D AndroidRuntime: Shutting down VM
+12-04 21:04:57.624  8037  8037 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:04:57.628  8037  8037 I AndroidRuntime: Using default boot image
+12-04 21:04:57.628  8037  8037 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:04:57.680  8037  8037 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:04:57.705  8037  8037 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:04:57.705  8037  8037 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:04:57.705  8037  8037 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:04:57.706  8037  8037 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:04:58.727  8037  8037 D AndroidRuntime: Shutting down VM
+12-04 21:05:01.641  8055  8055 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:05:01.645  8055  8055 I AndroidRuntime: Using default boot image
+12-04 21:05:01.645  8055  8055 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:05:01.701  8055  8055 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:05:01.728  8055  8055 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:05:01.728  8055  8055 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:05:01.728  8055  8055 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:05:01.729  8055  8055 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:05:02.752  8055  8055 D AndroidRuntime: Shutting down VM
+12-04 21:05:05.679  8075  8075 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:05:05.682  8075  8075 I AndroidRuntime: Using default boot image
+12-04 21:05:05.682  8075  8075 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:05:05.736  8075  8075 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:05:05.763  8075  8075 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:05:05.763  8075  8075 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:05:05.763  8075  8075 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:05:05.764  8075  8075 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:05:06.786  8075  8075 D AndroidRuntime: Shutting down VM
+12-04 21:05:09.707  8094  8094 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:05:09.711  8094  8094 I AndroidRuntime: Using default boot image
+12-04 21:05:09.711  8094  8094 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:05:09.766  8094  8094 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:05:09.794  8094  8094 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:05:09.794  8094  8094 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:05:09.795  8094  8094 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:05:09.796  8094  8094 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:05:10.829  8094  8094 D AndroidRuntime: Shutting down VM
+12-04 21:05:13.835  8113  8113 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:05:13.844  8113  8113 I AndroidRuntime: Using default boot image
+12-04 21:05:13.844  8113  8113 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:05:13.942  8113  8113 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:05:13.968  8113  8113 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:05:13.969  8113  8113 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:05:13.969  8113  8113 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:05:13.970  8113  8113 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:05:15.051  8113  8113 D AndroidRuntime: Shutting down VM
+12-04 21:06:14.275  3393  8147 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-04 21:06:14.275  3393  8147 W libc    : Access denied finding property "service.adb.tls.port"
+12-04 21:06:18.470  8167  8167 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:18.474  8167  8167 I AndroidRuntime: Using default boot image
+12-04 21:06:18.474  8167  8167 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:18.551  8167  8167 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:18.581  8167  8167 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:18.581  8167  8167 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:18.581  8167  8167 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:18.583  8167  8167 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:19.609  8167  8167 D AndroidRuntime: Shutting down VM
+12-04 21:06:20.521  8189  8189 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:20.525  8189  8189 I AndroidRuntime: Using default boot image
+12-04 21:06:20.525  8189  8189 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:20.592  8189  8189 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:20.617  8189  8189 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:20.618  8189  8189 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:20.618  8189  8189 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:20.618  8189  8189 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:21.641  8189  8189 D AndroidRuntime: Shutting down VM
+12-04 21:06:22.563  8207  8207 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:22.566  8207  8207 I AndroidRuntime: Using default boot image
+12-04 21:06:22.567  8207  8207 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:22.619  8207  8207 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:22.645  8207  8207 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:22.645  8207  8207 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:22.646  8207  8207 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:22.646  8207  8207 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:23.680  8207  8207 D AndroidRuntime: Shutting down VM
+12-04 21:06:24.585  8225  8225 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:24.589  8225  8225 I AndroidRuntime: Using default boot image
+12-04 21:06:24.589  8225  8225 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:24.655  8225  8225 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:24.682  8225  8225 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:24.682  8225  8225 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:24.683  8225  8225 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:24.684  8225  8225 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:25.712  8225  8225 D AndroidRuntime: Shutting down VM
+12-04 21:06:26.623  8244  8244 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:26.627  8244  8244 I AndroidRuntime: Using default boot image
+12-04 21:06:26.627  8244  8244 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:26.682  8244  8244 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:26.709  8244  8244 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:26.709  8244  8244 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:26.709  8244  8244 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:26.711  8244  8244 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:27.741  8244  8244 D AndroidRuntime: Shutting down VM
+12-04 21:06:28.672  8266  8266 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:28.675  8266  8266 I AndroidRuntime: Using default boot image
+12-04 21:06:28.675  8266  8266 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:28.727  8266  8266 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:28.754  8266  8266 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:28.754  8266  8266 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:28.755  8266  8266 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:28.756  8266  8266 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:29.780  8266  8266 D AndroidRuntime: Shutting down VM
+12-04 21:06:30.686  8284  8284 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:30.690  8284  8284 I AndroidRuntime: Using default boot image
+12-04 21:06:30.690  8284  8284 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:30.744  8284  8284 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:30.769  8284  8284 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:30.769  8284  8284 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:30.770  8284  8284 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:30.770  8284  8284 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:31.783  8284  8284 D AndroidRuntime: Shutting down VM
+12-04 21:06:32.695  8303  8303 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:32.699  8303  8303 I AndroidRuntime: Using default boot image
+12-04 21:06:32.699  8303  8303 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:32.750  8303  8303 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:32.775  8303  8303 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:32.775  8303  8303 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:32.776  8303  8303 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:32.776  8303  8303 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:33.793  8303  8303 D AndroidRuntime: Shutting down VM
+12-04 21:06:34.704  8322  8322 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:34.708  8322  8322 I AndroidRuntime: Using default boot image
+12-04 21:06:34.708  8322  8322 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:34.760  8322  8322 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:34.786  8322  8322 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:34.787  8322  8322 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:34.787  8322  8322 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:34.788  8322  8322 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:35.827  8322  8322 D AndroidRuntime: Shutting down VM
+12-04 21:06:36.741  8341  8341 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:36.745  8341  8341 I AndroidRuntime: Using default boot image
+12-04 21:06:36.745  8341  8341 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:36.799  8341  8341 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:36.825  8341  8341 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:36.825  8341  8341 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:36.825  8341  8341 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:36.827  8341  8341 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:37.848  8341  8341 D AndroidRuntime: Shutting down VM
+12-04 21:06:38.758  8360  8360 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:38.762  8360  8360 I AndroidRuntime: Using default boot image
+12-04 21:06:38.762  8360  8360 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:38.818  8360  8360 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:38.846  8360  8360 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:38.846  8360  8360 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:38.846  8360  8360 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:38.847  8360  8360 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:39.871  8360  8360 D AndroidRuntime: Shutting down VM
+12-04 21:06:40.785  8379  8379 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:40.789  8379  8379 I AndroidRuntime: Using default boot image
+12-04 21:06:40.789  8379  8379 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:40.838  8379  8379 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:40.874  8379  8379 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:40.880  8379  8379 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:40.880  8379  8379 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:40.882  8379  8379 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:41.938  8379  8379 D AndroidRuntime: Shutting down VM
+12-04 21:06:42.851  8399  8399 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:42.854  8399  8399 I AndroidRuntime: Using default boot image
+12-04 21:06:42.854  8399  8399 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:42.949  8399  8399 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:42.978  8399  8399 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:42.979  8399  8399 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:42.979  8399  8399 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:42.980  8399  8399 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:44.005  8399  8399 D AndroidRuntime: Shutting down VM
+12-04 21:06:44.944  8418  8418 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:44.950  8418  8418 I AndroidRuntime: Using default boot image
+12-04 21:06:44.950  8418  8418 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:45.009  8418  8418 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:45.035  8418  8418 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:45.036  8418  8418 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:45.036  8418  8418 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:45.037  8418  8418 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:46.061  8418  8418 D AndroidRuntime: Shutting down VM
+12-04 21:06:47.016  8438  8438 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:47.020  8438  8438 I AndroidRuntime: Using default boot image
+12-04 21:06:47.020  8438  8438 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:47.071  8438  8438 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:47.097  8438  8438 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:47.097  8438  8438 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:47.098  8438  8438 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:47.099  8438  8438 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:48.112  8438  8438 D AndroidRuntime: Shutting down VM
+12-04 21:06:49.037  8457  8457 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:49.041  8457  8457 I AndroidRuntime: Using default boot image
+12-04 21:06:49.041  8457  8457 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:49.097  8457  8457 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:49.124  8457  8457 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:49.125  8457  8457 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:49.125  8457  8457 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:49.126  8457  8457 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:50.173  8457  8457 D AndroidRuntime: Shutting down VM
+12-04 21:06:51.083  8475  8475 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:51.087  8475  8475 I AndroidRuntime: Using default boot image
+12-04 21:06:51.087  8475  8475 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:51.143  8475  8475 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:51.175  8475  8475 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:51.175  8475  8475 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:51.176  8475  8475 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:51.177  8475  8475 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:52.194  8475  8475 D AndroidRuntime: Shutting down VM
+12-04 21:06:53.103  8494  8494 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:53.106  8494  8494 I AndroidRuntime: Using default boot image
+12-04 21:06:53.106  8494  8494 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:53.159  8494  8494 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:53.185  8494  8494 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:53.186  8494  8494 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:53.186  8494  8494 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:53.187  8494  8494 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:54.223  8494  8494 D AndroidRuntime: Shutting down VM
+12-04 21:06:55.134  8512  8512 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:55.138  8512  8512 I AndroidRuntime: Using default boot image
+12-04 21:06:55.138  8512  8512 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:55.189  8512  8512 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:55.214  8512  8512 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:55.215  8512  8512 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:55.215  8512  8512 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:55.216  8512  8512 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:56.291  8512  8512 D AndroidRuntime: Shutting down VM
+12-04 21:06:57.340  8530  8530 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:57.344  8530  8530 I AndroidRuntime: Using default boot image
+12-04 21:06:57.344  8530  8530 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:57.408  8530  8530 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:57.469  8530  8530 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:57.469  8530  8530 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:57.469  8530  8530 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:57.470  8530  8530 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:06:58.501  8530  8530 D AndroidRuntime: Shutting down VM
+12-04 21:06:59.413  8549  8549 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:06:59.420  8549  8549 I AndroidRuntime: Using default boot image
+12-04 21:06:59.420  8549  8549 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:06:59.498  8549  8549 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:06:59.525  8549  8549 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:06:59.525  8549  8549 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:06:59.526  8549  8549 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:06:59.527  8549  8549 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:00.547  8549  8549 D AndroidRuntime: Shutting down VM
+12-04 21:07:01.512  8568  8568 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:01.517  8568  8568 I AndroidRuntime: Using default boot image
+12-04 21:07:01.517  8568  8568 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:01.573  8568  8568 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:01.600  8568  8568 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:01.600  8568  8568 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:01.601  8568  8568 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:01.601  8568  8568 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:02.631  8568  8568 D AndroidRuntime: Shutting down VM
+12-04 21:07:03.551  8586  8586 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:03.554  8586  8586 I AndroidRuntime: Using default boot image
+12-04 21:07:03.554  8586  8586 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:03.606  8586  8586 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:03.631  8586  8586 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:03.631  8586  8586 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:03.631  8586  8586 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:03.632  8586  8586 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:04.674  8586  8586 D AndroidRuntime: Shutting down VM
+12-04 21:07:05.600  8604  8604 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:05.604  8604  8604 I AndroidRuntime: Using default boot image
+12-04 21:07:05.604  8604  8604 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:05.661  8604  8604 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:05.689  8604  8604 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:05.689  8604  8604 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:05.690  8604  8604 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:05.691  8604  8604 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:06.712  8604  8604 D AndroidRuntime: Shutting down VM
+12-04 21:07:07.623  8623  8623 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:07.626  8623  8623 I AndroidRuntime: Using default boot image
+12-04 21:07:07.626  8623  8623 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:07.677  8623  8623 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:07.702  8623  8623 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:07.702  8623  8623 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:07.702  8623  8623 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:07.703  8623  8623 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:08.745  8623  8623 D AndroidRuntime: Shutting down VM
+12-04 21:07:09.651  8641  8641 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:09.654  8641  8641 I AndroidRuntime: Using default boot image
+12-04 21:07:09.654  8641  8641 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:09.705  8641  8641 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:09.730  8641  8641 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:09.731  8641  8641 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:09.731  8641  8641 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:09.732  8641  8641 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:10.762  8641  8641 D AndroidRuntime: Shutting down VM
+12-04 21:07:11.662  8659  8659 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:11.665  8659  8659 I AndroidRuntime: Using default boot image
+12-04 21:07:11.665  8659  8659 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:11.715  8659  8659 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:11.741  8659  8659 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:11.741  8659  8659 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:11.741  8659  8659 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:11.742  8659  8659 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:12.770  8659  8659 D AndroidRuntime: Shutting down VM
+12-04 21:07:13.678  8677  8677 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:13.682  8677  8677 I AndroidRuntime: Using default boot image
+12-04 21:07:13.682  8677  8677 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:13.737  8677  8677 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:13.764  8677  8677 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:13.764  8677  8677 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:13.764  8677  8677 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:13.765  8677  8677 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:14.812  8677  8677 D AndroidRuntime: Shutting down VM
+12-04 21:07:15.728  8696  8696 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:15.732  8696  8696 I AndroidRuntime: Using default boot image
+12-04 21:07:15.732  8696  8696 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:15.788  8696  8696 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:15.819  8696  8696 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:15.819  8696  8696 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:15.819  8696  8696 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:15.821  8696  8696 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:16.889  8696  8696 D AndroidRuntime: Shutting down VM
+12-04 21:07:17.831  8714  8714 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 21:07:17.835  8714  8714 I AndroidRuntime: Using default boot image
+12-04 21:07:17.835  8714  8714 I AndroidRuntime: Leaving lock profiling enabled
+12-04 21:07:17.891  8714  8714 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 21:07:17.933  8714  8714 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 21:07:17.933  8714  8714 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 21:07:17.935  8714  8714 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 21:07:17.936  8714  8714 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 21:07:19.012  8714  8714 D AndroidRuntime: Shutting down VM
+12-04 21:07:24.784   519  1734 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=pulse:///... flg=0x10000000 pkg=app.halo.health cmp=app.halo.health/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-04 21:07:24.788   839   870 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{app.halo.health/app.halo.health.MainActivity}
+12-04 21:07:24.807  3785  3785 I ImeTracker: app.halo.health:6f1acc0e: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-04 21:07:24.807  3785  3785 I ImeTracker: app.halo.health:6f1acc0e: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:07:25.080  3785  3785 I ImeTracker: app.halo.health:2055d7ae: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-04 21:07:25.080  3785  3785 I ImeTracker: app.halo.health:2055d7ae: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:07:25.192  3785  3876 I TaskService: Unregistering task 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:07:25.272  3785  3876 I TaskService: Registered task with name 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:07:34.303   839   870 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{app.halo.health/app.halo.health.MainActivity}
+12-04 21:07:34.303   519  2213 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=pulse:///... flg=0x10000000 pkg=app.halo.health cmp=app.halo.health/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-04 21:07:34.312  3785  3876 I TaskService: Unregistering task 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:07:34.320  3785  3785 I ImeTracker: app.halo.health:a2e0d74c: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-04 21:07:34.320  3785  3785 I ImeTracker: app.halo.health:a2e0d74c: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:07:34.578  3785  3785 I ImeTracker: app.halo.health:afad9626: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-04 21:07:34.578  3785  3785 I ImeTracker: app.halo.health:afad9626: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:07:34.614  3785  3876 I TaskService: Registered task with name 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:07:43.766   519  2213 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=pulse:///... flg=0x10000000 pkg=app.halo.health cmp=app.halo.health/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-04 21:07:43.779   839   870 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{app.halo.health/app.halo.health.MainActivity}
+12-04 21:07:43.807  3785  3785 I ImeTracker: app.halo.health:7de89c4: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-04 21:07:43.808  3785  3785 I ImeTracker: app.halo.health:7de89c4: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:07:44.066  3785  3866 I ReactNativeJNI: instanceHandle is null, event of type topLayout will be dropped
+12-04 21:07:44.081  3785  3876 I TaskService: Unregistering task 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:07:44.090  3785  3876 I TaskService: Registered task with name 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:07:44.092  3785  3785 I ImeTracker: app.halo.health:ef4ebcd4: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-04 21:07:44.093  3785  3785 I ImeTracker: app.halo.health:ef4ebcd4: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:07:57.399   519  2077 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=pulse:///... flg=0x10000000 pkg=app.halo.health cmp=app.halo.health/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-04 21:07:57.400   839   870 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{app.halo.health/app.halo.health.MainActivity}
+12-04 21:07:57.412  3785  3785 I ImeTracker: app.halo.health:46f5257f: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-04 21:07:57.413  3785  3785 I ImeTracker: app.halo.health:46f5257f: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:07:57.647  3785  3876 I TaskService: Unregistering task 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:07:57.668  3785  3876 I TaskService: Registered task with name 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:07:57.708  3785  3785 I ImeTracker: app.halo.health:45287c49: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-04 21:07:57.708  3785  3785 I ImeTracker: app.halo.health:45287c49: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:07:57.743  3785  3808 I app.halo.health: Background young concurrent copying GC freed 174565(5636KB) AllocSpace objects, 18(544KB) LOS objects, 27% free, 14MB/19MB, paused 70us,15us total 117.680ms
+12-04 21:08:06.942   519  2077 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=pulse:///... flg=0x10000000 pkg=app.halo.health cmp=app.halo.health/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-04 21:08:06.951   839   870 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{app.halo.health/app.halo.health.MainActivity}
+12-04 21:08:06.974  3785  3785 I ImeTracker: app.halo.health:d4f5bc88: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-04 21:08:06.974  3785  3785 I ImeTracker: app.halo.health:d4f5bc88: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:08:07.184  3785  3785 I ImeTracker: app.halo.health:3c0b5af: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-04 21:08:07.184  3785  3785 I ImeTracker: app.halo.health:3c0b5af: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:08:07.214  3785  3876 I TaskService: Unregistering task 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:08:07.236  3785  3876 I TaskService: Registered task with name 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:08:16.463   519  2077 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=pulse:///... flg=0x10000000 pkg=app.halo.health cmp=app.halo.health/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-04 21:08:16.468   839   870 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{app.halo.health/app.halo.health.MainActivity}
+12-04 21:08:16.485  3785  3785 I ImeTracker: app.halo.health:2db29f7a: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-04 21:08:16.486  3785  3785 I ImeTracker: app.halo.health:2db29f7a: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:08:16.736  3785  3876 I TaskService: Unregistering task 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:08:16.757  3785  3785 I ImeTracker: app.halo.health:8f8f7a66: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-04 21:08:16.757  3785  3785 I ImeTracker: app.halo.health:8f8f7a66: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:08:16.779  3785  3876 I TaskService: Registered task with name 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:08:16.920  3785  3808 I app.halo.health: Background young concurrent copying GC freed 136944(4393KB) AllocSpace objects, 11(348KB) LOS objects, 19% free, 15MB/19MB, paused 3.127ms,18us total 225.601ms
+12-04 21:08:25.974   519  2077 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=pulse:///... flg=0x10000000 pkg=app.halo.health cmp=app.halo.health/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-04 21:08:25.975   839   870 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{app.halo.health/app.halo.health.MainActivity}
+12-04 21:08:25.988  3785  3785 I ImeTracker: app.halo.health:830cccce: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-04 21:08:25.988  3785  3785 I ImeTracker: app.halo.health:830cccce: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:08:26.251  3785  3785 I ImeTracker: app.halo.health:d17446c8: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-04 21:08:26.251  3785  3785 I ImeTracker: app.halo.health:d17446c8: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-04 21:08:26.379  3785  3876 I TaskService: Unregistering task 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:08:26.502  3785  3876 I TaskService: Registered task with name 'pulse.background.sync' for app with scoping identifier 'app.halo.health'.
+12-04 21:08:26.701  3785  3808 I app.halo.health: Background concurrent copying GC freed 232256(8305KB) AllocSpace objects, 15(556KB) LOS objects, 49% free, 11MB/22MB, paused 70us,15us total 284.814ms
