@@ -17,6 +17,7 @@ import { font } from "@/ui/fonts";
 import { ActivityRings, RING_LAND_MS, RollingNumber, type RingSegment } from "@/ui/components/Halo";
 import { MetricTags, type TagKind } from "@/ui/components/primitives";
 import { HeroField } from "@/ui/motion/HeroField";
+import { LinearGradient } from "expo-linear-gradient";
 import { REASON_ICON } from "@/ui/components/ReasonPlaceholder";
 import { SkeletonText } from "@/ui/components/Skeleton";
 import type { Tokens } from "@/ui/theme";
@@ -76,9 +77,12 @@ export function ScoreHero({ variant, value, reason, nightsLeft, provisional, tag
   const empty = value === null;
   const name = label ?? (strain ? "Strain" : sleep ? "Sleep" : "Recovery");
   const inks = strain ? { fill: c.strain, ink: calm.tintInk.peach } : sleep ? { fill: c.sleep, ink: calm.tintInk.lavender } : value === null ? { fill: c.recoveryGreen, ink: calm.tintInk.mint } : recoveryInks(c, calm, value);
-  // Sleep's stars: white on the dark scheme's night; on the light card, the sleep colour (black specks and a black
-  // shooting star across the number read as dirt).
-  const skyInk = scheme === "dark" ? calm.ink : c.sleep;
+  // Sleep's hole is a night sky with white stars. The dark card is the night already; on the light card the hole gets
+  // its own deep indigo, so the number and time in it turn light.
+  const night = sleep && scheme !== "dark";
+  const numberInk = night ? "#ffffff" : calm.ink;
+  const unitInk = night ? "rgba(255,255,255,0.7)" : calm.sub;
+  const wordInk = night ? "#c9c7ff" : inks.ink;
   const word = empty ? null : wordProp !== undefined ? wordProp : strain ? strainWord(value) : sleep ? null : BAND_WORD[recoveryBand(value)];
   const text = formatValue(strain ? "decimal1" : "int", value);
   const why = empty ? reasonCopy(reason, nightsLeft) : null;
@@ -125,8 +129,11 @@ export function ScoreHero({ variant, value, reason, nightsLeft, provisional, tag
       />
       <View accessible accessibilityRole="image" accessibilityLabel={aria}>
         <ActivityRings size={RING} stroke={STROKE} motionKey={`hero:${variant}`} rings={[{ progress: frac, color: inks.fill, track: alpha(inks.fill, 0.18), segments, ticks, tickColor: alpha(calm.ink, 0.85) }]}>
+          {night && !loading && !empty ? (
+            <LinearGradient pointerEvents="none" colors={["#1b1a47", "#2f2c86"]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: "absolute", width: HOLE, height: HOLE, borderRadius: HOLE / 2 }} />
+          ) : null}
           {/* Sleep's sky and Activity's pulses, under the number: they arrive with the ring and settle (HeroField). */}
-          {!loading && !empty && (sleep || strain) ? <HeroField kind={sleep ? "stars" : "wave"} size={HOLE} color={sleep ? skyInk : inks.fill} /> : null}
+          {!loading && !empty && (sleep || strain) ? <HeroField kind={sleep ? "stars" : "wave"} size={HOLE} color={sleep ? (night ? "#ffffff" : calm.ink) : inks.fill} /> : null}
           {loading ? (
             <SkeletonText role="valueHero" size={NUMBER} lineHeight={NUMBER_LINE} chars={2.4} />
           ) : empty ? (
@@ -134,15 +141,15 @@ export function ScoreHero({ variant, value, reason, nightsLeft, provisional, tag
           ) : (
             <View style={{ alignItems: "center" }}>
               <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-                <RollingNumber text={text} lineHeight={NUMBER_LINE} duration={RING_LAND_MS} style={[font.numberAt(NUMBER, 800), { color: calm.ink, letterSpacing: -1.5 }]} />
+                <RollingNumber text={text} lineHeight={NUMBER_LINE} duration={RING_LAND_MS} style={[font.numberAt(NUMBER, 800), { color: numberInk, letterSpacing: -1.5 }]} />
                 {!strain && (
-                  <Txt size={22} lineHeight={28} weight={700} style={{ color: calm.sub, marginLeft: 1, marginBottom: 8 }}>
+                  <Txt size={22} lineHeight={28} weight={700} style={{ color: unitInk, marginLeft: 1, marginBottom: 8 }}>
                     %
                   </Txt>
                 )}
               </View>
               {word && (
-                <Txt size={15} lineHeight={20} weight={600} align="center" style={{ color: inks.ink, marginTop: -2 }}>
+                <Txt size={15} lineHeight={20} weight={600} align="center" style={{ color: wordInk, marginTop: -2 }}>
                   {word}
                 </Txt>
               )}
