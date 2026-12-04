@@ -139,4 +139,22 @@ describe("getLog", () => {
     ]);
     expect((await getLog(ctxOf("female"))).recent.map((e) => e.title)).toEqual(["Water", "Water", "Spotting"]);
   });
+
+  it("counts what's logged after midnight, before waking, in Today", async () => {
+    const late = Date.parse("2026-10-02T19:30:00Z") / 1000; // Oct 3, 01:00 local; Today is still Oct 2
+    await saveEntries(store, [{ type: "hydration-log", ts: T, data: { ml: 500 } }], { tz: TZ, now: T });
+    await saveEntries(store, [{ type: "hydration-log", ts: late, data: { ml: 250 } }], { tz: TZ, now: late });
+    await saveEntries(store, [{ type: "nutrition-log", ts: late, data: { kcal: 300, protein: 10, meal: "SNACK" } }], { tz: TZ, now: late });
+    const vm = await getLog({ ...ctxOf("male"), now: late });
+    expect(vm.waterToday).toBe(750);
+    expect(vm.foodToday).toEqual({ kcal: 300, protein: 10 });
+    expect(vm.dayEntries.map((e) => [e.type, e.day])).toEqual([
+      ["hydration-log", "2026-10-02"],
+      ["hydration-log", "2026-10-03"],
+      ["nutrition-log", "2026-10-03"],
+    ]);
+    // A past day keeps to itself, and once the clock's day is Today nothing carries over.
+    expect((await getLog({ ...ctxOf("male"), now: late }, { day: "2026-10-01" })).dayEntries).toEqual([]);
+    expect((await getLog({ ...ctxOf("male"), today: "2026-10-03", now: late })).waterToday).toBe(250);
+  });
 });
