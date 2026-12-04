@@ -1,0 +1,19 @@
+# One-off: moves each release tag onto its rewritten commit. Runs on a push to the retag branch only.
+name: Retag
+on:
+  push:
+    branches: [retag]
+permissions:
+  contents: write
+jobs:
+  retag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git fetch --force origin '+refs/heads/*:refs/remotes/origin/*'
+          while read tag sha; do
+            git push --force origin "$sha:refs/tags/$tag" || echo "failed $tag"
+          done < .github/scripts/retag.txt
