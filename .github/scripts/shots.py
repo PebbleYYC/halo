@@ -78,8 +78,8 @@ def main():
     if wait_tap("YYYY-MM-DD|Birth date", 120):
         time.sleep(1.5)
         for ch in "19910615":
-            sh("input", "text", ch)
-            time.sleep(0.3)
+            sh("input", "keyevent", f"KEYCODE_{ch}")
+            time.sleep(0.4)
         time.sleep(1)
         debug("typed")
         sh("input", "keyevent", "111")
