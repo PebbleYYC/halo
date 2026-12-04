@@ -76,9 +76,16 @@ def main():
     debug("launch")
     # About you: birth date, then Continue.
     if wait_tap("YYYY-MM-DD|Birth date", 120):
-        sh("input", "text", "1991-06-15")
+        time.sleep(1.5)
+        for ch in "19910615":
+            sh("input", "text", ch)
+            time.sleep(0.3)
+        time.sleep(1)
+        debug("typed")
         sh("input", "keyevent", "111")
         time.sleep(1)
+    sh("input", "swipe", "540", "1800", "540", "500", "400")
+    time.sleep(1.5)
     debug("profile")
     wait_tap("Continue")
     debug("source")
