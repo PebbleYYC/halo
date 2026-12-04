@@ -64,7 +64,7 @@ function withHaloWidget(config) {
       const receiverDef = {
         $: {
           "android:name": r.name,
-          "android:exported": "false",
+          "android:exported": "true",
         },
         "intent-filter": [
           {
