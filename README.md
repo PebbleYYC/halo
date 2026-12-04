@@ -8,24 +8,32 @@ This is [PebbleYYC](https://github.com/PebbleYYC)'s fork of [S0ulArk/halo](https
 
 ## Screenshots
 
-Taken with Halo's built-in demo data (a generated person, not real health data), in the light and dark themes.
+In the light and dark themes. Names, photos and personal details are removed.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/light/today.png" width="250" alt="Today: Recovery, Sleep and Strain rings, the day's insight and the day in review, with Liquid Glass bars"></td>
-    <td><img src="docs/screenshots/light/sleep.png" width="250" alt="Sleep: time asleep, last night's sleep stages chart and the time in each stage"></td>
-    <td><img src="docs/screenshots/light/activity.png" width="250" alt="Activity: Day Strain against today's target, heart-rate zones, strength time and steps"></td>
+    <td><img src="docs/screenshots/light/today.png" width="250" alt="Today: Recovery, Sleep and Strain rings and the day's first insight"></td>
+    <td><img src="docs/screenshots/dark/sleep.png" width="250" alt="Sleep: last night's Sleep Performance and time asleep against the usual range"></td>
+    <td><img src="docs/screenshots/light/activity.png" width="250" alt="Activity: Day Strain so far against today's Strain Target"></td>
   </tr>
   <tr>
-    <td align="center">Today</td><td align="center">Sleep</td><td align="center">Activity</td>
+    <td align="center">Today</td><td align="center">Sleep (dark)</td><td align="center">Activity</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/dark/health.png" width="250" alt="Halo Age: 2.8 years younger than actual age, and the Pace of Aging, dark theme"></td>
-    <td><img src="docs/screenshots/dark/recovery.png" width="250" alt="Recovery: 74% and what shaped it, HRV and resting heart rate against normal, dark theme"></td>
-    <td><img src="docs/screenshots/dark/monitor.png" width="250" alt="Health Monitor: last night's vitals, five of five within range, dark theme"></td>
+    <td><img src="docs/screenshots/light/monitor.png" width="250" alt="Health Monitor: last night's vitals, five of five within range"></td>
+    <td><img src="docs/screenshots/dark/headache.png" width="250" alt="Headache risk: today's risk from the weather, and tomorrow's forecast"></td>
+    <td><img src="docs/screenshots/dark/weekly.png" width="250" alt="Weekly report: average Recovery, Sleep and Strain against last week"></td>
   </tr>
   <tr>
-    <td align="center">Halo Age (dark)</td><td align="center">Recovery (dark)</td><td align="center">Health Monitor (dark)</td>
+    <td align="center">Health Monitor</td><td align="center">Headache risk (dark)</td><td align="center">Weekly report (dark)</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dark/activities.png" width="250" alt="Activities: the last 30 days of workouts and what each costs Recovery"></td>
+    <td><img src="docs/screenshots/dark/fitbit-air.png" width="250" alt="Fitbit Air settings: the band's battery, vibration strength and test buzz"></td>
+    <td><img src="docs/screenshots/dark/today.png" width="250" alt="Today in the dark theme"></td>
+  </tr>
+  <tr>
+    <td align="center">Activities (dark)</td><td align="center">Fitbit Air (dark)</td><td align="center">Today (dark)</td>
   </tr>
 </table>
 

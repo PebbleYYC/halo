@@ -8,7 +8,7 @@ import { useIsFocused } from "expo-router";
 import { AGE_LABEL, formatValue } from "@/lib/format";
 import { reasonCopy, type ReasonCode } from "@/lib/reasons";
 import { uid } from "@/lib/utils";
-import { DARK, MetricTags, ReasonPlaceholder, Txt, useAfterTransition, useTheme } from "@/ui";
+import { DARK, MetricTags, ReasonPlaceholder, Txt, useAfterTransition } from "@/ui";
 import { REASE } from "@/ui/motion/easing";
 import { entranceStill, useAppActive, useReduceMotion } from "@/ui/motion/system";
 import type { ColorToken } from "@/ui/theme";
@@ -86,7 +86,6 @@ const turns = (t: number, k: number) => {
  * loops); reduce motion shows the settled frame alone.
  */
 export function AgeOrb({ age, deltaYears, provisional = false, size = 300, reason, bare = false }: AgeOrbProps) {
-  const { c } = useTheme();
   const has = age !== null && deltaYears !== null;
   const delta = has ? deltaYears : null;
   const small = size < 160;
@@ -217,9 +216,10 @@ export function AgeOrb({ age, deltaYears, provisional = false, size = 300, reaso
   );
 
   // The layers: drawn once per size, delta and theme; the animated tree around them is built once too.
-  // The core is dark in both schemes (the person asked for the dark centre back), so its text is always the dark
-  // scheme's: light on the deep core, which reads as part of the orb rather than printed over it.
-  const art = React.useMemo(() => (opened ? drawOrb(size, delta, small, (t: ColorToken) => hexRGB(c[t]), hexRGB(DARK.orbCore), hexRGB(DARK.orbHighlight)) : null), [opened, size, delta, small, c]);
+  // The orb is the dark scheme's in both schemes: its core is dark either way (the person asked for the dark centre
+  // back), and the light scheme's deeper greens made its rim and glow a muddy teal around that core. Its text is the
+  // dark scheme's too: light on the deep core, part of the orb rather than printed over it.
+  const art = React.useMemo(() => (opened ? drawOrb(size, delta, small, (t: ColorToken) => hexRGB(DARK[t]), hexRGB(DARK.orbCore), hexRGB(DARK.orbHighlight)) : null), [opened, size, delta, small]);
   const layers = React.useMemo(() => {
     if (!art) return null;
     const place = (half: number): ViewStyle => ({ position: "absolute", left: size / 2 - half, top: size / 2 - half, width: 2 * half, height: 2 * half });
