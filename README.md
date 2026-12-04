@@ -2,6 +2,8 @@
 
 A personal recovery, strain and sleep app for Android. Halo reads your Fitbit data from **Health Connect** and works everything out on the phone: no server, no account, nothing uploaded.
 
+This is [PebbleYYC](https://github.com/PebbleYYC)'s fork of [S0ulArk/halo](https://github.com/S0ulArk/halo), built around a Pixel and a Fitbit Air. It adds the features below and ships its own signed releases.
+
 **Halo is not a medical device.** Its scores are estimates for personal insight, not medical advice.
 
 ## Screenshots
@@ -35,6 +37,18 @@ Taken with Halo's built-in demo data (a generated person, not real health data),
 - **Health**: Halo Age and Pace of Aging, Recovery, HRV Status, Health Monitor, Stress, Fitness (VO2 max), heart rate, Trends and Nutrition.
 - **Journal and Coach**: check-ins and their effect on your scores, a food log from a photo or a few words, weekly and monthly reports, and an AI coach that uses your own provider and key.
 
+## What this fork adds
+
+- **Fitbit Air**: reminders buzz the band; battery and vibration strength in Settings; phone notifications relayed to the band, with calls ringing until you answer and message bursts buzzing once.
+- **Medicine**: reminders with Taken and Snooze, stacks logged in one tap, a dose logged early skips its reminder, and dose timing in Insights.
+- **Sick mode**: Halo notices illness from your logged symptoms (including congestion, sore throat and allergies) and goes easy on targets and alerts until you're better.
+- **Coach patterns and memory**: the AI finds correlations in your nights, workouts and journal on its own, and remembers what you tell it, on the phone.
+- **Energy balance**: whether today is heading for a deficit, maintenance or a surplus.
+- **Headache risk**: weather pressure, humidity and temperature swings alongside your sleep, Recovery, stress and alcohol.
+- **Google Health supplement**: blood oxygen and second-by-second heart rate from Google where Health Connect misses them.
+- **Today follows waking**: after midnight, Today stays on the day you're still up in until your night's sleep syncs.
+- **Background sync** that keeps up with Health Connect, and recorded workouts that count without journaling.
+
 How each score is calculated is in the app under More › How Halo works. The research behind the WHOOP- and Garmin-style methods is in [docs/research/whoop-garmin.md](docs/research/whoop-garmin.md).
 
 ## Install
@@ -63,11 +77,17 @@ The **Build APK** workflow (on every push to main, or Actions tab › Build APK 
 
 ## Report a bug
 
-Open an [issue](../../issues/new). Include your phone model, Android version, Halo version (More › About) and what you did, what you expected and what happened.
+Open an [issue](https://github.com/PebbleYYC/halo/issues/new). Include your phone model, Android version, Halo version (More › About) and what you did, what you expected and what happened.
 
 ## Privacy
 
-Everything stays on your phone. Halo reads Health Connect and never writes to it. Two things leave the phone, only when you use them, and only to the AI provider you chose with your own API key: Coach questions (with the numbers its tools look up), and a food photo or description you ask Halo to estimate. The photo is scaled down, sent once and not kept.
+Everything stays on your phone. Halo reads Health Connect and never writes to it. A few things leave the phone, only when you use them:
+
+- **Your AI provider**, with your own API key: Coach questions (with the numbers its tools look up), Coach patterns, and a food photo or description you ask Halo to estimate. The photo is scaled down, sent once and not kept.
+- **Google**, if you turn on the Google Health supplement: Halo reads your blood oxygen and heart rate, read-only.
+- **Open-Meteo**, for headache risk: your location rounded to about 10 km, or a city you choose.
+
+The Fitbit Air talks to the phone over Bluetooth only.
 
 Each time it opens, and in the background, Halo asks GitHub for its latest release, to tell you when an update is out. That request carries no health data or account; turn it off in Settings › Notifications › App updates.
 
@@ -88,7 +108,8 @@ npx eslint src app
 | `src/health` | Health Connect permissions, the record → row mapping and the sync. |
 | `src/data` | Row types, SQLite storage, an in-memory store for tests and the demo-data generator. |
 | `src/ui`, `src/screens`, `app/` | The design system and the screens (expo-router). |
-| `src/google`, `modules/pulse-google` | A Google Health API source, switched off (`src/google/flags.ts`). |
+| `src/google`, `modules/pulse-google` | The Google Health API supplement: blood oxygen and heart rate. |
+| `modules/fitbit-air` | The Fitbit Air transport (fitbit-air's core) and the notification relay. |
 
 ### Build the APK
 
@@ -102,9 +123,16 @@ npm run build:apk                  # expo prebuild + gradlew assembleRelease
 
 Halo stands on the work of others.
 
+- **[Halo](https://github.com/S0ulArk/halo)** by [@S0ulArk](https://github.com/S0ulArk). The app this fork is built on: its screens, scoring, design and nearly everything not listed under "What this fork adds".
+- **[fitbit-air](https://github.com/ThoreKoritzius/fitbit-air)** by [@ThoreKoritzius](https://github.com/ThoreKoritzius). The Fitbit Air Bluetooth transport in `modules/fitbit-air` is its Kotlin core, used unchanged under the MIT license, with Golden Gate (Apache-2.0) and Mbed TLS. Their notices are in `modules/fitbit-air`.
+- **[AirBuzz](https://airbuzz.me/)**. Its ideas shaped the notification relay: calls that ring the band, buzz rules per app and the recent-buzz log.
+- **NOOP Forge**. The ideas behind incomplete-night detection, energy balance, Coach memory and strength effort.
+- **[laith12fuad04-ops/halo](https://github.com/laith12fuad04-ops/halo)**. The idea of catching an HRV reading taken soon after a late wake-up.
+- **[Open-Meteo](https://open-meteo.com/)**. The free weather API behind headache risk.
+
 - **[Pulse](https://github.com/adityaongit/pulse)** by **Aditya Jindal** ([@adityaongit](https://github.com/adityaongit)). Halo began as an Android port of Pulse, a personal recovery, strain and sleep web app for the Fitbit Air. Its screens, daily pipeline, view models, many of its scores (stress, Health Monitor, baselines, the recovery forecast, journal impact, reports) and much of its explanatory text come from Pulse.
 - **[noop](https://github.com/ryanbr/noop)** by **NoopApp**. Pulse's recovery, strain, sleep and readiness scoring, which Halo kept in large part (`src/core/scoring/`), is ported from noop's analytics engine.
-- **[Hælan](https://github.com/bardesss/haelan)**. Its notes on how the Google Health API behaves shaped the (currently switched-off) Google source.
+- **[Hælan](https://github.com/bardesss/haelan)**. Its notes on how the Google Health API behaves shaped the Google source.
 - **[OpenStrap analytics](https://github.com/OpenStrap/analytics)**. Its waking-heart-rate floor informed Day Strain's baseline.
 - **Published science**: WHOOP's and Garmin/Firstbeat's published methods, patents and white papers, and the peer-reviewed studies cited in the code next to each formula. The sources are listed in [docs/research/whoop-garmin.md](docs/research/whoop-garmin.md).
 - **Fonts**: [Figtree](https://fonts.google.com/specimen/Figtree) and [Barlow](https://fonts.google.com/specimen/Barlow), under the SIL Open Font License.
@@ -118,3 +146,5 @@ Halo is an independent, non-commercial project. It is not affiliated with, endor
 > Required Notice: Copyright (c) 2026 Aditya Jindal (https://github.com/adityaongit)
 >
 > Required Notice: Copyright 2026 NoopApp (https://github.com/ryanbr/noop), for the scoring code ported in src/core/scoring/
+
+The Fitbit Air transport in `modules/fitbit-air` keeps its own licenses (MIT, and Apache-2.0 for Golden Gate); see `modules/fitbit-air/THIRD_PARTY_NOTICES.md`.
