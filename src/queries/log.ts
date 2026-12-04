@@ -309,9 +309,13 @@ export async function getLog(ctx: QueryCtx, opts: { demo?: boolean; day?: string
   const today = todayOf(ctx);
   const day = opts.day ?? today;
   const units = unitsOf(ctx);
-  const [waterToday, food, recent, tags] = await Promise.all([
-    waterOn(ctx.store, today, ctx.timeZone),
-    nutritionOn(ctx.store, today, ctx.timeZone),
+  // After midnight, before waking, Today is still the day before (src/lib/wakeDay.ts), but entries file under the clock's
+  // day. Today's tiles and list take those in too, so a late drink doesn't vanish until morning.
+  const civil = localDay(ctx.now, ctx.timeZone);
+  const todays = civil > today ? [today, civil] : [today];
+  const [water, foods, recent, tags] = await Promise.all([
+    Promise.all(todays.map((t) => waterOn(ctx.store, t, ctx.timeZone))),
+    Promise.all(todays.map((t) => nutritionOn(ctx.store, t, ctx.timeZone))),
     recentEntries(ctx.store, localMidnight(addDays(today, -13), ctx.timeZone), 200, units),
     ctx.store.journalTags(),
   ]);
@@ -323,17 +327,20 @@ export async function getLog(ctx: QueryCtx, opts: { demo?: boolean; day?: string
   return {
     kinds,
     access,
-    waterToday,
-    foodToday: { kcal: food.kcal, protein: food.protein },
+    waterToday: water.reduce((a, b) => a + b, 0),
+    foodToday: { kcal: sumOrNull(foods.map((f) => f.kcal)), protein: sumOrNull(foods.map((f) => f.protein)) },
     // A male profile never sees cycle entries, even ones logged before the profile changed.
     recent: recent.filter((e) => ctx.profile.sex === "female" || (e.type !== "menstrual-period" && e.type !== "ovulation-test")),
     today,
-    dayEntries: (await dayEntries(ctx.store, day, ctx.timeZone, units)).filter((e) => ctx.profile.sex === "female" || (e.type !== "menstrual-period" && e.type !== "ovulation-test")),
+    dayEntries: (await Promise.all((day === today ? todays : [day]).map((t) => dayEntries(ctx.store, t, ctx.timeZone, units)))).flat().filter((e) => ctx.profile.sex === "female" || (e.type !== "menstrual-period" && e.type !== "ovulation-test")),
     timeZone: ctx.timeZone,
     demo: !!opts.demo,
     medicines: tags.filter((t) => isMedicineTag(t.tag) && !t.hidden).map((t) => t.label),
   };
 }
+
+/** The sum of what's there; null when nothing is. */
+const sumOrNull = (xs: (number | null)[]) => (xs.some((x) => x !== null) ? xs.reduce<number>((a, x) => a + (x ?? 0), 0) : null);
 
 /** One day's entries, oldest first: its own window, however far back. */
 async function dayEntries(store: Store, day: string, tz: string, units: Units): Promise<LoggedEntry[]> {
