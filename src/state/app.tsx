@@ -26,6 +26,7 @@ import { refreshRecentHeartRate } from "@/health/live";
 import { forgetChanges } from "@/health/sync";
 import { toSignInError, type GoogleSignInError } from "../../modules/pulse-google/errors";
 import { deviceTimeZone, localDay } from "@/lib/time";
+import { wakeDay } from "@/lib/wakeDay";
 import { unitsKey } from "@/lib/units";
 import type { QueryCtx } from "@/queries/ctx";
 import { useAfterTransition } from "@/ui/components/AfterTransition";
@@ -145,7 +146,16 @@ const googleIdentity = (email: string | null, prev: string | null) => (email ? `
  * on each live tick and progress step, which kept the JS thread busy while a sync ran.
  */
 type MainState = Omit<State, "liveHr" | "liveVersion" | "progress">;
-type AppValue = MainState & { store: Store | null; timeZone: string; today: string } & Actions;
+type AppValue = MainState & {
+  store: Store | null;
+  timeZone: string;
+  /** Today as the screens show it: the wake day (src/lib/wakeDay.ts). */
+  today: string;
+  /** The clock's day, which runs ahead of `today` between midnight and waking. */
+  civilToday: string;
+  /** False until the last night is read: the queries wait, so the first screen opens on the right day. */
+  dayKnown: boolean;
+} & Actions;
 const Ctx = React.createContext<AppValue | null>(null);
 type LiveValue = { liveHr: LiveHr; liveVersion: number; refreshLiveHr(): Promise<void> };
 const LiveCtx = React.createContext<LiveValue | null>(null);
@@ -197,7 +207,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [timeZone]);
   // Reading the clock is the point: the midnight timer above re-renders when the day turns.
   // eslint-disable-next-line react-hooks/purity
-  const today = localDay(Date.now() / 1000, timeZone);
+  const nowS = Date.now() / 1000;
+  /** The clock's day: imports and scoring follow it. */
+  const civilToday = localDay(nowS, timeZone);
+  // The newest main sleep's wake day, read after each scoring run; undefined until first read (the screens wait for it,
+  // so a late-night launch doesn't open on the new, empty day and then jump back).
+  const [lastMainDay, setLastMainDay] = React.useState<string | null | undefined>(undefined);
+  /** Today for the screens: it turns over when you wake (src/lib/wakeDay.ts), not at midnight. */
+  const today = wakeDay(nowS, timeZone, lastMainDay ?? null);
   // A tapped notification opens its screen once the navigator exists (src/background/links.ts).
   useNotificationDeepLinks();
 
@@ -354,12 +371,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Midnight with the app open: `today` moves on (the live ticker re-renders this every minute), and the new day has
   // no scores until something runs. So the day turning over is itself a reason to import and score.
-  const scoredDay = React.useRef(today);
+  const scoredDay = React.useRef(civilToday);
   React.useEffect(() => {
-    if (scoredDay.current === today) return;
-    scoredDay.current = today;
+    if (scoredDay.current === civilToday) return;
+    scoredDay.current = civilToday;
     if (store && state.profile && state.source && state.status === "ready") void run(store, state.profile, state.source);
-  }, [today, store, state.profile, state.source, state.status, run]);
+  }, [civilToday, store, state.profile, state.source, state.status, run]);
+  // Which night was last slept, for the wake day: read again after every scoring run and when the clock's day turns.
+  React.useEffect(() => {
+    if (!store) return;
+    let live = true;
+    void store
+      .allSessions()
+      .then((all) => {
+        let last: string | null = null;
+        for (const x of all) if (x.isMain && (last === null || x.day > last)) last = x.day;
+        if (live) setLastMainDay(last);
+      })
+      .catch(() => live && setLastMainDay(null));
+    return () => {
+      live = false;
+    };
+  }, [store, state.dataVersion, civilToday]);
 
   // Open and on screen: an import older than five minutes is redone, so new data shows without leaving the app.
   React.useEffect(() => {
@@ -587,9 +620,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       store,
       timeZone,
       today,
+      civilToday,
+      dayKnown: lastMainDay !== undefined,
     }),
     // Only these fields: the live heart rate and the sync's progress have their own contexts.
-    [st.status, st.source, st.profile, st.sync, st.error, st.availability, st.dataVersion, st.syncWarnings, st.google, stable, store, timeZone, today],
+    [st.status, st.source, st.profile, st.sync, st.error, st.availability, st.dataVersion, st.syncWarnings, st.google, stable, store, timeZone, today, civilToday, lastMainDay],
   );
   const live = React.useMemo<LiveValue>(() => ({ liveHr: state.liveHr, liveVersion: state.liveVersion, refreshLiveHr: stable.refreshLiveHr }), [state.liveHr, state.liveVersion, stable]);
 
@@ -630,14 +665,14 @@ export function useQueryCtx(): QueryCtx | null {
   const a = useApp();
   const { units, ready } = useUnits();
   return React.useMemo(() => {
-    if (!a.store || !a.profile || !ready) return null;
+    if (!a.store || !a.profile || !ready || !a.dayKnown) return null;
     // `now` is stamped when the ctx is made (a new sync or day makes a new one); views read time from it, not the clock.
     // eslint-disable-next-line react-hooks/purity
     return { store: a.store, profile: a.profile, timeZone: a.timeZone, today: a.today, now: Math.floor(Date.now() / 1000), sync: a.sync, units };
     // dataVersion is part of the key so a new scoring run produces a new ctx and every useQuery refetches; a change of
     // units does the same (the view models convert as they are built).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [a.store, a.profile, a.timeZone, a.today, a.sync, a.dataVersion, units, ready]);
+  }, [a.store, a.profile, a.timeZone, a.today, a.sync, a.dataVersion, units, ready, a.dayKnown]);
 }
 
 export type QueryResult<T> = { data: T | undefined; error: Error | null; loading: boolean };
