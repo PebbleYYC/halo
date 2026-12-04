@@ -3,10 +3,12 @@ name: Retag
 on:
   push:
     branches: [retag]
+  pull_request:
 permissions:
   contents: write
 jobs:
   retag:
+    if: github.head_ref == 'retag' || github.ref == 'refs/heads/retag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
