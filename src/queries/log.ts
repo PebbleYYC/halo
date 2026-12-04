@@ -286,9 +286,11 @@ export type LogVM = {
   kinds: LogKind[];
   /** Per sheet: the worst access of the types it writes (weight needs weight and body fat). */
   access: Record<LogKind, LogAccess>;
-  /** Today's water in ml, synced roll-up plus what Halo logged since that sync (the Log converts it for display). */
+  /** The selected day's water in ml (today's by default), synced roll-up plus what Halo logged since that sync (the Log
+   * converts it for display). */
   waterToday: number;
-  /** Today's calories and protein eaten, counted as the nutrition metrics count them (food.ts); null when none logged. */
+  /** The selected day's calories and protein eaten, counted as the nutrition metrics count them (food.ts); null when none
+   * logged. */
   foodToday: { kcal: number | null; protein: number | null };
   /** The last 14 days, newest first. */
   recent: LoggedEntry[];
@@ -313,9 +315,11 @@ export async function getLog(ctx: QueryCtx, opts: { demo?: boolean; day?: string
   // day. Today's tiles and list take those in too, so a late drink doesn't vanish until morning.
   const civil = localDay(ctx.now, ctx.timeZone);
   const todays = civil > today ? [today, civil] : [today];
+  // A past day's tiles and list are that day's alone.
+  const days = day === today ? todays : [day];
   const [water, foods, recent, tags] = await Promise.all([
-    Promise.all(todays.map((t) => waterOn(ctx.store, t, ctx.timeZone))),
-    Promise.all(todays.map((t) => nutritionOn(ctx.store, t, ctx.timeZone))),
+    Promise.all(days.map((t) => waterOn(ctx.store, t, ctx.timeZone))),
+    Promise.all(days.map((t) => nutritionOn(ctx.store, t, ctx.timeZone))),
     recentEntries(ctx.store, localMidnight(addDays(today, -13), ctx.timeZone), 200, units),
     ctx.store.journalTags(),
   ]);
@@ -332,7 +336,7 @@ export async function getLog(ctx: QueryCtx, opts: { demo?: boolean; day?: string
     // A male profile never sees cycle entries, even ones logged before the profile changed.
     recent: recent.filter((e) => ctx.profile.sex === "female" || (e.type !== "menstrual-period" && e.type !== "ovulation-test")),
     today,
-    dayEntries: (await Promise.all((day === today ? todays : [day]).map((t) => dayEntries(ctx.store, t, ctx.timeZone, units)))).flat().filter((e) => ctx.profile.sex === "female" || (e.type !== "menstrual-period" && e.type !== "ovulation-test")),
+    dayEntries: (await Promise.all(days.map((t) => dayEntries(ctx.store, t, ctx.timeZone, units)))).flat().filter((e) => ctx.profile.sex === "female" || (e.type !== "menstrual-period" && e.type !== "ovulation-test")),
     timeZone: ctx.timeZone,
     demo: !!opts.demo,
     medicines: tags.filter((t) => isMedicineTag(t.tag) && !t.hidden).map((t) => t.label),

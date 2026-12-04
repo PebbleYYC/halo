@@ -100,15 +100,16 @@ const ENTRY_BAND = 41;
 
 const PressableView = Animated.createAnimatedComponent(Pressable);
 
-/** Water's and food's running totals on their tiles: the amount today, in the numeric face (water in ml or fl oz). */
+/** Water's and food's running totals on their tiles: the shown day's amount, in the numeric face (water in ml or fl oz). */
 const TOTAL: Partial<Record<LogKind, { unit: string; tint: CalmTint }>> = { water: { unit: "ml", tint: "sky" }, food: { unit: "kcal", tint: "sand" } };
 
 /**
  * One log tile, half the row: a flat card with the kind's icon square and its full label under it (water's and food's
  * running totals beside the square, in bold figures). The label sits right under the square's row, so the two labels
- * of a row start on one line even if one wraps. `unit` overrides the total's (water in fl oz).
+ * of a row start on one line even if one wraps. `unit` overrides the total's (water in fl oz). `past`: the total is a
+ * past day's ("on Mon, Nov 28" when spoken), not today's.
  */
-function Tile({ kind, today, unit, onPress }: { kind: LogKind; today: number | null; unit?: string; onPress: () => void }) {
+function Tile({ kind, today, unit, past, onPress }: { kind: LogKind; today: number | null; unit?: string; past?: string; onPress: () => void }) {
   const c = useCalm();
   const press = usePress();
   const pressed = usePressStyle(press, { dim: 0.85 });
@@ -120,7 +121,7 @@ function Tile({ kind, today, unit, onPress }: { kind: LogKind; today: number | n
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
       accessibilityRole="button"
-      accessibilityLabel={total ? `${KIND_LABEL[kind]}, ${today ? `${grouped(today)} ${total.unit}` : "none"} today` : KIND_LABEL[kind]}
+      accessibilityLabel={total ? `${KIND_LABEL[kind]}, ${today ? `${grouped(today)} ${total.unit}` : "none"} ${past ? `on ${past}` : "today"}` : KIND_LABEL[kind]}
       style={[{ flex: 1, minWidth: 0, minHeight: TILE_HEIGHT, borderRadius: 20, backgroundColor: c.card, padding: 14, gap: 10 }, pressed]}
     >
       <View style={{ minHeight: 34, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -130,7 +131,7 @@ function Tile({ kind, today, unit, onPress }: { kind: LogKind; today: number | n
             <Num value={grouped(today)} unit={total.unit} size={20} color={c.tintInk[total.tint]} />
           ) : (
             <Txt size={13} lineHeight={17} align="right" style={{ color: c.sub, flexShrink: 1 }}>
-              None today
+              {past ? "None" : "None today"}
             </Txt>
           ))}
       </View>
@@ -211,6 +212,9 @@ export function Log({ vm, day }: LogProps) {
   const oz = units.fluid === "floz";
   const waterUnit = oz ? "fl oz" : "ml";
   const waterToday = oz ? mlToFlOz(vm.waterToday) : vm.waterToday;
+  // A past day (stepped back to fill it in): its totals, and sheets that open on it at the clock's time.
+  const pastDay = day === vm.today ? undefined : formatDay(day, DAY.short);
+  const startAt = () => (pastDay ? `${day} ${wallNow(vm.timeZone).slice(11)}` : wallNow(vm.timeZone));
   const steps = oz ? WATER_STEPS_FL_OZ.map((n) => ({ ml: Math.round(flOzToMl(n)), label: n })) : WATER_STEPS.map((n) => ({ ml: n, label: n }));
   // Weight, body fat and blood oxygen feed their metrics, Halo Age and Health Monitor, so they rescore. Water and food
   // feed the water goal and the nutrition numbers, which the screens add up as they read: those screens just read again
@@ -237,13 +241,13 @@ export function Log({ vm, day }: LogProps) {
 
   const open = (k: LogKind) => {
     if (k === "food") {
-      setFood(foodRequest(vm.timeZone));
+      setFood(foodRequest(vm.timeZone, null, undefined, startAt()));
       setFoodOpen(true);
       return;
     }
     setShown(k);
     setForm(EMPTY[k]);
-    setAt(wallNow(vm.timeZone));
+    setAt(startAt());
     setError(null);
     setKind(k);
   };
@@ -390,7 +394,7 @@ export function Log({ vm, day }: LogProps) {
           <View key={row.map((t) => (typeof t === "string" ? t : t.key)).join("-")} style={{ flexDirection: "row", gap: TILE_GAP }}>
             {row.map((k) =>
               typeof k === "string" ? (
-                <Tile key={k} kind={k} today={k === "water" ? waterToday : k === "food" ? vm.foodToday.kcal : null} unit={k === "water" ? waterUnit : undefined} onPress={() => open(k)} />
+                <Tile key={k} kind={k} today={k === "water" ? waterToday : k === "food" ? vm.foodToday.kcal : null} unit={k === "water" ? waterUnit : undefined} past={pastDay} onPress={() => open(k)} />
               ) : (
                 <QuickTile key={k.key} q={k} onLog={(q) => void logQuick(q)} />
               ),
@@ -490,9 +494,9 @@ export function Log({ vm, day }: LogProps) {
                   </CalmButton>
                 ))}
               </View>
-              <View accessible accessibilityLabel={`Today: ${grouped(waterToday)} ${waterUnit}`} accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "baseline", gap: 8, paddingHorizontal: 4 }}>
+              <View accessible accessibilityLabel={`${pastDay ?? "Today"}: ${grouped(waterToday)} ${waterUnit}`} accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "baseline", gap: 8, paddingHorizontal: 4 }}>
                 <Txt size={15} lineHeight={20} style={{ color: c.sub }}>
-                  Today
+                  {pastDay ?? "Today"}
                 </Txt>
                 <Num value={grouped(waterToday)} unit={waterUnit} size={18} color={c.tintInk.sky} />
               </View>
@@ -631,7 +635,7 @@ export function Log({ vm, day }: LogProps) {
       </BottomSheet>
 
       {food && (
-        <FoodSheet key={food.id} request={food} open={foodOpen} onClose={() => setFoodOpen(false)} today={vm.foodToday} overviewLink />
+        <FoodSheet key={food.id} request={food} open={foodOpen} onClose={() => setFoodOpen(false)} today={vm.foodToday} todayLabel={pastDay} overviewLink />
       )}
 
       <BottomSheet open={!!doseEdit} onClose={() => setDoseEdit(null)} title={doseEdit ? doseEdit.name : "Dose"} description="When you took it">

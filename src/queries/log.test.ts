@@ -157,4 +157,17 @@ describe("getLog", () => {
     expect((await getLog({ ...ctxOf("male"), now: late }, { day: "2026-10-01" })).dayEntries).toEqual([]);
     expect((await getLog({ ...ctxOf("male"), today: "2026-10-03", now: late })).waterToday).toBe(250);
   });
+
+  it("totals a past day's water and food, not today's", async () => {
+    await saveEntries(store, [{ type: "hydration-log", ts: T, data: { ml: 500 } }], { tz: TZ, now: T });
+    await saveEntries(store, [{ type: "hydration-log", ts: T - 86_400, data: { ml: 300 } }], { tz: TZ, now: T });
+    await saveEntries(store, [{ type: "nutrition-log", ts: T - 86_400, data: { kcal: 400, protein: 20, meal: "LUNCH" } }], { tz: TZ, now: T });
+    const past = await getLog(ctxOf("male"), { day: "2026-10-01" });
+    expect(past.waterToday).toBe(300);
+    expect(past.foodToday).toEqual({ kcal: 400, protein: 20 });
+    expect(past.dayEntries.map((e) => e.day)).toEqual(["2026-10-01", "2026-10-01"]);
+    const today = await getLog(ctxOf("male"));
+    expect(today.waterToday).toBe(500);
+    expect(today.foodToday).toEqual({ kcal: null, protein: null });
+  });
 });
