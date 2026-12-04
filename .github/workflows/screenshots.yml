@@ -21,6 +21,13 @@ jobs:
         run: gh release download --repo "$GITHUB_REPOSITORY" --pattern Halo.apk --dir .
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Leave only the arm64 libraries (the emulator runs them through translation), re-sign with a throwaway key
+        run: |
+          zip -d Halo.apk 'lib/x86_64/*' 'lib/x86/*' 'lib/armeabi-v7a/*' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.MF' || true
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -f -p 4 Halo.apk aligned.apk
+          keytool -genkeypair -keystore shots.jks -storepass shotshots -keypass shotshots -alias s -keyalg RSA -keysize 2048 -validity 3 -dname CN=shots
+          $BT/apksigner sign --ks shots.jks --ks-pass pass:shotshots --out Halo.apk aligned.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
