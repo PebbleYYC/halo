@@ -23,7 +23,7 @@ import { CalmButton, IconTile, TintPill, useCalm, type CalmTint } from "../setti
 import { addCustomTag, loadCheckIn, saveJournalEntry } from "./actions";
 import { AddBehaviour, useActionCtx } from "./AddBehaviour";
 import { Chips, ConfirmDialog, DialogAction, ErrorAlert, haptic, TagBadge, toast, YesNo } from "./controls";
-import { changedEntries, wallNow, type Values } from "./forms";
+import { changedEntries, checkInPrompt, wallNow, type Values } from "./forms";
 import { DoseEditor } from "./DoseEditor";
 import { dosesOn, type Dose } from "@/queries/log";
 import type { ActionCtx } from "./actions";
@@ -43,6 +43,8 @@ export type CheckInProps = {
   dayLabel: string;
   /** The card's day, which the sheet opens for. */
   day: string;
+  /** Today, so a past day's card speaks of that day. */
+  today: string;
   checkIn: JournalVM["checkIn"];
 };
 
@@ -52,7 +54,7 @@ export const GROUP_TINT: Record<JournalTag["group"], CalmTint> = { evening: "lav
 const PressableView = Animated.createAnimatedComponent(Pressable);
 
 /** The Journal's check-in card (spec §7.11, journey 7), a Health card. Its button opens the app-wide check-in sheet. */
-export function CheckIn({ dayLabel, day, checkIn }: CheckInProps) {
+export function CheckIn({ dayLabel, day, today, checkIn }: CheckInProps) {
   const start = () => openCheckIn(day);
   // The section above is headed "Check-in", so the card is titled by its day, as History's rows are (SYM2).
   return (
@@ -60,7 +62,7 @@ export function CheckIn({ dayLabel, day, checkIn }: CheckInProps) {
       icon={NotebookPen}
       iconTint="mint"
       title={dayLabel}
-      subtitle={checkIn.done ? undefined : "Log what you did today. Halo compares it with tomorrow’s Recovery."}
+      subtitle={checkIn.done ? undefined : checkInPrompt(day, today)}
       right={checkIn.done ? <TintPill tint="mint" icon={Check}>Checked in</TintPill> : undefined}
       gap={14}
     >

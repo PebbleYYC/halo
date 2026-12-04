@@ -1,7 +1,7 @@
 // Ported from Halo's src/app/(app)/journal/CheckIn.test.tsx (changedEntries) plus the Log sheet's form parsing.
 import { describe, expect, it } from "vitest";
 import { METRIC } from "@/lib/units";
-import { changedEntries, EMPTY, EMPTY_FOOD, foodFormOf, foodItemOf, mealAt, toInput, wallNow, when } from "./forms";
+import { changedEntries, checkInPrompt, EMPTY, EMPTY_FOOD, foodFormOf, foodItemOf, mealAt, toInput, wallNow, when } from "./forms";
 
 const TZ = "Asia/Kolkata";
 const T = Date.parse("2026-10-02T06:05:00Z") / 1000; // Fri Oct 2, 11:35 local
@@ -137,5 +137,13 @@ describe("the food sheet's fields", () => {
       fiber: 4,
       at: "2026-10-02T20:00",
     });
+  });
+});
+
+describe("checkInPrompt", () => {
+  it("speaks of the card's day, not always today", () => {
+    expect(checkInPrompt("2026-11-28", "2026-11-28")).toBe("Log what you did today. Halo compares it with tomorrow’s Recovery.");
+    expect(checkInPrompt("2026-11-27", "2026-11-28")).toBe("Log what you did yesterday. Halo compares it with today’s Recovery.");
+    expect(checkInPrompt("2026-11-20", "2026-11-28")).toBe("Log what you did that day. Halo compares it with the next day’s Recovery.");
   });
 });
