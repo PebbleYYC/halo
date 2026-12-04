@@ -1,6 +1,6 @@
 // The check-in and log sheets' form logic, ported from the web's CheckIn.tsx and Log.tsx. Plain TypeScript (no React
 // Native) so the tests run in node.
-import { DAY, formatDay } from "@/lib/format";
+import { DAY, dayLabel, formatDay } from "@/lib/format";
 import { wall } from "@/lib/time";
 import { fluidFromInput, METRIC, type Units, weightFromInput } from "@/lib/units";
 import type { LogKind, Meal } from "@/queries/log";
@@ -8,6 +8,14 @@ import { isCountedTag, isScaleTag } from "@/lib/behaviours";
 import type { FoodItemInput, LogInput } from "./actions";
 
 export type Values = Record<string, number | undefined>;
+
+/** The check-in card's line, worded for its day: the card is titled by that day, so an older one says "that day". */
+export function checkInPrompt(day: string, today: string): string {
+  const word = dayLabel(day, today);
+  if (word === "Today") return "Log what you did today. Halo compares it with tomorrow’s Recovery.";
+  if (word === "Yesterday") return "Log what you did yesterday. Halo compares it with today’s Recovery.";
+  return "Log what you did that day. Halo compares it with the next day’s Recovery.";
+}
 
 /**
  * The answers Save writes: each tag whose value differs from the saved one. A counted behaviour (alcohol) keeps its

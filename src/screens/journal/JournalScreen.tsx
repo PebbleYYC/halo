@@ -87,7 +87,7 @@ export default function JournalScreen() {
         </Rise>
 
         <Rise index={2}>
-          <Section title="Check-in">{vm ? <CheckIn dayLabel={formatDay(d, DAY.short)} day={d} checkIn={vm.checkIn} /> : <CheckInSkeleton />}</Section>
+          <Section title="Check-in">{vm ? <CheckIn dayLabel={formatDay(d, DAY.short)} day={d} today={today} checkIn={vm.checkIn} /> : <CheckInSkeleton />}</Section>
         </Rise>
 
         <Rise index={3}>
