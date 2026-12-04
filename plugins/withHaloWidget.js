@@ -482,66 +482,70 @@ object HaloWidgetRenderer {
   }
 
   fun updateAll(context: Context) {
-    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    val hasData = prefs.getBoolean("hasData", false)
-    val day = prefs.getString("day", "--") ?: "--"
-    val energyPct = if (prefs.contains("energyPct")) prefs.getInt("energyPct", 0) else null
-    val recoveryPct = if (prefs.contains("recoveryPct")) prefs.getInt("recoveryPct", 0) else null
-    val strain = if (prefs.contains("strain")) prefs.getFloat("strain", -1f).takeIf { it >= 0f } else null
-    val sleepPct = if (prefs.contains("sleepPct")) prefs.getInt("sleepPct", 0) else null
-    val hrvMs = if (prefs.contains("hrvMs")) prefs.getInt("hrvMs", 0) else null
-    val rhrBpm = if (prefs.contains("rhrBpm")) prefs.getInt("rhrBpm", 0) else null
+    try {
+      val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+      val hasData = prefs.getBoolean("hasData", false)
+      val day = prefs.getString("day", "--") ?: "--"
+      val energyPct = if (prefs.contains("energyPct")) prefs.getInt("energyPct", 0) else null
+      val recoveryPct = if (prefs.contains("recoveryPct")) prefs.getInt("recoveryPct", 0) else null
+      val strain = if (prefs.contains("strain")) prefs.getFloat("strain", -1f).takeIf { it >= 0f } else null
+      val sleepPct = if (prefs.contains("sleepPct")) prefs.getInt("sleepPct", 0) else null
+      val hrvMs = if (prefs.contains("hrvMs")) prefs.getInt("hrvMs", 0) else null
+      val rhrBpm = if (prefs.contains("rhrBpm")) prefs.getInt("rhrBpm", 0) else null
 
-    val mgr = AppWidgetManager.getInstance(context)
+      val mgr = AppWidgetManager.getInstance(context) ?: return
 
-    val readyIds = mgr.getAppWidgetIds(ComponentName(context, HaloReadyWidgetProvider::class.java))
-    if (readyIds.isNotEmpty()) {
-      val views = RemoteViews(context.packageName, R.layout.halo_widget_ready)
-      views.setTextViewText(R.id.halo_ready_day, day)
-      views.setTextViewText(R.id.halo_energy_val, energyPct?.let { "\${it}%" } ?: "--%")
-      views.setTextViewText(
-        R.id.halo_energy_sub,
-        if (hasData && energyPct != null) "Remaining readiness" else "Sync to load"
-      )
-      views.setTextViewText(R.id.halo_recovery_val, recoveryPct?.let { "\${it}%" } ?: "--%")
-      views.setTextColor(R.id.halo_recovery_val, recoveryColor(recoveryPct))
-      views.setTextViewText(
-        R.id.halo_strain_val,
-        strain?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "--"
-      )
-      views.setTextViewText(R.id.halo_sleep_val, sleepPct?.let { "\${it}%" } ?: "--%")
-      views.setTextViewText(
-        R.id.halo_vitals_val,
-        "HRV \${hrvMs?.toString() ?: "--"} ms  ·  RHR \${rhrBpm?.toString() ?: "--"} bpm"
-      )
-      views.setOnClickPendingIntent(R.id.halo_ready_root, appIntent(context, "pulse://", 101))
-      views.setOnClickPendingIntent(R.id.halo_ready_coach_btn, appIntent(context, "pulse://coach", 102))
-      mgr.updateAppWidget(readyIds, views)
-    }
+      val readyIds = mgr.getAppWidgetIds(ComponentName(context, HaloReadyWidgetProvider::class.java))
+      if (readyIds != null && readyIds.isNotEmpty()) {
+        val views = RemoteViews(context.packageName, R.layout.halo_widget_ready)
+        views.setTextViewText(R.id.halo_ready_day, day)
+        views.setTextViewText(R.id.halo_energy_val, energyPct?.let { "\${it}%" } ?: "--%")
+        views.setTextViewText(
+          R.id.halo_energy_sub,
+          if (hasData && energyPct != null) "Remaining readiness" else "Sync to load"
+        )
+        views.setTextViewText(R.id.halo_recovery_val, recoveryPct?.let { "\${it}%" } ?: "--%")
+        views.setTextColor(R.id.halo_recovery_val, recoveryColor(recoveryPct))
+        views.setTextViewText(
+          R.id.halo_strain_val,
+          strain?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "--"
+        )
+        views.setTextViewText(R.id.halo_sleep_val, sleepPct?.let { "\${it}%" } ?: "--%")
+        views.setTextViewText(
+          R.id.halo_vitals_val,
+          "HRV \${hrvMs?.toString() ?: "--"} ms  ·  RHR \${rhrBpm?.toString() ?: "--"} bpm"
+        )
+        views.setOnClickPendingIntent(R.id.halo_ready_root, appIntent(context, "pulse://", 101))
+        views.setOnClickPendingIntent(R.id.halo_ready_coach_btn, appIntent(context, "pulse://coach", 102))
+        mgr.updateAppWidget(readyIds, views)
+      }
 
-    val pillIds = mgr.getAppWidgetIds(ComponentName(context, HaloPillWidgetProvider::class.java))
-    if (pillIds.isNotEmpty()) {
-      val views = RemoteViews(context.packageName, R.layout.halo_widget_pill)
-      views.setTextViewText(R.id.halo_pill_energy, energyPct?.let { "\${it}%" } ?: "--%")
-      views.setTextViewText(R.id.halo_pill_ready, "Ready \${recoveryPct?.let { "\${it}%" } ?: "--%"}")
-      views.setTextColor(R.id.halo_pill_ready, recoveryColor(recoveryPct))
-      views.setTextViewText(
-        R.id.halo_pill_strain,
-        "Strain \${strain?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "--"}"
-      )
-      views.setOnClickPendingIntent(R.id.halo_pill_root, appIntent(context, "pulse://", 103))
-      mgr.updateAppWidget(pillIds, views)
-    }
+      val pillIds = mgr.getAppWidgetIds(ComponentName(context, HaloPillWidgetProvider::class.java))
+      if (pillIds != null && pillIds.isNotEmpty()) {
+        val views = RemoteViews(context.packageName, R.layout.halo_widget_pill)
+        views.setTextViewText(R.id.halo_pill_energy, energyPct?.let { "\${it}%" } ?: "--%")
+        views.setTextViewText(R.id.halo_pill_ready, "Ready \${recoveryPct?.let { "\${it}%" } ?: "--%"}")
+        views.setTextColor(R.id.halo_pill_ready, recoveryColor(recoveryPct))
+        views.setTextViewText(
+          R.id.halo_pill_strain,
+          "Strain \${strain?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "--"}"
+        )
+        views.setOnClickPendingIntent(R.id.halo_pill_root, appIntent(context, "pulse://", 103))
+        mgr.updateAppWidget(pillIds, views)
+      }
 
-    val coachIds = mgr.getAppWidgetIds(ComponentName(context, HaloCoachWidgetProvider::class.java))
-    if (coachIds.isNotEmpty()) {
-      val views = RemoteViews(context.packageName, R.layout.halo_widget_coach)
-      views.setTextViewText(
-        R.id.halo_coach_sub,
-        "Energy \${energyPct?.let { "\${it}%" } ?: "--%"}  ·  Ready \${recoveryPct?.let { "\${it}%" } ?: "--%"}"
-      )
-      views.setOnClickPendingIntent(R.id.halo_coach_root, appIntent(context, "pulse://coach", 104))
-      mgr.updateAppWidget(coachIds, views)
+      val coachIds = mgr.getAppWidgetIds(ComponentName(context, HaloCoachWidgetProvider::class.java))
+      if (coachIds != null && coachIds.isNotEmpty()) {
+        val views = RemoteViews(context.packageName, R.layout.halo_widget_coach)
+        views.setTextViewText(
+          R.id.halo_coach_sub,
+          "Energy \${energyPct?.let { "\${it}%" } ?: "--%"}  ·  Ready \${recoveryPct?.let { "\${it}%" } ?: "--%"}"
+        )
+        views.setOnClickPendingIntent(R.id.halo_coach_root, appIntent(context, "pulse://coach", 104))
+        mgr.updateAppWidget(coachIds, views)
+      }
+    } catch (_: Throwable) {
+      // Ignore widget update errors during sync or boot
     }
   }
 }
