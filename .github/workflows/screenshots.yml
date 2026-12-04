@@ -39,7 +39,7 @@ jobs:
           script: |
             mkdir -p shots/debug
             adb shell getprop ro.product.cpu.abilist > shots/debug/abi.txt
-            adb install -r Halo.apk > shots/debug/install.txt 2>&1 || true
+            adb install -r --abi arm64-v8a Halo.apk > shots/debug/install.txt 2>&1 || true
             adb shell pm list packages app.halo >> shots/debug/install.txt
             python3 .github/scripts/shots.py || true
             adb logcat -d -b crash > shots/debug/crash.txt || true
