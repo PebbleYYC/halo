@@ -1,6 +1,6 @@
 // Home `/` (spec §7.1). Ported from Halo's src/server/queries/home.ts.
 import { clock } from "@/lib/format";
-import { addDays, localMinutes } from "@/lib/time";
+import { addDays, localDay, localMinutes } from "@/lib/time";
 import { energyBand } from "@/core/algorithms/energyBank";
 import { isVitalConcern } from "@/core/algorithms/healthMonitor";
 import {
@@ -198,7 +198,8 @@ type DayScores = { recovery: Metric<number>; strain: Metric<number>; target: [nu
 
 /** "Your daily outlook" / "Your day in review" (outlook.ts writes the words). */
 export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, isToday: boolean, extra: { timeline: TimelineItem[]; tonight: Metric<SleepPlanVM>; incomplete?: boolean; sick?: boolean }): HomeVM["outlook"] {
-  const review = !isToday || localMinutes(ctx.now, ctx.timeZone) >= REVIEW_FROM_MIN;
+  // After midnight, before waking, today is still the day before (src/lib/wakeDay.ts): its review stands.
+  const review = !isToday || localMinutes(ctx.now, ctx.timeZone) >= REVIEW_FROM_MIN || localDay(ctx.now, ctx.timeZone) !== ctx.today;
   const st = row?.stress;
   const perform = extra.tonight.value?.plans.find((p) => p.key === "perform");
   return outlookText({

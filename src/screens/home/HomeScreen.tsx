@@ -54,7 +54,8 @@ export default function HomeScreen() {
   // My Dashboard's saved metrics (null: the default list); the editor's save refetches Home.
   const dashboard = useDashboardKeys();
   // The outlook turns into the day in review at 17:00, so that moment re-reads the day even with no new data.
-  const evening = localMinutes(now / 1000, app.timeZone) >= REVIEW_FROM_MIN;
+  // Past midnight but not yet asleep, Today is still the day before: its review stands until you wake.
+  const evening = localMinutes(now / 1000, app.timeZone) >= REVIEW_FROM_MIN || app.today !== app.civilToday;
   const home = useQuery((ctx) => getHome(d, ctx, { dashboardKeys: dashboard ?? undefined }), [d, dashboard, evening], `${homeKey(d, dashboard)}:${evening ? "review" : "outlook"}`);
   const streak = useQuery(wearStreak);
   const shell = useSyncShell();
