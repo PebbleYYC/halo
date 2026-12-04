@@ -66,6 +66,8 @@ export type FoodSheetProps = {
   onClose: () => void;
   /** Today's calories and protein so far, for the line at the top of "Log food". */
   today?: { kcal: number | null; protein: number | null } | null;
+  /** Those totals are a past day's: its label ("Mon, Nov 28") in place of "TODAY". */
+  todayLabel?: string;
   /** That line links to Nutrition (from the Journal; not on Nutrition itself). */
   overviewLink?: boolean;
 };
@@ -139,13 +141,13 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-/** "TODAY 1,450 kcal · 82 g protein   Nutrition ›": today so far, and the way to the overview. */
-function TodayLine({ today, onOpen }: { today: { kcal: number | null; protein: number | null }; onOpen?: () => void }) {
+/** "TODAY 1,450 kcal · 82 g protein   Nutrition ›": today so far (or a past day's total), and the way to the overview. */
+function TodayLine({ today, label, onOpen }: { today: { kcal: number | null; protein: number | null }; label?: string; onOpen?: () => void }) {
   const c = useCalm();
   const words =
     today.kcal === null ? (
       <Txt size={15} lineHeight={20} style={{ color: c.sub }}>
-        Nothing logged yet
+        {label ? "Nothing logged" : "Nothing logged yet"}
       </Txt>
     ) : (
       <Txt size={15} lineHeight={20} style={{ color: c.sub }}>
@@ -164,7 +166,7 @@ function TodayLine({ today, onOpen }: { today: { kcal: number | null; protein: n
     <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 12, rowGap: 6, paddingHorizontal: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, flexGrow: 1, flexShrink: 1 }}>
         <Txt size={13} lineHeight={18} style={{ color: c.sub }}>
-          TODAY
+          {label ? label.toUpperCase() : "TODAY"}
         </Txt>
         <View style={{ flexShrink: 1 }}>{words}</View>
       </View>
@@ -296,7 +298,7 @@ function problemCopy(p: Problem, provider: string, photo: boolean): { title: str
 
 const COACH_SETTINGS = "/coach/settings" as Href;
 
-export function FoodSheet({ request, open, onClose, today, overviewLink }: FoodSheetProps) {
+export function FoodSheet({ request, open, onClose, today, todayLabel, overviewLink }: FoodSheetProps) {
   const c = useCalm();
   const app = useApp();
   const actx = useActionCtx();
@@ -682,7 +684,7 @@ export function FoodSheet({ request, open, onClose, today, overviewLink }: FoodS
       <View>
         {!edit && today && step === "start" && (
           <View style={{ marginTop: 4, marginBottom: 16 }}>
-            <TodayLine today={today} onOpen={overviewLink ? () => leave("/nutrition" as Href) : undefined} />
+            <TodayLine today={today} label={todayLabel} onOpen={overviewLink ? () => leave("/nutrition" as Href) : undefined} />
           </View>
         )}
         {!edit && !hasKey && setup !== undefined && noKey}
@@ -716,7 +718,7 @@ export function FoodSheet({ request, open, onClose, today, overviewLink }: FoodS
     // The ways in (a coach key is set up, or the setup is still loading).
     body = (
       <View style={{ gap: 18, paddingTop: 4 }}>
-        {today && <TodayLine today={today} onOpen={overviewLink ? () => leave("/nutrition" as Href) : undefined} />}
+        {today && <TodayLine today={today} label={todayLabel} onOpen={overviewLink ? () => leave("/nutrition" as Href) : undefined} />}
         {notice === "no_key" ? noKey : null}
         <View style={{ gap: 12 }}>
           <SectionLabel style={{ paddingHorizontal: 4 }}>Estimate with AI</SectionLabel>
