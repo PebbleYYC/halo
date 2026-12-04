@@ -8,7 +8,7 @@ import { useIsFocused } from "expo-router";
 import { AGE_LABEL, formatValue } from "@/lib/format";
 import { reasonCopy, type ReasonCode } from "@/lib/reasons";
 import { uid } from "@/lib/utils";
-import { DARK, MetricTags, ReasonPlaceholder, Txt, useAfterTransition } from "@/ui";
+import { MetricTags, ReasonPlaceholder, Txt, useAfterTransition, useTheme } from "@/ui";
 import { REASE } from "@/ui/motion/easing";
 import { entranceStill, useAppActive, useReduceMotion } from "@/ui/motion/system";
 import type { ColorToken } from "@/ui/theme";
@@ -86,6 +86,7 @@ const turns = (t: number, k: number) => {
  * loops); reduce motion shows the settled frame alone.
  */
 export function AgeOrb({ age, deltaYears, provisional = false, size = 300, reason, bare = false }: AgeOrbProps) {
+  const { c } = useTheme();
   const has = age !== null && deltaYears !== null;
   const delta = has ? deltaYears : null;
   const small = size < 160;
@@ -216,10 +217,9 @@ export function AgeOrb({ age, deltaYears, provisional = false, size = 300, reaso
   );
 
   // The layers: drawn once per size, delta and theme; the animated tree around them is built once too.
-  // The orb is the dark scheme's in both schemes: its core is dark either way (the person asked for the dark centre
-  // back), and the light scheme's deeper greens made its rim and glow a muddy teal around that core. Its text is the
-  // dark scheme's too: light on the deep core, part of the orb rather than printed over it.
-  const art = React.useMemo(() => (opened ? drawOrb(size, delta, small, (t: ColorToken) => hexRGB(DARK[t]), hexRGB(DARK.orbCore), hexRGB(DARK.orbHighlight)) : null), [opened, size, delta, small]);
+  // The orb follows the scheme: a light, pearly core with dark numerals on the light card, the deep core with light
+  // numerals on the dark one.
+  const art = React.useMemo(() => (opened ? drawOrb(size, delta, small, (t: ColorToken) => hexRGB(c[t]), hexRGB(c.orbCore), hexRGB(c.orbHighlight)) : null), [opened, size, delta, small, c]);
   const layers = React.useMemo(() => {
     if (!art) return null;
     const place = (half: number): ViewStyle => ({ position: "absolute", left: size / 2 - half, top: size / 2 - half, width: 2 * half, height: 2 * half });
@@ -247,7 +247,7 @@ export function AgeOrb({ age, deltaYears, provisional = false, size = 300, reaso
     );
   }, [art, a, size, bare]);
 
-  const deltaColor: string = delta !== null && delta <= ORB.greenText ? DARK.optimal : same ? DARK.orbTextMuted : DARK.orbDeltaText;
+  const deltaColor: string = delta !== null && delta <= ORB.greenText ? c.optimal : same ? c.orbTextMuted : c.orbDeltaText;
   const textStyle = React.useMemo<ViewStyle>(() => ({ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: size * 0.14 }), [size]);
 
   return (
@@ -269,7 +269,7 @@ export function AgeOrb({ age, deltaYears, provisional = false, size = 300, reaso
         <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={[textStyle, a.text]}>
           {/* The age at the scale the other tabs' heroes use (54 px on a 172 px ring); the card's head names it, so the
               orb carries no label of its own, and the gap under it reads "−2.3 years". */}
-          <Txt role="value" size={small ? Math.round(size * 0.25) : Math.round(size * 0.278)} lineHeight={small ? Math.round(size * 0.25) : Math.round(size * 0.3)} tracking={-0.01} color={has ? DARK.orbText : DARK.orbTextMuted} align="center">
+          <Txt role="value" size={small ? Math.round(size * 0.25) : Math.round(size * 0.278)} lineHeight={small ? Math.round(size * 0.25) : Math.round(size * 0.3)} tracking={-0.01} color={has ? c.orbText : c.orbTextMuted} align="center">
             {formatValue("decimal1", has ? age : null)}
           </Txt>
           {!small && d && (
