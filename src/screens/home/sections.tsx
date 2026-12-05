@@ -38,6 +38,7 @@ import { ADD_ACTIVITY_INFO, ENERGY_INFO, NO_ACTIVITIES, NO_ACTIVITIES_TODAY, NO_
 import { StatCard } from "./pinned";
 import { StateCard } from "./StateCard";
 import { HeadacheCard } from "./HeadacheCard";
+import { NoNewDataCard } from "./NoNewDataCard";
 import { pinnedData, pinnedKey } from "./pinnedData";
 import { RiseEach } from "./rise";
 import { SLEEP_TAB } from "./tabs";
@@ -101,6 +102,7 @@ export function TopSlot({ vm, timeZone, at, go }: SlotProps) {
       <RiseEach>
         <TodayHero key="hero" vm={vm} at={at} go={go} asleepMin={data?.asleepMin ?? null} />
         {vm.phone && vm.dials.reason && <NoBandLine key="noband" reason={vm.dials.reason.reason} />}
+        {vm.isToday && <NoNewDataCard key="nodata" onOpen={() => go("/settings?s=source")} />}
         {vm.sick && <SickCard key="sick" sick={vm.sick} day={vm.day} />}
         {vm.monitorAlert && <MonitorAlert key="monitor" alert={vm.monitorAlert} today={vm.isToday} onOpen={() => go(at("/health/monitor"))} />}
         {insights.length > 0 && (

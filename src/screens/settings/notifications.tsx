@@ -329,7 +329,7 @@ function Notifications({ s }: { s: ReturnType<typeof useNotificationSettings> })
       )}
       <InsetGroup title="Alerts">
         <SwitchRow icon={Bell} system="red" label="Recovery ready" description="Once a day, when today’s Recovery is scored" value={s.settings.recoveryReady} onChange={(v) => void set("recoveryReady", v)} disabled={denied} />
-        <SwitchRow icon={CloudOff} system="gray" label="Can’t sync" description="Once a day, when Health Connect hasn’t synced for 36 hours" value={s.settings.cantSync} onChange={(v) => void set("cantSync", v)} disabled={denied} />
+        <SwitchRow icon={CloudOff} system="gray" label="Can’t sync" description="When Health Connect hasn’t synced for 36 hours, or no new heart rate has come in for 6" value={s.settings.cantSync} onChange={(v) => void set("cantSync", v)} disabled={denied} />
         <SwitchRow icon={Flame} system="orange" label="Strain target reached" description="Once a day, when Day Strain reaches today’s target" value={s.settings.strainTarget} onChange={(v) => void set("strainTarget", v)} disabled={denied} />
         <SwitchRow
           icon={ShieldCheck}
