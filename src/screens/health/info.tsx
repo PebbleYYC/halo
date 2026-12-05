@@ -24,9 +24,9 @@ export const MONITOR_INFO: InfoContent = {
 
 /** The three stress levels with their swatches (the web's LEVELS). */
 export const STRESS_LEVELS = [
-  { token: "stressLow", text: "Low, 0.0 - 0.9: you might be feeling calm, relaxed or sleepy." },
-  { token: "stressMedium", text: "Medium, 1.0 - 1.9: neutral, alert or mildly activated." },
-  { token: "stressHigh", text: "High, 2.0 - 3.0: excited, stressed or highly activated." },
+  { token: "stressLow", text: "Low, 0.0–0.9: you might be feeling calm, relaxed or sleepy." },
+  { token: "stressMedium", text: "Medium, 1.0–1.9: neutral, alert or mildly activated." },
+  { token: "stressHigh", text: "High, 2.0–3.0: excited, stressed or highly activated." },
 ] as const;
 
 function StressLevels() {
@@ -60,5 +60,5 @@ export const COMING_SOON: Record<"healthspan" | "fitness", InfoContent> = {
 /** The Health tab's own info sheet, at its top left like Sleep's and Activity's. */
 export const HEALTH_INFO: InfoContent = {
   title: "About Health",
-  body: "Health gathers the slower signals: Halo Age (updated weekly), today's Recovery, your heart, stress, headache risk, body and vitals. Each card opens its own page with the details and history.",
+  body: "Health gathers the slower signals: Halo Age (updated weekly), today's Recovery, your vitals, stress, headache risk, fitness, heart rate and food. Each card opens its own page with the details and history.",
 };

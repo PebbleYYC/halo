@@ -325,7 +325,7 @@ function HeartCard({ hr, loading, onPress }: { hr: HealthHubVM["heartRate"]; loa
       loading={loading}
       value={loading ? undefined : hr ? String(hr.bpm) : null}
       unit="bpm"
-      context={loading ? undefined : hr ? "Latest" : "No heart-rate readings yet. They show here once your band syncs."}
+      context={loading ? undefined : hr ? "Latest" : "No readings yet. They show once your band syncs."}
       onPress={onPress}
       accessibilityLabel={label}
     />
@@ -411,7 +411,7 @@ function TrendsCard({ onPress }: { onPress: () => void }) {
       title="Trends"
       value={String(n)}
       unit="metrics"
-      context={`In ${TREND_GROUPS.length} groups. Any daily metric over up to a year, against the period before.`}
+      context="Any daily metric over up to a year, against the period before."
       onPress={onPress}
       accessibilityLabel={`Trends: ${n} metrics in ${TREND_GROUPS.length} groups, each over up to a year`}
     />
