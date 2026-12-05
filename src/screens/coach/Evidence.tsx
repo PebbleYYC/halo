@@ -11,7 +11,9 @@ import Animated from "react-native-reanimated";
 import { useRouter, type Href } from "expo-router";
 import { ArrowUpRight, CalendarRange, Dumbbell, Flame, HeartPulse, ListChecks, Moon, TrendingUp, type LucideIcon } from "lucide-react-native";
 import type { CoachOutputs, dayDigest } from "@/coach/tools";
+import { minutesText } from "@/core/algorithms/reports";
 import { recoveryBand } from "@/lib/bands";
+import { clock } from "@/lib/format";
 import { normalizeReason, type Metric } from "@/lib/reasons";
 import { alpha } from "@/lib/utils";
 import { conversionFor, shown, type Units } from "@/lib/units";
@@ -53,17 +55,6 @@ function shownIn(unit: string | null | undefined, units: Units, delta = false) {
     value: (v: number | null | undefined) => (v == null ? null : shown(v, conv)),
     metric: (m: { value: number | null; reason?: string | null; provisional?: boolean }) => metric({ ...m, value: m.value === null ? null : shown(m.value, conv) }),
   };
-}
-
-const twelveHour = new Map<string, Intl.DateTimeFormat>();
-/** "10:30 PM" in the zone the sleep was read in (the web's `Intl.DateTimeFormat("en", { hour, minute })`). */
-function time(ms: number, timeZone: string) {
-  let f = twelveHour.get(timeZone);
-  if (!f) {
-    f = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
-    twelveHour.set(timeZone, f);
-  }
-  return f.format(ms);
 }
 
 /**
@@ -221,18 +212,18 @@ function EvidenceView({ name, output }: { name: string; output: unknown }) {
       <View style={{ gap: 8 }}>
         <EvidenceCard icon={Moon} tint="lavender" title={`Sleep · ${d.day}`}>
           <Rows>
-            <KeyStatRow variant="row" label="Time asleep" metric={metric(d.asleepMinutes)} unit="min" format="int" direction="none" />
+            <KeyStatRow variant="row" label="Time asleep" metric={metric(d.asleepMinutes)} format="duration" direction="none" />
             {(d.summary ?? [])
               .filter((v) => v.key === "efficiency" || v.key === "consistency")
               .map((v) => (
                 <KeyStatRow key={v.key} variant="row" label={v.label} metric={metric(v)} unit={v.unit ?? undefined} format="int" average={v.baseline} direction="up" />
               ))}
-            {debt && <KeyStatRow variant="row" label="Sleep debt" metric={metric(debt)} unit="min" format="int" direction="down" />}
+            {debt && <KeyStatRow variant="row" label="Sleep debt" metric={metric(debt)} format="duration" direction="down" />}
           </Rows>
           <MetricState metric={d.planner} skeleton={null} reasonSize="sm">
             {(p) => (
               <Txt size={13} lineHeight={18} style={{ color: c.sub, marginTop: 8 }}>
-                For {time(p.wakeAt, d.timeZone)} wake-up, {p.plans.map((v) => `${v.label.toLowerCase()}: ${time(v.bedtimeAt, d.timeZone)}`).join("; ")}. These are planned bedtimes.
+                For {clock(p.wakeAt, d.timeZone)} wake-up, {p.plans.map((v) => `${v.label.toLowerCase()}: ${clock(v.bedtimeAt, d.timeZone)}`).join("; ")}. These are planned bedtimes.
               </Txt>
             )}
           </MetricState>
@@ -250,7 +241,7 @@ function EvidenceView({ name, output }: { name: string; output: unknown }) {
           {d.workouts.length ? (
             <Rows>
               {d.workouts.slice(0, 5).map((v) => (
-                <KeyStatRow key={v.id} variant="row" label={v.name} metric={metric(v.strain)} format="decimal1" direction="none" caption={`${v.day} · ${v.minutes} min · Strain`} onPress={go(`/activity/${encodeURIComponent(v.id)}`)} />
+                <KeyStatRow key={v.id} variant="row" label={v.name} metric={metric(v.strain)} format="decimal1" direction="none" caption={`${v.day} · ${minutesText(v.minutes)} · Strain`} onPress={go(`/activity/${encodeURIComponent(v.id)}`)} />
               ))}
             </Rows>
           ) : (
