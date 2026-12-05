@@ -54,7 +54,7 @@ In the light and dark themes. Names, photos and personal details are removed.
 - **Energy balance**: whether today is heading for a deficit, maintenance or a surplus.
 - **Headache risk**: weather pressure, humidity and temperature swings alongside your sleep, Recovery, stress and alcohol.
 - **Google Health supplement**: blood oxygen and second-by-second heart rate from Google where Health Connect misses them.
-- **Today follows waking**: after midnight, Today stays on the day you're still up in until your night's sleep syncs.
+- **Today follows waking**: after midnight, Today stays on the day you're still up in until your night's sleep syncs or 05:00, whichever comes first.
 - **Background sync** that keeps up with Health Connect, and recorded workouts that count without journaling.
 
 How each score is calculated is in the app under More › How Halo works. The research behind the WHOOP- and Garmin-style methods is in [docs/research/whoop-garmin.md](docs/research/whoop-garmin.md).

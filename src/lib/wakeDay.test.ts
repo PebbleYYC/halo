@@ -12,9 +12,9 @@ describe("wakeDay", () => {
   it("moves to the clock's day once a main sleep ends on it", () => {
     expect(wakeDay(at("2026-12-04", "07:10"), TZ, "2026-12-04")).toBe("2026-12-04");
   });
-  it("moves at noon even with no sleep recorded", () => {
-    expect(wakeDay(at("2026-12-04", "11:59"), TZ, "2026-12-03")).toBe("2026-12-03");
-    expect(wakeDay(at("2026-12-04", "12:00"), TZ, "2026-12-03")).toBe("2026-12-04");
+  it("moves at 05:00 even with no sleep recorded", () => {
+    expect(wakeDay(at("2026-12-04", "04:59"), TZ, "2026-12-03")).toBe("2026-12-03");
+    expect(wakeDay(at("2026-12-04", "05:00"), TZ, "2026-12-03")).toBe("2026-12-04");
   });
   it("is the clock's day for someone with no sleep at all", () => {
     expect(wakeDay(at("2026-12-04", "01:30"), TZ, null)).toBe("2026-12-04");
