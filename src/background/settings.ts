@@ -10,7 +10,7 @@ export type BackgroundSettings = {
   backgroundSync: boolean;
   /** "Recovery ready", once a day, when today's Recovery first appears. */
   recoveryReady: boolean;
-  /** "Halo can't sync", once a day, when the last Health Connect sync is older than 36 h. */
+  /** "Halo can't sync", once a day, when the last Health Connect sync is older than 36 h; and "No new data", once per gap, when no heart rate has come in for 6 h (decide.ts). */
   cantSync: boolean;
   /** A daily "Check in" reminder at `checkInTime`, opening the Journal. */
   checkIn: boolean;

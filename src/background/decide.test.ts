@@ -1,6 +1,6 @@
 // The notification and task-gate decisions (decide.ts) are pure: no expo module is imported here.
 import { describe, expect, it } from "vitest";
-import { CANT_SYNC_AFTER_S, DEEP_LINK, EMPTY_MARKERS, decide, formatTime, markSent, parseTime, recoveryBody, sinceWords, taskSkipReason, type DecideInput } from "./decide";
+import { CANT_SYNC_AFTER_S, DEEP_LINK, EMPTY_MARKERS, NO_NEW_DATA_AFTER_S, dataGap, decide, formatTime, markSent, parseTime, recoveryBody, sinceWords, taskSkipReason, type DecideInput } from "./decide";
 import { beatingProgress, LOCK_BEAT_MS, lockHolder } from "./lock";
 
 const TZ = "Europe/Amsterdam";
@@ -96,6 +96,63 @@ describe("decide: Halo can't sync", () => {
     expect(sinceWords(47 * 3600 + 59)).toBe("47 hours");
     expect(sinceWords(48 * 3600)).toBe("2 days");
     expect(sinceWords(10 * 86_400)).toBe("10 days");
+  });
+});
+
+describe("decide: No new data", () => {
+  // Syncing fine, Recovery off: only the gap rule speaks.
+  const gapBase: DecideInput = { ...base, settings: { recoveryReady: false, cantSync: true } };
+  /** 2026-10-07 07:45 Amsterdam: the newest sample is 6 h 45 min old at 08:30, from 01:45. */
+  const NEWEST = NOW - NO_NEW_DATA_AFTER_S - 45 * 60;
+
+  it("sends once the newest heart rate is 6 h old while syncs still succeed, and says what to check", () => {
+    const sent = decide({ ...gapBase, newestHrTs: NEWEST });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ kind: "no_new_data", title: "No new data", url: DEEP_LINK.source, mark: { noDataFor: NEWEST } });
+    expect(sent[0].body).toBe("No new heart rate since 01:45. Check that your band has synced to its app and that Halo can still read Health Connect.");
+  });
+
+  it("stays quiet under 6 h, with no samples, or before the first sync", () => {
+    expect(decide({ ...gapBase, newestHrTs: NOW - NO_NEW_DATA_AFTER_S + 60 })).toEqual([]);
+    expect(decide({ ...gapBase, newestHrTs: null })).toEqual([]);
+    expect(decide({ ...gapBase, newestHrTs: NEWEST, lastSyncTs: null })).toEqual([]);
+  });
+
+  it("goes once per gap: the same newest sample never sends twice, a new gap after new data does", () => {
+    const first = decide({ ...gapBase, newestHrTs: NEWEST });
+    const markers = markSent(EMPTY_MARKERS, first);
+    expect(decide({ ...gapBase, now: NOW + 3 * 3600, newestHrTs: NEWEST, markers })).toEqual([]);
+    const later = NEWEST + 3600;
+    expect(decide({ ...gapBase, now: later + NO_NEW_DATA_AFTER_S, newestHrTs: later, markers })).toHaveLength(1);
+  });
+
+  it("never from 22:00 to 07:00 local, and goes at the first sync after", () => {
+    const at2230 = Date.UTC(2026, 9, 7, 20, 30) / 1000;
+    const at0659 = Date.UTC(2026, 9, 8, 4, 59) / 1000;
+    const at0700 = Date.UTC(2026, 9, 8, 5, 0) / 1000;
+    const newest = at2230 - NO_NEW_DATA_AFTER_S;
+    for (const now of [at2230, at0659]) expect(decide({ ...gapBase, now, lastSyncTs: now - 600, newestHrTs: newest })).toEqual([]);
+    const [a] = decide({ ...gapBase, now: at0700, lastSyncTs: at0700 - 600, newestHrTs: newest });
+    expect(a.body).toBe("No new heart rate since yesterday at 16:30. Check that your band has synced to its app and that Halo can still read Health Connect.");
+  });
+
+  it("leaves a sync that has stopped to Halo can't sync, and follows its switch", () => {
+    const stale = decide({ ...gapBase, lastSyncTs: NOW - CANT_SYNC_AFTER_S, newestHrTs: NEWEST - CANT_SYNC_AFTER_S });
+    expect(stale.map((a) => a.kind)).toEqual(["cant_sync"]);
+    expect(decide({ ...gapBase, settings: { recoveryReady: false, cantSync: false }, newestHrTs: NEWEST })).toEqual([]);
+    expect(decide({ ...gapBase, source: "demo", newestHrTs: NEWEST })).toEqual([]);
+  });
+
+  it("names Google Health for a Google source, and counts days past yesterday", () => {
+    const [a] = decide({ ...gapBase, source: "google", newestHrTs: NOW - 3 * 86_400 });
+    expect(a.body).toBe("No new heart rate for 3 days. Check that your band has synced to its app and that Halo can still read Google Health.");
+  });
+
+  it("dataGap: the newest sample's time once it is 6 h old, else null", () => {
+    expect(dataGap(NOW, NOW - NO_NEW_DATA_AFTER_S)).toBe(NOW - NO_NEW_DATA_AFTER_S);
+    expect(dataGap(NOW, NOW - NO_NEW_DATA_AFTER_S + 1)).toBeNull();
+    expect(dataGap(NOW, null)).toBeNull();
+    expect(dataGap(NOW, undefined)).toBeNull();
   });
 });
 

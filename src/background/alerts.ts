@@ -64,18 +64,19 @@ export async function notifyAfterRun(store: Store, timeZone: string, now = Math.
     }
     if ((await notificationPermission()) !== "granted") return [];
     const today = localDay(now, timeZone);
-    const [source, markers, sync, rows, reports] = await Promise.all([
+    const [source, markers, sync, rows, reports, hr] = await Promise.all([
       readSource(),
       readMarkers(),
       store.getSyncState(),
       store.scoresIn({ from: addDays(today, -MONITOR_LOOKBACK_DAYS), to: today }),
       settings.weeklyReport ? store.getReports() : Promise.resolve([]),
+      settings.cantSync ? store.hrBounds().catch(() => null) : Promise.resolve(null),
     ]);
     const row = rows.find((r) => r.day === today) ?? null;
     // Unwell by their own logs: no "your body may be fighting something" about what they already know.
     const sick = await sickSpell({ store, now }, today).catch(() => null);
     const due = [
-      ...decide({ now, timeZone, source, settings, recoveryToday: row?.recovery?.value ?? null, lastSyncTs: sync.lastSyncTs, markers }),
+      ...decide({ now, timeZone, source, settings, recoveryToday: row?.recovery?.value ?? null, lastSyncTs: sync.lastSyncTs, newestHrTs: hr?.last ?? null, markers }),
       ...decideSmart({
         now,
         timeZone,

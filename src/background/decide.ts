@@ -4,9 +4,10 @@
 // (the day each was last sent) stand in for its per-subscription claim columns. The smart alerts (strain target,
 // Health Monitor, weekly report, bedtime reminder) are decided in smart.ts and share these types and markers.
 import { BAND_WORD, recoveryBand } from "@/lib/bands";
-import { localDay } from "@/lib/time";
+import { clock } from "@/lib/format";
+import { addDays, localDay, localMinutes } from "@/lib/time";
 
-export type AlertKind = "recovery" | "cant_sync" | "strain_target" | "health_monitor" | "weekly_report";
+export type AlertKind = "recovery" | "cant_sync" | "no_new_data" | "strain_target" | "health_monitor" | "weekly_report";
 
 /** What went out when (smart.ts's MonitorLevel, kept here so the markers need no import). */
 export type MarkedMonitorLevel = "flagged" | "illness";
@@ -15,6 +16,8 @@ export type MarkedMonitorLevel = "flagged" | "illness";
 export type Markers = {
   recoveryDay: string | null;
   cantSyncDay: string | null;
+  /** The newest heart-rate sample (unix s) the last "No new data" was sent for: one alert per gap. */
+  noDataFor: number | null;
   strainTargetDay: string | null;
   /** The day of the last Health Monitor alert and the level it reported (a rise to illness that day still goes). */
   monitorDay: string | null;
@@ -28,6 +31,7 @@ export type Markers = {
 export const EMPTY_MARKERS: Markers = {
   recoveryDay: null,
   cantSyncDay: null,
+  noDataFor: null,
   strainTargetDay: null,
   monitorDay: null,
   monitorLevel: null,
@@ -54,6 +58,8 @@ export type DecideInput = {
   recoveryToday: number | null;
   /** Unix seconds of the last successful sync; null when there has been none. */
   lastSyncTs: number | null;
+  /** Unix seconds of the newest stored heart-rate sample; null with none. */
+  newestHrTs?: number | null;
   markers: Markers;
 };
 
@@ -88,6 +94,32 @@ export const DEEP_LINK = {
   update: "pulse://more",
 } as const;
 
+/** No new heart rate for this long reads as data that has stopped arriving (noop's #2951). */
+export const NO_NEW_DATA_AFTER_S = 6 * 3600;
+
+/** The newest heart-rate sample's time when nothing newer has come in for 6 h, else null. */
+export const dataGap = (now: number, newestHrTs: number | null | undefined): number | null =>
+  newestHrTs != null && now - newestHrTs >= NO_NEW_DATA_AFTER_S ? newestHrTs : null;
+
+/** 22:00 to 07:00 local: "No new data" waits for the morning rather than wake anyone. */
+export const isQuietHour = (now: number, timeZone: string) => {
+  const min = localMinutes(now, timeZone);
+  return min >= 22 * 60 || min < 7 * 60;
+};
+
+/** "since 14:05", "since yesterday at 14:05", "for 3 days". */
+export function lastDataWords(ts: number, now: number, timeZone: string): string {
+  const day = localDay(ts, timeZone);
+  const today = localDay(now, timeZone);
+  if (day === today) return `since ${clock(ts * 1000, timeZone)}`;
+  if (day === addDays(today, -1)) return `since yesterday at ${clock(ts * 1000, timeZone)}`;
+  return `for ${Math.floor((now - ts) / 86400)} days`;
+}
+
+/** What to check, for the notification and Today's notice. */
+export const noDataCheck = (source: "health_connect" | "google") =>
+  `Check that your band has synced to its app and that Halo can still read ${SOURCE_NAME[source]}.`;
+
 /** The web's "Recovery ready" body: "78%: Green". */
 export const recoveryBody = (value: number) => `${Math.round(value)}%: ${BAND_WORD[recoveryBand(Math.round(value))]}`;
 
@@ -106,7 +138,8 @@ export const sentFor = (marker: string | null, day: string) => marker !== null &
  * The alerts due now, for the person's own data (Health Connect or Google; demo data never notifies); each goes once
  * per local day.
  * "Recovery ready" needs today's Recovery value; "Halo can't sync" needs a last sync at least 36 h old (never
- * synced is onboarding, not a sync problem).
+ * synced is onboarding, not a sync problem). "No new data" shares the Can't sync switch: syncs still run, but no heart
+ * rate has come in for 6 h; once per gap, never 22:00 to 07:00, and not beside "Halo can't sync".
  */
 export function decide(input: DecideInput): Alert[] {
   const out: Alert[] = [];
@@ -125,6 +158,18 @@ export function decide(input: DecideInput): Alert[] {
       url: DEEP_LINK.source,
       day,
       mark: { cantSyncDay: day },
+    });
+  }
+  const gap = dataGap(input.now, input.newestHrTs);
+  const cantSyncDue = out.some((a) => a.kind === "cant_sync") || (last != null && input.now - last >= CANT_SYNC_AFTER_S);
+  if (input.settings.cantSync && last != null && gap != null && !cantSyncDue && input.markers.noDataFor !== gap && !isQuietHour(input.now, input.timeZone)) {
+    out.push({
+      kind: "no_new_data",
+      title: "No new data",
+      body: `No new heart rate ${lastDataWords(gap, input.now, input.timeZone)}. ${noDataCheck(input.source)}`,
+      url: DEEP_LINK.source,
+      day,
+      mark: { noDataFor: gap },
     });
   }
   return out;
