@@ -4,7 +4,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { parseTime } from "./decide";
-import { CHECK_IN_DAYS, CHECK_IN_TOP_UP_DAYS, dayOf, planCheckIns } from "./checkInPlan";
+import { CHECK_IN_DAYS, CHECK_IN_TOP_UP_DAYS, checkedInDays, dayOf, planCheckIns } from "./checkInPlan";
 import { cancelCheckIn, CHANNEL_ID, ensureChannel, notificationPermission } from "./notify";
 import { backgroundStore } from "./runSync";
 import { readSettings, type BackgroundSettings } from "./settings";
@@ -16,7 +16,7 @@ async function doneDays(now: Date): Promise<Set<string>> {
   const from = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   try {
     const store = await backgroundStore();
-    return new Set((await store.allJournal()).filter((e) => e.day >= from).map((e) => e.day));
+    return checkedInDays(await store.allJournal(), from);
   } catch {
     return new Set();
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkInCaption, planCheckIns } from "./checkInPlan";
+import { checkedInDays, checkInCaption, planCheckIns } from "./checkInPlan";
 
 // Device-clock dates: 2026-12-06 07:00 local.
 const NOW = new Date(2026, 11, 6, 7, 0);
@@ -44,5 +44,21 @@ describe("checkInCaption", () => {
     expect(checkInCaption(7)).toBe("Every day; asks about yesterday");
     expect(checkInCaption(12)).toBe("Every day; asks about today");
     expect(checkInCaption(null)).toBe("Every day; opens the Journal");
+  });
+});
+
+describe("checkedInDays", () => {
+  it("a day with only a medicine row still gets its reminder; any other tag counts", () => {
+    const done = checkedInDays(
+      [
+        { day: "2026-12-05", tag: "med_ibuprofen" },
+        { day: "2026-12-06", tag: "med_ibuprofen" },
+        { day: "2026-12-06", tag: "alcohol" },
+        { day: "2026-12-03", tag: "sauna" },
+      ],
+      "2026-12-05",
+    );
+    expect([...done]).toEqual(["2026-12-06"]);
+    expect(planCheckIns(8, 0, NOW, done)[0].day).toBe("2026-12-05");
   });
 });

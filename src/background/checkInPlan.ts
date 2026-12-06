@@ -1,5 +1,6 @@
 // The daily check-in reminder, planned day by day (pure: no expo module, so tests and the background can import it).
 // Before noon it asks about yesterday; from noon on, about today. A day whose check-in is already done gets none.
+import { isMedicineTag } from "@/lib/medicine";
 import { DEEP_LINK } from "./decide";
 
 /** Each reminder is set on its own this many days ahead, so a done day can be skipped; topped up as the days pass. */
@@ -22,6 +23,13 @@ export const checkInCopy = (yesterday: boolean) =>
 /** The device's calendar day of `d`, YYYY-MM-DD. */
 export function dayOf(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Days from `from` on with a check-in answer. A medicine's row (a dose logged, or the reminder's Taken) is no check-in.
+ */
+export function checkedInDays(entries: readonly { day: string; tag: string }[], from: string): Set<string> {
+  return new Set(entries.filter((e) => e.day >= from && !isMedicineTag(e.tag)).map((e) => e.day));
 }
 
 export type CheckInSlot = { id: string; at: Date; day: string; title: string; body: string; url: string };
