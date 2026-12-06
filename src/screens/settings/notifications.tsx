@@ -17,6 +17,7 @@ import { askNotificationPermission, notificationPermission, sendNow, type Notifi
 import { BEDTIME_LEADS, DEFAULT_SETTINGS, readSettings, writeSettings, type BackgroundSettings } from "@/background/settings";
 import type { BedtimeReminder } from "@/background/smart";
 import { applyCheckIn } from "@/background/startup";
+import { checkInCaption } from "@/background/checkInPlan";
 import { backgroundSyncAvailable, isBackgroundSyncRegistered, runBackgroundTask, syncRegistration } from "@/background/task";
 import { askBackgroundPermission, permissionState } from "@/health/connect";
 import { clock, DAY, formatDay } from "@/lib/format";
@@ -352,7 +353,7 @@ function Notifications({ s }: { s: ReturnType<typeof useNotificationSettings> })
         />
       </InsetGroup>
       <InsetGroup title="Reminders" inset="icon">
-        <SwitchRow icon={NotebookPen} system="indigo" label="Check-in reminder" description="Every day; opens the Journal" value={s.settings.checkIn} onChange={(v) => void setCheckIn(v)} disabled={denied} />
+        <SwitchRow icon={NotebookPen} system="indigo" label="Check-in reminder" description={checkInCaption(parseTime(s.settings.checkInTime)?.hour ?? null)} value={s.settings.checkIn} onChange={(v) => void setCheckIn(v)} disabled={denied} />
         <TimeRow value={s.settings.checkInTime} onCommit={(v) => void setTime(v)} disabled={denied || !s.settings.checkIn} />
         <SwitchRow icon={Moon} system="indigo" label="Wind-down reminder" description={windDownCaption} value={s.settings.bedtime} onChange={(v) => void setWindDown({ bedtime: v })} disabled={denied} />
         <LeadRow value={s.settings.bedtimeLeadMin} onChange={(m) => void setWindDown({ bedtimeLeadMin: m })} disabled={denied || !s.settings.bedtime} />

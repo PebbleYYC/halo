@@ -6,6 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { perf } from "@/lib/perf";
 import { setSyncing } from "@/lib/rebuilding";
 import { rearmBackgroundSync } from "@/background/task";
+import { replanCheckIn } from "@/background/checkIn";
 import * as React from "react";
 import { AppState as RNAppState, InteractionManager } from "react-native";
 // Background sync and notifications (src/background): the run body shared with the WorkManager task, the task's
@@ -348,7 +349,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (next !== "active") {
         // Leaving the screen: the background worker goes back on Android's schedule, so a chain that a killed or
         // failed run broke is mended every time Halo is put away, not only when its process next starts.
-        if (next === "background" && backgroundAt === null) void rearmBackgroundSync();
+        if (next === "background" && backgroundAt === null) {
+          void rearmBackgroundSync();
+          // A check-in made anywhere in Halo: that day's reminder goes.
+          void replanCheckIn();
+        }
         backgroundAt ??= Date.now();
         return;
       }
