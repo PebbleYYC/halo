@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, durationWords, formatValue, signedDurationWords, windowLabel } from "./format";
+import { clock, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
 
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -26,6 +26,18 @@ describe("windowLabel", () => {
   it("leads an earlier window with its day, in the user's zone", () => {
     expect(windowLabel(at("2026-12-02T03:12:00Z"), at("2026-12-02T03:40:00Z"), "2026-12-02", tz)).toBe("Yesterday · 21:12 – 21:40");
     expect(windowLabel(at("2026-11-30T13:12:00Z"), at("2026-11-30T13:40:00Z"), "2026-12-02", tz)).toBe("Mon, Nov 30 · 07:12 – 07:40");
+  });
+});
+
+describe("stampLabel", () => {
+  const tz = "America/Regina"; // UTC−6, no DST
+  const now = Date.parse("2026-12-07T15:00:00Z"); // Mon Dec 7, 09:00
+  it("reads today's time as a clock time only", () => {
+    expect(stampLabel(Date.parse("2026-12-07T13:30:00Z"), now, tz)).toBe("07:30");
+  });
+  it("leads an earlier time with its day, in the user's zone", () => {
+    expect(stampLabel(Date.parse("2026-12-07T04:30:00Z"), now, tz)).toBe("Yesterday · 22:30");
+    expect(stampLabel(Date.parse("2026-12-05T04:30:00Z"), now, tz)).toBe("Fri, Dec 4 · 22:30");
   });
 });
 

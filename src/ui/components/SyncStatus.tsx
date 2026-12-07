@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Animated, Easing, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { ago, agoShort, clock } from "@/lib/format";
+import { ago, agoShort, clock, stampLabel } from "@/lib/format";
 import { useCalm } from "@/ui/calm";
 import { TABULAR } from "@/ui/fonts";
 import { useTheme } from "@/ui/ThemeProvider";
@@ -26,7 +26,8 @@ export type SyncView = { dot: ColorToken; label: string; line: string; syncing: 
 export function syncView(s: SyncShellStatus, nowMs: number | null): SyncView {
   const last = s.sync.lastSuccessAt;
   const rel = last && nowMs ? ago(last, nowMs) : null;
-  const at = last ? clock(last, s.timeZone) : null;
+  // Led by its day when it wasn't today, so a sync from two days ago doesn't read like tonight's.
+  const at = last ? (nowMs ? stampLabel(last, nowMs, s.timeZone) : clock(last, s.timeZone)) : null;
   if (s.connection === "auth_revoked" || s.sync.state === "error") return { dot: "recoveryRed", label: "Sync failed", line: at ? `Sync failed. Last success ${at}` : "Sync failed", syncing: false };
   if (s.sync.state === "syncing") return { dot: "coach", label: "Syncing…", line: "Syncing now…", syncing: true };
   if (s.sync.state === "stale") return { dot: "warning", label: rel ? `Last sync ${rel}` : "Sync is behind", line: at ? `Last sync ${at}` : "Sync is behind", syncing: false };
