@@ -1,12 +1,12 @@
 // Local notifications through expo-notifications (SDK 57): the "Halo" channel, the Android 13+ POST_NOTIFICATIONS
-// request, sending one now, the daily check-in schedule and the bedtime reminder's. No push server: every notification is composed on the
+// request, sending one now, clearing the check-in reminders (set in checkIn.ts) and the bedtime reminder's. No push server: every notification is composed on the
 // phone. No React in here, so the background task can import it; the tap → screen hook is in links.ts.
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import { DEEP_LINK } from "./decide";
+import { CHECK_IN_PREFIX } from "./checkInPlan";
 
 export const CHANNEL_ID = "pulse";
-/** The daily reminder's fixed identifier: scheduling again replaces it. */
+/** The daily reminder's old fixed identifier, cleared with the per-day ones (checkInPlan.ts). */
 export const CHECK_IN_ID = "pulse.checkin";
 /** The bedtime reminder's, re-planned after every run (smart.ts's planBedtime). */
 export const BEDTIME_ID = "pulse.bedtime";
@@ -70,25 +70,20 @@ export async function sendNow(p: Payload): Promise<boolean> {
   }
 }
 
-/** (Re)schedules the daily check-in reminder at hour:minute, replacing any earlier one. */
-export async function scheduleCheckIn(hour: number, minute: number): Promise<void> {
-  await ensureChannel();
-  await Notifications.cancelScheduledNotificationAsync(CHECK_IN_ID).catch(() => {});
-  await Notifications.scheduleNotificationAsync({
-    identifier: CHECK_IN_ID,
-    content: { title: "Check in", body: "How was today? Take a minute for your check-in.", data: { url: DEEP_LINK.journal } },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: CHANNEL_ID },
-  });
+/** Clears the check-in reminders: the old fixed daily one and each day's (checkIn.ts). */
+export async function cancelCheckIn(): Promise<void> {
+  const ids = await Notifications.getAllScheduledNotificationsAsync()
+    .then((all) => all.map((n) => n.identifier).filter(isCheckInId))
+    .catch(() => [CHECK_IN_ID]);
+  await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
 }
 
-export async function cancelCheckIn(): Promise<void> {
-  await Notifications.cancelScheduledNotificationAsync(CHECK_IN_ID).catch(() => {});
-}
+const isCheckInId = (id: string) => id === CHECK_IN_ID || id.startsWith(CHECK_IN_PREFIX);
 
 /** Whether the reminder is on the system's schedule (Settings shows it). */
 export async function isCheckInScheduled(): Promise<boolean> {
   try {
-    return (await Notifications.getAllScheduledNotificationsAsync()).some((n) => n.identifier === CHECK_IN_ID);
+    return (await Notifications.getAllScheduledNotificationsAsync()).some((n) => isCheckInId(n.identifier));
   } catch {
     return false;
   }

@@ -15,6 +15,7 @@ import { notifyAfterRun } from "./alerts";
 import { taskSkipReason, type AlertSource } from "./decide";
 import { appendLog } from "./log";
 import { installNotificationHandler } from "./notify";
+import { topUpCheckIn } from "./checkIn";
 import { handleMedResponse, MED_TASK } from "./medReminders";
 import * as Notifications from "expo-notifications";
 import { backgroundStore, runSync } from "./runSync";
@@ -30,6 +31,8 @@ export async function runBackgroundTask(): Promise<BackgroundTask.BackgroundTask
   const t0 = Date.now();
   try {
     const settings = await readSettings();
+    // The check-in reminder's next days, for a phone Halo isn't opened on (never throws).
+    await topUpCheckIn();
     // Registered for the update check alone: nothing to sync, alert or log.
     if (!settings.backgroundSync) {
       await checkAndNotify();

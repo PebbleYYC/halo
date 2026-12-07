@@ -31,6 +31,7 @@ import { bumpJournal, openCheckIn, useOpenCheckInListener } from "./state";
 import { TAG_GROUPS, tagIcon } from "./tags";
 import { countedTag, isCountedTag, isScaleTag, SORENESS_LABEL, SORENESS_LEVELS, SORENESS_TAG } from "@/lib/behaviours";
 import { addDays } from "@/lib/time";
+import { replanCheckIn } from "@/background/checkIn";
 import { loadDays } from "@/queries/common";
 import { font } from "@/ui/fonts";
 
@@ -290,6 +291,8 @@ export function CheckInSheetHost() {
       setSaving(false);
       if (sent > 0) {
         bumpJournal();
+        // This day checked in: its reminder goes.
+        void replanCheckIn();
         // Journal impact, Insights and Monitor context read the journal: rescore in the background.
         void app.refresh();
       }
