@@ -18,7 +18,7 @@ import { readLog, type RunLogEntry } from "@/background/log";
 import { readSettings } from "@/background/settings";
 import { askBackgroundPermission, askPermissions, openHealthConnectSettings, permissionState, READ_TYPES, type PermissionState, type ReadType } from "@/health/connect";
 import { getSourcePolicy, setSourcePolicy, SOURCE_POLICIES, SOURCE_POLICY_LABELS, type SourcePolicy } from "@/health/sourcePolicy";
-import { ago, DAY, formatDay } from "@/lib/format";
+import { ago, asSentence, DAY, formatDay } from "@/lib/format";
 import { wholeYears } from "@/lib/time";
 import { amount, cmToIn, heightText } from "@/lib/units";
 import { getSettings } from "@/queries/settings";
@@ -378,7 +378,7 @@ function HealthConnectSource() {
             {bgQuiet && <ButtonRow label="Open Halo’s app settings" onPress={() => void Linking.openSettings()} />}
           </InsetGroup>
         ) : null}
-        <InsetGroup title="Sync" footer={hc || demo ? `${status.line}. Halo also syncs on its own when it opens and, with background sync on, while it is closed.` : undefined}>
+        <InsetGroup title="Sync" footer={hc || demo ? `${asSentence(status.line)} Halo also syncs on its own when it opens and, with background sync on, while it is closed.` : undefined}>
           {syncing && syncProgress ? (
             <RowBox gap={8}>
               <View accessibilityLiveRegion="polite">

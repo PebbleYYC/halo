@@ -143,6 +143,9 @@ export function signedDurationWords(minutes: number, sign: "plus" | "minus") {
   return `${sign} ${durationWords(Math.abs(minutes))}`;
 }
 
+/** Ends a line as a sentence: adds a full stop unless it already ends in one or an ellipsis. */
+export const asSentence = (line: string) => (/[.…]$/.test(line) ? line : `${line}.`);
+
 /** Relative age of a timestamp: "12 minutes ago", "3 hours ago". */
 export function ago(ms: number, now: number) {
   const min = Math.max(0, Math.round((now - ms) / 60000));
