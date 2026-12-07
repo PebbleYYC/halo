@@ -119,6 +119,15 @@ export function windowLabel(start: number, end: number, today: string, timeZone:
   return day === today ? times : `${dayLabel(day, today)} · ${times}`;
 }
 
+/** Epoch ms → "22:30" when it fell today, else led by its day: "Yesterday · 22:30", "Mon, Nov 30 · 22:30". */
+export function stampLabel(ms: number, now: number, timeZone?: string) {
+  const tz = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const day = localDay(Math.floor(ms / 1000), tz);
+  const today = localDay(Math.floor(now / 1000), tz);
+  const time = clock(ms, tz);
+  return day === today ? time : `${dayLabel(day, today)} · ${time}`;
+}
+
 /** "38 minutes", "1 hour 12 minutes". */
 export function durationWords(minutes: number) {
   const m = Math.max(0, Math.round(minutes));
