@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
+import { asSentence, clock, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
 
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -48,5 +48,13 @@ describe("Coach evidence times", () => {
   it("lines a row's duration up as h:mm", () => {
     expect(formatValue("duration", 412)).toBe("6:52");
     expect(formatValue("duration", 38)).toBe("0:38");
+  });
+});
+
+describe("asSentence", () => {
+  it("adds a full stop, but not after an ellipsis or one already there", () => {
+    expect(asSentence("Synced 5 minutes ago")).toBe("Synced 5 minutes ago.");
+    expect(asSentence("Syncing…")).toBe("Syncing…");
+    expect(asSentence("Done.")).toBe("Done.");
   });
 });
