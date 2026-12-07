@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { syncShellStatus } from "./syncShell";
+
+const NOW = 1_800_000_000_000;
+const app = (over: { lastSyncTs?: number | null; lastError?: string | null; error?: string | null; status?: string; source?: string | null } = {}) => ({
+  source: over.source === undefined ? "health_connect" : over.source,
+  status: over.status ?? "ready",
+  error: over.error ?? null,
+  sync: { lastSyncTs: over.lastSyncTs === undefined ? NOW / 1000 - 600 : over.lastSyncTs, lastError: over.lastError ?? null },
+});
+
+describe("band sync status", () => {
+  it("is ok within two hours", () => {
+    expect(syncShellStatus(app(), NOW).status.sync.state).toBe("ok");
+  });
+  it("is stale after two hours without a sync", () => {
+    expect(syncShellStatus(app({ lastSyncTs: NOW / 1000 - 3 * 3600 }), NOW).status.sync.state).toBe("stale");
+  });
+  it("is an error when the last run failed, even without a live error", () => {
+    expect(syncShellStatus(app({ lastError: "Health Connect timed out" }), NOW).status.sync.state).toBe("error");
+    expect(syncShellStatus(app({ error: "Failed" }), NOW).status.sync.state).toBe("error");
+  });
+  it("shows syncing over everything else", () => {
+    expect(syncShellStatus(app({ status: "syncing", lastError: "x" }), NOW).status.sync.state).toBe("syncing");
+  });
+  it("never goes stale on demo data", () => {
+    expect(syncShellStatus(app({ source: "demo", lastSyncTs: null }), NOW).status.sync.state).toBe("ok");
+  });
+});

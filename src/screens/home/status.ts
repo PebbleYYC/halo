@@ -3,9 +3,7 @@
 import * as React from "react";
 import { useApp } from "@/state/app";
 import type { SyncShellStatus } from "@/ui";
-
-/** Sync is "behind" after two hours without a successful import (the web's STALE_MS). */
-const STALE_MS = 2 * 3600_000;
+import { syncShellStatus } from "./syncShell";
 
 /** The current time, ticking every `everyMs` so relative labels ("12m") stay fresh. */
 export function useNow(everyMs = 60_000) {
@@ -21,20 +19,7 @@ export function useNow(everyMs = 60_000) {
 export function useSyncShell(): { status: SyncShellStatus; now: number } {
   const app = useApp();
   const now = useNow();
-  const demo = app.source === "demo";
-  const last = app.sync.lastSyncTs !== null ? app.sync.lastSyncTs * 1000 : null;
-  const error = !!app.error || !!app.sync.lastError;
-  const stale = !demo && (last === null || now - last > STALE_MS);
-  const state: SyncShellStatus["sync"]["state"] = app.status === "syncing" ? "syncing" : error ? "error" : stale ? "stale" : "ok";
-  return {
-    status: {
-      mode: demo ? "demo" : "google",
-      sync: { state, lastSuccessAt: last },
-      connection: app.source ? (app.status === "syncing" && last === null ? "importing" : "connected") : "not_connected",
-      timeZone: app.timeZone,
-    },
-    now: Math.max(now, last ?? 0),
-  };
+  return syncShellStatus(app, now);
 }
 
 /** The capsule's count: the same rules as the streak page (src/queries/streak.ts). */

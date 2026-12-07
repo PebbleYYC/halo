@@ -8,6 +8,7 @@ import { ScrollView, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { CloudOff } from "lucide-react-native";
 import { useApp } from "@/state/app";
+import { useSyncShell } from "@/screens/home/status";
 import {
   BottomSheet,
   Button,
@@ -21,7 +22,6 @@ import {
   useTheme,
   type DateSwitcherProps,
   type InfoContent,
-  type SyncShellStatus,
 } from "@/ui";
 import { useAfterTransition } from "@/ui/components/AfterTransition";
 import { DetailLargeTitle, LargeTitle, useBarInset } from "@/ui/components/DetailHeader";
@@ -78,13 +78,9 @@ export function useDaySwitcher(d: string, today: string): DateSwitcherProps {
 /** The header's sync status (the web's ShellStatus): it opens a sheet with the last sync and Sync now. */
 export function HeaderSync({ hideText = false }: { hideText?: boolean }) {
   const app = useApp();
-  const now = useNow();
+  // Today's rules (useSyncShell): amber after 2 h without a sync, red when the last run failed.
+  const { status, now } = useSyncShell();
   const [open, setOpen] = React.useState(false);
-  const status: SyncShellStatus = {
-    mode: app.source === "demo" ? "demo" : "google",
-    sync: { state: app.status === "syncing" ? "syncing" : app.error ? "error" : "ok", lastSuccessAt: app.sync.lastSyncTs ? app.sync.lastSyncTs * 1000 : null },
-    timeZone: app.timeZone,
-  };
   const view = syncView(status, now);
   return (
     <>
