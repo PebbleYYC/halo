@@ -8,24 +8,20 @@ import * as React from "react";
 import { View, type ScrollView } from "react-native";
 import Animated from "react-native-reanimated";
 import { useApp } from "@/state/app";
-import { BottomSheet, Button, SyncStatus, syncView, TitleHeader, Txt, useTheme, type SyncShellStatus } from "@/ui";
+import { BottomSheet, Button, SyncStatus, syncView, TitleHeader, Txt, useTheme } from "@/ui";
 import { LargeTitle, useBarInset } from "@/ui/components/DetailHeader";
 import { useBottomClearance } from "@/ui/components/PageShell";
 import { PullToRefresh } from "@/ui/components/PullToRefresh";
 import { GlassTarget } from "@/ui/glass";
 import { RiseEach, useRevealScroll } from "@/ui/motion/Rise";
-import { useNow } from "../health/shells";
+import { useSyncShell } from "../home/status";
 
 /** The bar's sync status (the band with how fresh the data is): it opens a sheet with the last sync and Sync now. */
 function SyncButton() {
   const app = useApp();
-  const now = useNow();
+  // Today's rules (useSyncShell): amber after 2 h without a sync, red when the last run failed.
+  const { status, now } = useSyncShell();
   const [open, setOpen] = React.useState(false);
-  const status: SyncShellStatus = {
-    mode: app.source === "demo" ? "demo" : "google",
-    sync: { state: app.status === "syncing" ? "syncing" : app.error ? "error" : "ok", lastSuccessAt: app.sync.lastSyncTs ? app.sync.lastSyncTs * 1000 : null },
-    timeZone: app.timeZone,
-  };
   const view = syncView(status, now);
   return (
     <>
