@@ -19,8 +19,8 @@ const TINT: Record<PlanKey, CalmTint> = { zone13: "rose", zone45: "peach", stren
 
 /** Where each default comes from, under its field. */
 const HINT: Record<PlanKey, string> = {
-  zone13: "WHO: 150–300 minutes a week. Counted from 40% of heart-rate reserve, a brisk walk, as Halo Age counts it.",
-  zone45: "WHO: 75–150 minutes a week, or mix them with moderate minutes.",
+  zone13: "WHO: 150 to 300 minutes a week. Counted from 40% of heart-rate reserve, a brisk walk, as Halo Age counts it.",
+  zone45: "WHO: 75 to 150 minutes a week, or mix them with moderate minutes.",
   strength: "Strength, weights, HIIT or calisthenics workouts. WHO: 2 or more days a week.",
   steps: "The benefit levels off around 8,000 to 10,000 steps a day (Paluch 2022).",
   consistency: "Your sleep consistency over the last 7 nights. 80% and up is optimal.",
@@ -76,7 +76,7 @@ export function WeeklyPlanSection() {
       <InsetGroup
         title="Weekly plan"
         inset="icon"
-        footer="Weekly targets for the habits Halo Age scores, tracked on Home as “Weekly plan” in Today’s goals, Monday to Sunday, with a streak for every week you meet them."
+        footer="Weekly targets for the habits Halo Age scores, tracked as “Weekly plan” in Today’s goals, Monday to Sunday, with a streak for every week you meet them."
       >
         {PLAN_KEYS.map((k) => (
           <PlanField
