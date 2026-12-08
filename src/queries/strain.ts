@@ -25,6 +25,7 @@ import {
   priorStatsByNow,
   type QueryCtx,
   shareByNow,
+  DAY_FRACTION,
   strainMetric,
   todayOf,
   toStrain,
@@ -67,6 +68,7 @@ export async function getStrain(day: string, ctx: QueryCtx): Promise<StrainVM> {
   // Today is a running total, so it is measured against what each of the last 30 days had reached by this time of day,
   // not their whole-day totals (148 steps at 8 a.m. is not "15,099 below average").
   const share = isToday ? await shareByNow(ctx, day) : null;
+  const rest = isToday ? usualRest(rows, day, exs, share) : null;
   const stat = (key: string, label: string, pick: (d: string) => number | null, unit: string | undefined, why = reason, running = false): KeyStat => {
     const prior = priorStatsByNow(rows, day, (r) => pick(r.day), running ? share : null, key);
     return { key, label, metric: maybe(pick(day), why), ...(unit && { unit }), average: prior.mean, ...(prior.scaled && { averageLabel: AVG_BY_NOW }), ...(prior.sd !== undefined && { sd: prior.sd }), direction: "up" };
@@ -106,8 +108,8 @@ export async function getStrain(day: string, ctx: QueryCtx): Promise<StrainVM> {
     target,
     // Distance in km or miles (Settings › Units).
     summary: summary.map((s) => localizeStat(s, unitsOf(ctx))),
-    coach: coach(strain, target.value, row, !!sick, !isToday),
-    coachTitle: coachTitle(strain, target.value, row, !!sick, !isToday),
+    coach: coach(strain, target.value, row, !!sick, !isToday, rest),
+    coachTitle: coachTitle(strain, target.value, row, !!sick, !isToday, rest),
     hr: hrChartOf(ctx, row, day, isToday, hrSeries, exs.filter((e) => e.day === day)),
     zones: zoneRows(row),
     maxHr: row?.s1?.maxHr ?? maxHrOf(ctx),
@@ -138,8 +140,33 @@ export function calorieSplit(rows: Map<string, DayRow>, day: string, provisional
 
 const fmt1 = (x: number) => x.toFixed(1);
 
+/**
+ * The Strain a usual rest of today still adds, without a workout: over the last 30 days without a recorded workout,
+ * each day's whole-day Strain times the share of its steps that came after this time of day (`share`, shareByNow),
+ * the median of those. Strain is linear in effort, so today's Strain plus this is where an ordinary rest of the day
+ * ends. Null with fewer than 5 such days.
+ */
+export function usualRest(rows: ReadonlyMap<string, DayRow>, day: string, exs: readonly { day: string }[], share: ReadonlyMap<string, number> | null): number | null {
+  if (!share) return null;
+  const trained = new Set(exs.map((e) => e.day));
+  const fallback = DAY_FRACTION.get(share);
+  const rest: number[] = [];
+  for (let k = 1; k <= 30; k++) {
+    const d = addDays(day, -k);
+    const effort = rows.get(d)?.s1?.effort;
+    if (trained.has(d) || !finite(effort) || (rows.get(d)?.s1?.hrCount ?? 0) === 0) continue;
+    const done = share.get(d) ?? fallback;
+    if (done === undefined) continue;
+    rest.push(toStrain(effort) * Math.max(0, 1 - done));
+  }
+  if (rest.length < 5) return null;
+  rest.sort((a, b) => a - b);
+  const m = rest.length >> 1;
+  return rest.length % 2 ? rest[m] : (rest[m - 1] + rest[m]) / 2;
+}
+
 /** The Strain Coach card's title, the same on Today and Activity. While unwell (sick.ts) it says rest. */
-export function coachTitle(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false): string | null {
+export function coachTitle(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false, rest: number | null = null): string | null {
   if (strain.value == null || !target) return null;
   const v = strain.value;
   // A day that is over gets where it ended, not advice for the rest of it.
@@ -147,11 +174,17 @@ export function coachTitle(strain: Metric<number>, target: { low: number; high: 
   if (sick) return "Rest while you’re unwell";
   const red = row?.recovery?.value != null && row.recovery.value < 34;
   // A low-Recovery day asks for a light one only while that is still possible: past the target, say so.
-  return v > target.high ? "Past your target" : red ? "Keep strain light" : v < target.low ? "Room for more strain" : "In your optimal range";
+  if (v > target.high) return "Past your target";
+  if (red) return "Keep strain light";
+  // Where a usual rest of the day ends (usualRest), not where the day stands now.
+  const end = rest === null ? v : v + rest;
+  if (end > target.high) return "Keep strain light";
+  if (v < target.low) return end >= target.low ? "On track for your target" : "Room for more strain";
+  return "In your optimal range";
 }
 
 /** Strain Coach copy (spec §7.3), by position against today's target. A past day (`past`) is told in the past tense. */
-export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false): string | null {
+export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false, rest: number | null = null): string | null {
   if (strain.value == null || !target) return null;
   if (past) {
     const range = `${fmt1(target.low)} to ${fmt1(target.high)}`;
@@ -172,12 +205,23 @@ export function coach(strain: Metric<number>, target: { low: number; high: numbe
     if (strain.value >= low) return `Your body needs rest today, and you are already inside the target of ${range}. Ease off from here.`;
     return `Your body needs rest today. Keep strain between ${fmt1(low)} and ${fmt1(high)}.`;
   }
+  // A usual rest of the day still adds strain (usualRest): advice is about where the day will end, not where it is at
+  // 08:30. Without enough history, it is about where the day is now.
+  const end = rest === null ? null : strain.value + rest;
+  const usual = end === null ? "" : ` A usual rest of the day takes you to about ${fmt1(end)}`;
   if (strain.value < low) {
+    if (end !== null && end > high) return `Your target today is ${range}. You are at ${fmt1(strain.value)}.${usual}, past it, so keep today light.`;
+    if (end !== null && end >= low) return `Your target today is ${range}. You are at ${fmt1(strain.value)}.${usual}, inside it, so an ordinary day gets you there. A workout would likely take you past it.`;
     // ponytail: about 8 minutes of moderate activity per strain point near the target; a rough guide, not a model.
-    const minutes = Math.max(10, Math.round(((low - strain.value) * 8) / 5) * 5);
-    return `Your target today is ${range}. You are at ${fmt1(strain.value)}, so about ${minutes} minutes of moderate activity would put you in range.`;
+    const minutes = Math.max(10, Math.round(((low - (end ?? strain.value)) * 8) / 5) * 5);
+    return end === null
+      ? `Your target today is ${range}. You are at ${fmt1(strain.value)}, so about ${minutes} minutes of moderate activity would put you in range.`
+      : `Your target today is ${range}. You are at ${fmt1(strain.value)}.${usual}, so about ${minutes} minutes of moderate activity on top would put you in range.`;
   }
-  if (strain.value <= high) return `You are inside today’s target of ${range}. More strain from here adds load faster than benefit.`;
+  if (strain.value <= high) {
+    if (end !== null && end > high) return `You are inside today’s target of ${range}.${usual}, past it, so keep the rest of today easy.`;
+    return `You are inside today’s target of ${range}. More strain from here adds load faster than benefit.`;
+  }
   return "You are past today’s target. Prioritise sleep tonight to recover.";
 }
 

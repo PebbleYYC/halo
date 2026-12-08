@@ -224,7 +224,7 @@ export const RUNNING_TOTALS: ReadonlySet<string> = new Set([
  */
 const RESTING_CALORIE_SHARE = 0.7;
 /** How far through the day each by-now map was taken (0 to 1), for the totals that run partly by the clock. */
-const DAY_FRACTION = new WeakMap<ReadonlyMap<string, number>, number>();
+export const DAY_FRACTION = new WeakMap<ReadonlyMap<string, number>, number>();
 
 /** Fewer past days than this with minute-level steps: the running totals fall back to the whole-day average. */
 export const MIN_BY_NOW_DAYS = 5;
