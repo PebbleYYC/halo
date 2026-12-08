@@ -20,7 +20,7 @@ import {
 } from "./_lib";
 import { insightOf as recoveryInsight } from "./recovery";
 import { incompleteNight, insightOf as sleepInsight } from "./sleep";
-import { coach, coachTitle } from "./strain";
+import { coach, coachTitle, usualRest } from "./strain";
 import {
   type DayRow,
   hrReason,
@@ -101,6 +101,8 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
   const firstReason = [recovery, sleep, strain].find((m) => m.value == null);
 
   const byNow = isToday ? await shareByNow(ctx, day) : null;
+  // Where a usual rest of today ends, for the Strain coach (strain.ts usualRest).
+  const rest = isToday ? usualRest(rows, day, await exercisesBetween(ctx, addDays(day, -30), addDays(day, -1)), byNow) : null;
   const sick = isToday ? await sickSpell(ctx, day) : null;
   const timeline = timelineOf(row, day, exs);
   const tonight = planVM(ctx, row, isToday);
@@ -142,7 +144,7 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
     phone: phoneDay(rows, day, isToday, units, byNow),
     weeklyTeaser,
     outlook: outlookOf(ctx, row, { recovery, strain, target }, isToday, { timeline, tonight, incomplete: !!incompleteNight(rows, day, todayOf(ctx), localMinutes(ctx.now, ctx.timeZone)), sick: !!sick }),
-    insights: isToday ? insightsOf(ctx, rows, row, day, { strain, target }, !!sick) : [],
+    insights: isToday ? insightsOf(ctx, rows, row, day, { strain, target }, !!sick, rest) : [],
     journalWeek: journal,
     strainRecovery: Array.from({ length: 7 }, (_, k) => {
       const d = addDays(day, k - 6);
@@ -228,12 +230,12 @@ export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, 
 const RECOVERY_TITLE = { green: "Ready for strain", yellow: "A steady day", red: "Time to recover" } as const;
 
 /** Today's coach cards from the same templates the detail screens use (Strain Coach, Recovery, Sleep). */
-function insightsOf(ctx: QueryCtx, rows: Map<string, DayRow>, row: DayRow | undefined, day: string, s: Pick<DayScores, "strain" | "target">, sick = false): HomeVM["insights"] {
+function insightsOf(ctx: QueryCtx, rows: Map<string, DayRow>, row: DayRow | undefined, day: string, s: Pick<DayScores, "strain" | "target">, sick = false, rest: number | null = null): HomeVM["insights"] {
   const out: HomeVM["insights"] = [];
   const target = s.target ? { low: s.target[0], high: s.target[1] } : null;
-  const c = coach(s.strain, target, row, sick);
+  const c = coach(s.strain, target, row, sick, false, rest);
   if (c && target && s.strain.value != null) {
-    out.push({ key: "strain", title: coachTitle(s.strain, target, row, sick) ?? "Strain", body: c, href: "/strain" });
+    out.push({ key: "strain", title: coachTitle(s.strain, target, row, sick, false, rest) ?? "Strain", body: c, href: "/strain" });
   }
   const r = row?.recovery;
   if (r?.value != null) out.push({ key: "recovery", title: RECOVERY_TITLE[recoveryBand(r.value)], body: recoveryInsight(r.drivers), href: "/recovery" });
