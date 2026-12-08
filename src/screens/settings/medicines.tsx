@@ -11,6 +11,7 @@ import { AlertDialog } from "@/ui/components/Alert";
 import { useCalm } from "@/ui/calm";
 import { haptic } from "@/ui/motion/haptics";
 import { CalmChip, CalmInput } from "./calmKit";
+import { openMedEditor, type MedEditor } from "./medEditor";
 import { ButtonRow, InsetGroup, NavRow, SwitchRow } from "./list";
 import { toast } from "./toast";
 import { parseClock } from "@/screens/journal/wallTime";
@@ -39,10 +40,10 @@ async function applyReminders(list: MedSchedule[]): Promise<void> {
 
 export function MedicinesSection() {
   const meds = useMedicines();
-  const [editing, setEditing] = React.useState<MedSchedule | null>(null);
+  const [editing, setEditing] = React.useState<MedEditor | null>(null);
   const [open, setOpen] = React.useState(false);
   const edit = (m: MedSchedule | null) => {
-    setEditing(m ?? { id: newMedId(), name: "", dose: "", times: ["08:00"], days: [], remind: true });
+    setEditing((prev) => openMedEditor(prev, m, () => ({ id: newMedId(), name: "", dose: "", times: ["08:00"], days: [], remind: true })));
     setOpen(true);
   };
   return (
@@ -53,7 +54,7 @@ export function MedicinesSection() {
         ))}
         <ButtonRow label="Add a medicine" onPress={() => edit(null)} />
       </InsetGroup>
-      {editing && <MedicineSheet key={editing.id} med={editing} isNew={!meds.some((m) => m.id === editing.id)} open={open} onClose={() => setOpen(false)} />}
+      {editing && <MedicineSheet key={editing.key} med={editing.med} isNew={!meds.some((m) => m.id === editing.med.id)} open={open} onClose={() => setOpen(false)} />}
     </>
   );
 }
