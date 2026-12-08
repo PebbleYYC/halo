@@ -145,7 +145,7 @@ function BackgroundSync({ s, start }: { s: ReturnType<typeof useNotificationSett
 
   return (
     <RiseEach start={start}>
-      <InsetGroup title="Background sync" footer="Android runs it every 15–30 min at best. With battery optimised, it can wait hours; Unrestricted keeps it on time.">
+      <InsetGroup title="Background sync" footer="Android runs it every 15 to 30 min at best. With battery optimised, it can wait hours; Unrestricted keeps it on time.">
         <SwitchRow
           icon={RefreshCw}
           system="blue"

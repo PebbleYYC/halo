@@ -96,7 +96,7 @@ export function HeadacheSection() {
               </View>
             )}
           </InsetGroup>
-          <InsetGroup footer="After 6 PM, once a day, when tomorrow's forecast puts the risk at High.">
+          <InsetGroup footer="After 18:00, once a day, when tomorrow’s forecast puts the risk at High.">
             <SwitchRow
               icon={BellRing}
               system="orange"

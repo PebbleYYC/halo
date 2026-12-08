@@ -198,7 +198,7 @@ export function GoalsSection() {
       <InsetGroup
         title="Daily goals"
         inset="icon"
-        footer={`Each goal is a ring on Home that fills through the day. Fitbit’s defaults: 10,000 steps, ${distanceDefault}, 10 floors, 22 Active Zone Minutes, 30 active minutes and ${waterDefault} of water.`}
+        footer={`Each goal is a ring on Today that fills through the day. Fitbit’s defaults: 10,000 steps, ${distanceDefault}, 10 floors, 22 Active Zone Minutes, 30 active minutes and ${waterDefault} of water.`}
       >
         {GOAL_KEYS.map((k) => field(k))}
       </InsetGroup>
