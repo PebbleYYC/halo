@@ -35,6 +35,7 @@ import { CalmInput, Hairline, useCalm } from "./calmKit";
 import { ButtonRow, CheckRow, Disclosure, HeroCard, ICON_INSET, InfoRow, InsetGroup, NavRow, ProfileAvatar, RowBox } from "./list";
 import { ConfirmDialog, ProgressBar, toneOf } from "./parts";
 import { GoogleConnectGroup, GoogleSourceGroup, GoogleSpo2Group } from "./google";
+import { switchSourcePolicy } from "./sourcePolicyChoice";
 import { SyncNowRow } from "./syncNow";
 import { toast } from "./toast";
 import { describeZone } from "./zone";
@@ -305,6 +306,7 @@ function HealthConnectSource() {
   const hc = app.source === "health_connect";
   const demo = app.source === "demo";
   const perms = usePermissions(hc);
+  const source = useSourcePolicy();
   const [confirm, setConfirm] = React.useState<SourceConfirm>(null);
   const syncing = app.status === "syncing";
   const last = app.sync.lastSyncTs ? app.sync.lastSyncTs * 1000 : null;
@@ -361,7 +363,7 @@ function HealthConnectSource() {
         {(!!failed && !syncing) || (hc && app.syncWarnings.includes("no_fitbit_records") && !syncing) || needsPermissions || bgBlocked || bgQuiet ? (
           <InsetGroup title="Needs attention">
             {!!failed && !syncing && <WarningRow red title="Last run failed" body={failed} />}
-            {hc && app.syncWarnings.includes("no_fitbit_records") && !syncing && <NoFitbitRecords />}
+            {hc && app.syncWarnings.includes("no_fitbit_records") && !syncing && <NoFitbitRecords onUse={() => void source.choose("fitbit_first")} />}
             {needsPermissions && <WarningRow title="Halo needs more permissions" body="Allow every data type, including past data, so Halo can read all of what your Fitbit writes. Sync keeps working until then." />}
             {needsPermissions && <ButtonRow label="Allow" onPress={() => void allow()} />}
             {needsPermissions && <ButtonRow label="Open Health Connect settings" onPress={() => openHealthConnectSettings()} />}
@@ -393,7 +395,7 @@ function HealthConnectSource() {
           {hc && <ButtonRow label="Re-import all history" leading={<History size={19} strokeWidth={2.2} />} disabled={syncing} onPress={() => void app.reimport()} description="For data an app shared late" />}
           {!hc && <ButtonRow label="Connect Health Connect" onPress={() => setConfirm("health")} disabled={!hcReady || syncing} />}
         </InsetGroup>
-        {hc && <SourcePolicyPicker />}
+        {hc && <SourcePolicyPicker policy={source.policy} onChoose={(p) => void source.choose(p)} />}
         {hc && perms.state && (
           <InsetGroup title="Permissions" footer="Health Connect decides what Halo may read. Change it there any time.">
             <DataTypes key={String(perms.state.missing.length)} perms={perms.state} />
@@ -447,8 +449,8 @@ function HealthConnectSource() {
   );
 }
 
-/** Which Health Connect records Halo uses: Fitbit only (default), Fitbit first, or every app, as iOS's checkmark list. A change re-imports. */
-function SourcePolicyPicker() {
+/** The stored "Use data from" choice and one way to change it, so the list and the one-tap button tick the same row. A change re-imports. */
+function useSourcePolicy() {
   const app = useApp();
   const [policy, setPolicy] = React.useState<SourcePolicy | null>(null);
   React.useEffect(() => {
@@ -458,26 +460,33 @@ function SourcePolicyPicker() {
       live = false;
     };
   }, []);
-  const choose = async (p: SourcePolicy) => {
-    if (p === policy) return;
-    setPolicy(p);
-    await setSourcePolicy(p);
-    toast(`${SOURCE_POLICY_LABELS[p].label}: re-importing your history`);
-    void app.reimport();
-  };
+  const choose = (p: SourcePolicy) =>
+    switchSourcePolicy(policy, p, {
+      show: setPolicy,
+      save: setSourcePolicy,
+      done: (v) => {
+        toast(`${SOURCE_POLICY_LABELS[v].label}: re-importing your history`);
+        void app.reimport();
+      },
+    });
+  return { policy, choose };
+}
+
+/** Which Health Connect records Halo uses: Fitbit only (default), Fitbit first, or every app, as iOS's checkmark list. */
+function SourcePolicyPicker({ policy, onChoose }: { policy: SourcePolicy | null; onChoose: (p: SourcePolicy) => void }) {
+  const app = useApp();
   const syncing = app.status === "syncing";
   return (
     <InsetGroup title="Use data from" footer="Changing it re-imports your history from Health Connect.">
       {SOURCE_POLICIES.map((p) => (
-        <CheckRow key={p} label={SOURCE_POLICY_LABELS[p].label} description={SOURCE_POLICY_LABELS[p].detail} selected={policy === p} disabled={syncing} onPress={() => void choose(p)} />
+        <CheckRow key={p} label={SOURCE_POLICY_LABELS[p].label} description={SOURCE_POLICY_LABELS[p].detail} selected={policy === p} disabled={syncing} onPress={() => onChoose(p)} />
       ))}
     </InsetGroup>
   );
 }
 
 /** "Fitbit only" kept nothing: Google Health may label its records as the phone's, or isn't sharing yet. One tap to Fitbit first. */
-function NoFitbitRecords() {
-  const app = useApp();
+function NoFitbitRecords({ onUse }: { onUse: () => void }) {
   return (
     <View>
       <WarningRow
@@ -485,14 +494,7 @@ function NoFitbitRecords() {
         body="With “Fitbit only”, Halo found no records from the Google Health app that weren’t measured by the phone. Either Google Health isn’t sharing with Health Connect yet, or it labels its records as the phone’s. “Fitbit first” uses the phone’s data on days the Fitbit has none."
       />
       <Hairline inset={ICON_INSET} />
-      <ButtonRow
-        label="Use Fitbit first"
-        onPress={async () => {
-          await setSourcePolicy("fitbit_first");
-          toast("Fitbit first: re-importing your history");
-          void app.reimport();
-        }}
-      />
+      <ButtonRow label="Use Fitbit first" onPress={onUse} />
     </View>
   );
 }
