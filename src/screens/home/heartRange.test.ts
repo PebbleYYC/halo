@@ -1,6 +1,6 @@
 // The Heart Rate card's numbers: the range capsules' stretches and the reading's age.
 import { describe, expect, it } from "vitest";
-import { rangeSlots, readingAge } from "./heartRange";
+import { rangeSlots, rangeText, readingAge } from "./heartRange";
 
 describe("rangeSlots", () => {
   const end = 1_800_000_000;
@@ -42,5 +42,32 @@ describe("readingAge", () => {
     // 15:00 UTC, read at 18:00 UTC.
     const ts = Date.UTC(2026, 9, 17, 15, 0) / 1000;
     expect(readingAge(ts, Date.UTC(2026, 9, 17, 18, 0), "UTC")).toBe("Updated 15:00");
+  });
+});
+
+describe("rangeText", () => {
+  // The newest reading at 14:32 UTC.
+  const ts = Date.UTC(2026, 9, 17, 14, 32) / 1000;
+
+  it("calls a fresh range the last 30 minutes", () => {
+    expect(rangeText(62, 75, ts, ts * 1000 + 5 * 60_000, 30, "UTC")).toEqual({
+      line: "62–75 last 30 min",
+      spoken: "62 to 75 over the last 30 minutes",
+    });
+  });
+
+  it("says when an old reading's range ends", () => {
+    expect(rangeText(62, 75, ts, ts * 1000 + 3 * 60 * 60_000, 30, "UTC")).toEqual({
+      line: "62–75 in the 30 min to 14:32",
+      spoken: "62 to 75 in the 30 minutes to 14:32",
+    });
+  });
+
+  it("shows one value once, not as a range", () => {
+    expect(rangeText(72, 72, ts, ts * 1000, 30, "UTC").line).toBe("72 last 30 min");
+    expect(rangeText(72, 72, ts, ts * 1000 + 60 * 60_000, 30, "UTC")).toEqual({
+      line: "72 in the 30 min to 14:32",
+      spoken: "72 in the 30 minutes to 14:32",
+    });
   });
 });

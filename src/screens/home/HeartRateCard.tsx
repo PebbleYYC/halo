@@ -21,13 +21,11 @@ import { useCalm } from "@/ui/calm";
 import { HeartTrace } from "@/ui/components/BandHero";
 import { SkeletonText } from "@/ui";
 import { GoLiveButton, GoLiveSheet, rmssdLine, StopLiveButton } from "../settings/liveHr";
-import { rangeSlots, readingAge, type BpmRange } from "./heartRange";
+import { rangeSlots, rangeText, readingAge, STALE_MS, type BpmRange } from "./heartRange";
 import { MINI_H, MINI_W, MiniCapsules } from "./miniCharts";
 import { HealthCard, HealthContext, HealthValue } from "./pinned";
 import { useNow } from "./status";
 
-/** Older than this, the card says the number is a sync, not a pulse. */
-const STALE_MS = 10 * 60_000;
 /** The capsules: the last 30 minutes in stretches of 5. */
 const SLOTS = 6;
 
@@ -47,6 +45,7 @@ export function HeartRateCard({ today, onOpen }: { today: boolean; onOpen: () =>
   const lows = ranges.filter((r): r is BpmRange => r !== null);
   const lo = lows.length ? Math.min(...lows.map((r) => r.min)) : null;
   const hi = lows.length ? Math.max(...lows.map((r) => r.max)) : null;
+  const range = !streaming && latest && lo !== null && hi !== null ? rangeText(lo, hi, latest.ts, now, RECENT_MINUTES, app.timeZone) : null;
 
   const bpm = streaming ? live.bpm : (latest?.bpm ?? null);
   const lost = streaming && live.status !== "live";
@@ -59,8 +58,8 @@ export function HeartRateCard({ today, onOpen }: { today: boolean; onOpen: () =>
   if (streaming) {
     const note = live.contact === false ? "No skin contact: wear the band snug." : rmssdLine(live);
     context = <HealthContext color={live.contact === false ? c.tintInk.sand : undefined}>{note ?? `Live from ${live.device?.name ?? "your band"}`}</HealthContext>;
-  } else if (latest && lo !== null && hi !== null) {
-    context = <HealthContext>{`${lo}–${hi} last ${RECENT_MINUTES} min`}</HealthContext>;
+  } else if (range) {
+    context = <HealthContext>{range.line}</HealthContext>;
   } else if (!latest && updatedAt === null) {
     // Before the first read: the line's shape, nothing to say yet.
     context = <SkeletonText size={13} lineHeight={18} width={120} />;
@@ -75,7 +74,7 @@ export function HeartRateCard({ today, onOpen }: { today: boolean; onOpen: () =>
   ) : null;
 
   const spoken = bpm
-    ? `Heart rate ${bpm} beats per minute, ${streaming ? (lost ? "reconnecting to the band" : "live from your band") : when}${lo !== null && !streaming ? `. ${lo} to ${hi} over the last ${RECENT_MINUTES} minutes` : ""}`
+    ? `Heart rate ${bpm} beats per minute, ${streaming ? (lost ? "reconnecting to the band" : "live from your band") : when}${range ? `. ${range.spoken}` : ""}`
     : "Heart rate, no reading yet";
   return (
     <>
