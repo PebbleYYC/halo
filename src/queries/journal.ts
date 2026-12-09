@@ -156,9 +156,10 @@ export async function getJournal(day: string, ctx: QueryCtx): Promise<JournalVM>
   const teaser = strongest
     ? {
         ready: true,
-        text: `Your strongest effect so far: ${(label.get(strongest.tag) ?? strongest.tag).toLowerCase()} ${strongest.effects.recovery.delta! < 0 ? "lowers" : "raises"} next-day Recovery by ${Math.abs(Math.round(strongest.effects.recovery.delta!))}%.`,
+        // The clearest effect, as an average rather than a cause (Insights' footer: "Averages, not proof of cause.").
+        text: `${label.get(strongest.tag) ?? strongest.tag}: next-day Recovery ${Math.abs(Math.round(strongest.effects.recovery.delta!))}% ${strongest.effects.recovery.delta! < 0 ? "lower" : "higher"} on average.`,
       }
-    : { ready: false, text: "Insights appear after 5 days with and 5 without a behaviour." };
+    : { ready: false, text: "Insights appear once a behaviour has 5 Yes and 5 No days." };
 
   const history: JournalVM["history"] = [];
   for (let d = today; d >= addDays(today, -29); d = addDays(d, -1)) {

@@ -93,13 +93,8 @@ export default function JournalScreen() {
         <Rise index={3}>
           <Section title="Insights" action={{ label: "See all", onPress: goInsights }}>
             {vm ? (
-              <HomeCard tint="lavender" icon={Lightbulb} title="Behaviour insights" subtitle={vm.teaser.text} gap={10}>
-                {vm.teaser.ready && (
-                  <View style={{ alignSelf: "flex-start" }}>
-                    <PillAction label="See all insights" onPress={goInsights} />
-                  </View>
-                )}
-              </HomeCard>
+              // The section's "See all" is the way in: the card doesn't repeat it.
+              <HomeCard tint="lavender" icon={Lightbulb} title="Behaviour insights" subtitle={vm.teaser.text} gap={10} />
             ) : (
               <InsightSkeleton />
             )}
