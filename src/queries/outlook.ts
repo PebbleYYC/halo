@@ -1,7 +1,7 @@
 // Today's "daily outlook" (morning) and "day in review" (evening): a verdict with its main reason, then one thing to do.
 // Pure, so the wording is tested; home.ts gathers the inputs from the stored day.
 import type { ChargeDriver } from "@/core/scoring/drivers";
-import { recoveryBand } from "@/lib/bands";
+import { recoveryBand, STRESS_WORD } from "@/lib/bands";
 
 export type OutlookInput = {
   review: boolean;
@@ -114,7 +114,7 @@ function evening(i: OutlookInput): string[] {
               ? "mostly calm"
               : "a mix of calm and busy";
     const peak = s.longestHigh && s.longestHigh.minutes >= 15 ? ` Your most stressful stretch was ${minutesText(s.longestHigh.minutes)} around ${s.longestHigh.at}.` : "";
-    out.push(`While you were still, the day ${i.isToday ? "has been" : "was"} ${mood}: ${minutesText(s.lowMin)} calm, ${minutesText(s.mediumMin)} focused, ${minutesText(s.highMin)} stressed.${peak}`);
+    out.push(`While you were still, the day ${i.isToday ? "has been" : "was"} ${mood}: ${minutesText(s.lowMin)} ${STRESS_WORD.low.toLowerCase()}, ${minutesText(s.mediumMin)} ${STRESS_WORD.medium.toLowerCase()}, ${minutesText(s.highMin)} ${STRESS_WORD.high.toLowerCase()} stress.${peak}`);
   }
   if (i.isToday && i.bedtime) out.push(i.bedtimePassed ? "To recover for tomorrow, get to sleep as soon as you can." : `To recover for tomorrow, aim to be asleep by ${i.bedtime}.`);
   return out;
