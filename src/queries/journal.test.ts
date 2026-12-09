@@ -50,7 +50,7 @@ describe("getJournal", () => {
       { day: TODAY, yes: ["Alcohol"] },
       { day: "2026-10-01", yes: [] },
     ]);
-    expect(vm.teaser).toEqual({ ready: false, text: "Insights appear after 5 days with and 5 without a behaviour." });
+    expect(vm.teaser).toEqual({ ready: false, text: "Insights appear once a behaviour has 5 Yes and 5 No days." });
   });
 
   it("reaches back to an older day, and leaves hidden behaviours off the sheet but on History", async () => {
@@ -66,7 +66,7 @@ describe("getJournal", () => {
   it("teases the strongest clear Recovery effect from the newest stored impact", async () => {
     await putImpact("2026-09-20", [impact("sauna", { recovery: fx(9, "positive") })]);
     await putImpact("2026-10-02", [impact("meditation", { recovery: fx(2, "no_clear_effect") }), impact("alcohol", { recovery: fx(-11.6, "negative") })]);
-    expect((await getJournal(TODAY, ctx())).teaser).toEqual({ ready: true, text: "Your strongest effect so far: alcohol lowers next-day Recovery by 12%." });
+    expect((await getJournal(TODAY, ctx())).teaser).toEqual({ ready: true, text: "Alcohol: next-day Recovery 12% lower on average." });
   });
 
   it("finds an impact stored more than two weeks ago", async () => {

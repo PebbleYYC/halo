@@ -130,7 +130,7 @@ function Tile({ kind, today, unit, past, onPress }: { kind: LogKind; today: numb
           (today ? (
             <Num value={grouped(today)} unit={total.unit} size={20} color={c.tintInk[total.tint]} />
           ) : (
-            <Txt size={13} lineHeight={17} align="right" style={{ color: c.sub, flexShrink: 1 }}>
+            <Txt size={13} lineHeight={18} align="right" style={{ color: c.sub, flexShrink: 1 }}>
               {past ? "None" : "None today"}
             </Txt>
           ))}
@@ -181,7 +181,7 @@ function QuickTile({ q, onLog }: { q: QuickItem; onLog: (q: QuickItem) => void }
       <View style={{ minHeight: 34, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <IconTile icon={q.icon} tint={q.tint} size={34} />
         {q.detail ? (
-          <Txt size={13} lineHeight={17} align="right" numberOfLines={1} style={{ color: c.sub, flexShrink: 1 }}>
+          <Txt size={13} lineHeight={18} align="right" numberOfLines={1} style={{ color: c.sub, flexShrink: 1 }}>
             {q.detail}
           </Txt>
         ) : null}
