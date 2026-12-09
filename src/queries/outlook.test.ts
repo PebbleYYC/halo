@@ -40,7 +40,7 @@ describe("outlookText, evening", () => {
   it("describes the stress mix and its peak, then tonight's bedtime", () => {
     const o = outlookText({ ...ev, strain: 10, stress: { lowMin: 300, mediumMin: 70, highMin: 25, longestHigh: { at: "14:10", minutes: 20 } }, bedtime: "22:40" });
     expect(o?.body).toBe(
-      "You landed in your target: Strain 10.0 of 9.3 to 11.7. While you were still, the day has been mostly calm: 5 h calm, 1 h 10 min focused, 25 min stressed. Your most stressful stretch was 20 min around 14:10. To recover for tomorrow, aim to be asleep by 22:40.",
+      "You landed in your target: Strain 10.0 of 9.3 to 11.7. While you were still, the day has been mostly calm: 5 h low, 1 h 10 min medium, 25 min high stress. Your most stressful stretch was 20 min around 14:10. To recover for tomorrow, aim to be asleep by 22:40.",
     );
   });
 
