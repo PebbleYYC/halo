@@ -191,7 +191,7 @@ function SickCard({ sick, day }: { sick: NonNullable<HomeVM["sick"]>; day: strin
       {open && (
         <View accessibilityLabel="Logs behind this" style={{ gap: 4 }}>
           {sick.logs.map((l, i) => (
-            <Txt key={`${l.when}-${i}`} size={14} lineHeight={19} style={{ color: calm.sub }}>
+            <Txt key={`${l.when}-${i}`} size={13} lineHeight={18} style={{ color: calm.sub }}>
               {`${l.when}: ${l.what}`}
             </Txt>
           ))}
