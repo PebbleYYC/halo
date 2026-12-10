@@ -9,6 +9,7 @@ import { useDerivedValue, useSharedValue, type SharedValue } from "react-native-
 import { DATA_COLORS } from "@/lib/bands";
 import { hourStepFor, spacedLabels } from "@/lib/chartmath";
 import { hourTicks, scaleLinear, STAGE_LANE, STAGES, type Stage, type StageSegment } from "@/lib/charts";
+import { minutesText } from "@/core/algorithms/reports";
 import { clock, durationWords, hmm } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
 import { alpha, mix } from "@/lib/utils";
@@ -205,13 +206,13 @@ export function HypnogramChart({ night, timeZone: tz, onPress, legend = true }: 
   }, [night, tz]);
   const X0 = React.useMemo(() => (fonts ? laneLeft(fonts) : 48), [fonts]);
 
-  // One readout per stretch ("REM · 23 minutes", "02:14–02:37"), measured once.
+  // One readout per stretch ("REM · 1 h 12 min", "02:14 – 02:37"), measured once.
   const readout = React.useMemo(() => {
     if (!fonts) return null;
     const f = fonts.num(700, 12);
     const labelFont = fonts.num(500, 12);
-    const texts = segs.map((s) => `${STAGE_NAME[s.stage]} · ${durationWords(Math.max(1, Math.round((s.end - s.start) / 60_000)))}`);
-    const labels = segs.map((s) => `${clock(s.start, tz)}–${clock(s.end, tz)}`);
+    const texts = segs.map((s) => `${STAGE_NAME[s.stage]} · ${minutesText(Math.max(1, Math.round((s.end - s.start) / 60_000)))}`);
+    const labels = segs.map((s) => `${clock(s.start, tz)} – ${clock(s.end, tz)}`);
     return {
       font: f,
       labelFont,
