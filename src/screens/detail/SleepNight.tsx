@@ -6,6 +6,7 @@
 import * as React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { minutesText } from "@/core/algorithms/reports";
 import { DATA_COLORS, deltaTone, GOOD_DIRECTION } from "@/lib/bands";
 import { clock, durationWords, hmm } from "@/lib/format";
 import { alpha } from "@/lib/utils";
@@ -43,10 +44,8 @@ export function TimeAsleep({ hours, stages, performance, timeZone }: { hours: Sl
   const h = hours.value;
   const night = stages?.value ?? null;
   const t = h && h.average !== null ? deltaTone(GOOD_DIRECTION.hours, h.asleepMin, h.average, h.sd) : null;
-  const short = (min: number) => {
-    const m = Math.max(0, Math.round(min));
-    return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
-  };
+  // "7 h", "6 h 4 min", "45 min": a whole hour drops its "0 min", as DESIGN.md writes it.
+  const short = minutesText;
   // The verdict under the ring, a sentence as Activity's is ("5.2 below today's Strain Target of 5.5 to 8.2.").
   const verdict = !h
     ? null
