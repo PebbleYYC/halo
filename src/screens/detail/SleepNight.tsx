@@ -223,7 +223,7 @@ export const NightHeart = React.memo(function NightHeart({ hr, stages, timeZone,
         <ListGroup
           title="Stages"
           right={
-            <Txt size={13} lineHeight={18} style={[TABULAR, { color: c.sub }]}>
+            <Txt size={13} lineHeight={18} accessibilityLabel={`Duration ${durationWords(Math.max(1, night.wake - night.bed) / 60_000)}`} style={[TABULAR, { color: c.sub }]}>
               {`Duration ${hmm(Math.max(1, night.wake - night.bed) / 60_000)}`}
             </Txt>
           }
