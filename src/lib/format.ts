@@ -138,6 +138,13 @@ export function durationWords(minutes: number) {
   return r ? `${part(h, "hour")} ${part(r, "minute")}` : part(h, "hour");
 }
 
+/** A duration on screen, as DESIGN.md writes it: "1 h 12 min", "7 h", "23 min". */
+export function durationText(minutes: number) {
+  const m = Math.max(0, Math.round(minutes));
+  const h = Math.floor(m / 60);
+  return !h ? `${m} min` : m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+}
+
 /** A signed duration for a screen reader: "plus 24 minutes", "minus 1 hour". */
 export function signedDurationWords(minutes: number, sign: "plus" | "minus") {
   return `${sign} ${durationWords(Math.abs(minutes))}`;
