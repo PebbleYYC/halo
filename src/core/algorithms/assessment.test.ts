@@ -107,5 +107,7 @@ describe("helpers", () => {
     expect(minutesText(45)).toBe("45 min");
     expect(minutesText(60)).toBe("1 h");
     expect(minutesText(70)).toBe("1 h 10 min");
+    expect(minutesText(420)).toBe("7 h");
+    expect(minutesText(364)).toBe("6 h 4 min");
   });
 });
