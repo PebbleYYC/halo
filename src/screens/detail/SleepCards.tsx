@@ -77,11 +77,11 @@ function Legend({ rows }: { rows: { swatch: string; label: string; value: string
   );
 }
 
-/** A bar's name and value above it: "Hours of sleep 7:12". */
-function BarTitle({ label, value }: { label: string; value: string }) {
+/** A bar's name and value above it: "Hours of sleep 7:12", spoken as "Hours of sleep, 7 hours 12 minutes". */
+function BarTitle({ label, value, spoken }: { label: string; value: string; spoken: string }) {
   const c = useCalm();
   return (
-    <View style={{ marginBottom: 8, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+    <View accessible accessibilityLabel={`${label}, ${spoken}`} style={{ marginBottom: 8, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
       <Txt size={15} lineHeight={20} weight={600} style={{ flexShrink: 1, color: c.ink }}>
         {label}
       </Txt>
@@ -119,7 +119,7 @@ export function HoursVsNeed({ vm }: { vm: SleepVM }) {
       <Headline value={(h.asleepMin / h.needMin) * 100} stat={stat} />
       <View style={{ marginTop: 16, gap: 16 }}>
         <View>
-          <BarTitle label="Hours of sleep" value={hmm(h.asleepMin)} />
+          <BarTitle label="Hours of sleep" value={hmm(h.asleepMin)} spoken={durationWords(h.asleepMin)} />
           <View style={{ height: BAR, borderRadius: BAR / 2, backgroundColor: calm.fill }}>
             <GrowBar index={0} style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: pct(h.asleepMin), borderRadius: BAR / 2, backgroundColor: c.sleep }} />
             {/* Where the need ends: a hairline through the track, so a short night leaves a visible gap and a long one a visible surplus. */}
@@ -127,7 +127,7 @@ export function HoursVsNeed({ vm }: { vm: SleepVM }) {
           </View>
         </View>
         <View>
-          <BarTitle label="Sleep needed" value={hmm(h.needMin)} />
+          <BarTitle label="Sleep needed" value={hmm(h.needMin)} spoken={durationWords(h.needMin)} />
           {h.calibrating ? (
             <Sentence>{`Your need settles after 7 nights. Until then, it’s ${words(h.needMin)}.`}</Sentence>
           ) : (
