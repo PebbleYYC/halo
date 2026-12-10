@@ -9,7 +9,8 @@ import { useDerivedValue, useSharedValue, type SharedValue } from "react-native-
 import { DATA_COLORS } from "@/lib/bands";
 import { hourStepFor, spacedLabels } from "@/lib/chartmath";
 import { hourTicks, scaleLinear, STAGE_LANE, STAGES, type Stage, type StageSegment } from "@/lib/charts";
-import { clock, durationText, durationWords, hmm } from "@/lib/format";
+import { minutesText } from "@/core/algorithms/reports";
+import { clock, durationWords, hmm } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
 import { alpha, mix } from "@/lib/utils";
 import { useCalm } from "@/ui/calm";
@@ -210,7 +211,7 @@ export function HypnogramChart({ night, timeZone: tz, onPress, legend = true }: 
     if (!fonts) return null;
     const f = fonts.num(700, 12);
     const labelFont = fonts.num(500, 12);
-    const texts = segs.map((s) => `${STAGE_NAME[s.stage]} · ${durationText(Math.max(1, Math.round((s.end - s.start) / 60_000)))}`);
+    const texts = segs.map((s) => `${STAGE_NAME[s.stage]} · ${minutesText(Math.max(1, Math.round((s.end - s.start) / 60_000)))}`);
     const labels = segs.map((s) => `${clock(s.start, tz)} – ${clock(s.end, tz)}`);
     return {
       font: f,

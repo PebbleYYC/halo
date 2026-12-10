@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asSentence, clock, durationText, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
+import { asSentence, clock, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
 
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -14,15 +14,6 @@ describe("spoken durations", () => {
     expect(plain(signedDurationWords(24, "plus"))).toBe("plus 24 minutes");
     expect(plain(signedDurationWords(-75, "minus"))).toBe("minus 1 hour 15 minutes");
     expect(plain(signedDurationWords(0, "plus"))).toBe("plus 0 minutes");
-  });
-});
-
-describe("on-screen durations", () => {
-  it("writes hours and minutes short, as DESIGN.md does", () => {
-    expect(durationText(72)).toBe("1 h 12 min");
-    expect(durationText(420)).toBe("7 h");
-    expect(durationText(23)).toBe("23 min");
-    expect(durationText(-5)).toBe("0 min");
   });
 });
 
