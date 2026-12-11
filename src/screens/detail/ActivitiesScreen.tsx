@@ -16,6 +16,7 @@ import { Caption } from "@/ui/components/calmKit";
 import { Skeleton } from "@/ui/components/Skeleton";
 import { font, TABULAR } from "@/ui/fonts";
 import { SectionLabel } from "@/screens/settings/calmKit";
+import { NO_ACTIVITIES_TODAY } from "@/screens/home/info";
 import { ActivityCostList, DETECTED_NOTE, DetectedRow } from "./ActivityCost";
 import { ChoicePill, Sentence, TealButton } from "./calmKit";
 import { DetailScreen, LoadError } from "./DetailScreen";
@@ -204,7 +205,7 @@ function Day({ g, today, timeZone, onOpen, onReview }: { g: Group; today: string
         </Card>
       ) : (
         <Card>
-          <Sentence>No activities yet today. Workouts appear after Fitbit syncs them.</Sentence>
+          <Sentence>{NO_ACTIVITIES_TODAY}</Sentence>
         </Card>
       )}
     </View>
