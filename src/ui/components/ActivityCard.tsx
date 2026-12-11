@@ -6,7 +6,7 @@ import * as React from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { Bike, ChevronRight, Dumbbell, Footprints, PersonStanding, Timer, type LucideIcon } from "lucide-react-native";
-import { clock, formatValue, spoken } from "@/lib/format";
+import { clock, durationShort, durationWords, formatValue, spoken } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
 import { conversionFor, METRIC, shown, type Units } from "@/lib/units";
 import { useUnits } from "@/state/units";
@@ -65,13 +65,6 @@ export const TIMELINE_TILE = 44;
 export const TIMELINE_TEXT_TOP = (TIMELINE_TILE - 40) / 2;
 
 const PressableView = Animated.createAnimatedComponent(Pressable);
-
-/** "54 min", "1 hr 12 min": a workout's length as Fitness writes it. */
-export function durationShort(ms: number): string {
-  const m = Math.max(0, Math.round(ms / 60_000));
-  const h = Math.floor(m / 60);
-  return h ? `${h} hr${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`;
-}
 
 /**
  * One row on the day's timeline (spec §5.12), shared by ActivityCard and SleepCard, as Apple Fitness's workout row: the
@@ -164,7 +157,7 @@ export function ActivityCard({ name, kind, exerciseType, strain, start, end, onP
   const distance = distanceText(distanceKm, paceS, units);
   const noStrain = strain.value === null;
   // The length first, as Fitness lists it; then the distance; the full reason when nothing else is there to say.
-  const length = durationShort(end - start);
+  const length = durationShort((end - start) / 60_000);
   const caption = distance ? `${length} · ${distance}${noStrain ? " · No strain" : ""}` : noStrain ? `${length} · No strain: not enough heart-rate data` : length;
   const x = distanceKm == null ? null : distanceParts(distanceKm, paceS, units);
   const spokenDistance = x === null ? "" : `, ${spoken(x.distance, x.distanceUnit)}${x.pace === null ? "" : ` at ${spoken(x.pace, x.paceUnit)}`}`;
@@ -181,7 +174,7 @@ export function ActivityCard({ name, kind, exerciseType, strain, start, end, onP
       caption={caption}
       start={s}
       end={e}
-      label={`${name}, ${length}${spokenDistance}, ${noStrain ? "no strain" : `strain ${value}`}, ${s} to ${e}`}
+      label={`${name}, ${durationWords((end - start) / 60_000)}${spokenDistance}, ${noStrain ? "no strain" : `strain ${value}`}, ${s} to ${e}`}
     />
   );
 }
