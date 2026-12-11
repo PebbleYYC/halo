@@ -25,6 +25,7 @@ import { useBottomClearance } from "@/ui/components/PageShell";
 import { font } from "@/ui/fonts";
 import { GoalsCard } from "@/screens/home/GoalsCard";
 import { Activities, EnergyCard } from "@/screens/home/sections";
+import { NO_ACTIVITIES, NO_ACTIVITIES_TODAY } from "@/screens/home/info";
 import { SLEEP_TAB } from "@/screens/home/tabs";
 import { homeKey, useDashboardKeys } from "@/screens/home/dashboard";
 import { Anchor, DetailScreen, LoadError, useAnchors } from "./DetailScreen";
@@ -306,7 +307,7 @@ function Workouts({ vm, timeZone, onOpen }: { vm: StrainVM; timeZone: string; on
           ))}
         </View>
       ) : (
-        <EmptyState body="No activities on this day." />
+        <EmptyState body={vm.isToday ? NO_ACTIVITIES_TODAY : NO_ACTIVITIES} />
       )}
     </SectionShell>
   );
