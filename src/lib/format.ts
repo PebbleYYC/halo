@@ -128,6 +128,15 @@ export function stampLabel(ms: number, now: number, timeZone?: string) {
   return day === today ? time : `${dayLabel(day, today)} · ${time}`;
 }
 
+/** "54 min", "1 h 12 min", "2 h": a length in a row or caption (DESIGN.md). */
+export function durationShort(minutes: number) {
+  const m = Math.max(0, Math.round(minutes));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (!h) return `${r}${NBSP}min`;
+  return r ? `${h}${NBSP}h ${r}${NBSP}min` : `${h}${NBSP}h`;
+}
+
 /** "38 minutes", "1 hour 12 minutes". */
 export function durationWords(minutes: number) {
   const m = Math.max(0, Math.round(minutes));

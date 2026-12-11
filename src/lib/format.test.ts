@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { asSentence, clock, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
+import { asSentence, clock, durationShort, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
 
 const plain = (s: string) => s.replace(/ /g, " ");
+
+describe("short durations", () => {
+  it("writes h and min, never hr", () => {
+    expect(plain(durationShort(72))).toBe("1 h 12 min");
+    expect(plain(durationShort(120))).toBe("2 h");
+    expect(plain(durationShort(45))).toBe("45 min");
+  });
+});
 
 describe("spoken durations", () => {
   it("says hours and minutes in words, not as a clock time", () => {
