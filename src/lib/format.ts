@@ -97,8 +97,8 @@ export function dayLabel(date: string, today: string) {
   return formatDay(date, DAY.short);
 }
 
-/** "Sep 22 - Sep 28". */
-export const rangeLabel = (from: string, to: string) => `${formatDay(from, DAY.monthDay)} - ${formatDay(to, DAY.monthDay)}`;
+/** "Sep 22 – Sep 28". */
+export const rangeLabel = (from: string, to: string) => `${formatDay(from, DAY.monthDay)} – ${formatDay(to, DAY.monthDay)}`;
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
 /** Epoch ms → 24-hour "HH:mm" in `timeZone` (default: the runtime zone). */

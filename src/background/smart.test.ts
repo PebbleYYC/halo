@@ -192,7 +192,7 @@ describe("weekly report ready", () => {
   it("goes Monday morning for the week that just ended, opening its report", () => {
     const [a] = decideSmart(on);
     expect(a).toMatchObject({ kind: "weekly_report", title: "Weekly report ready", url: "pulse://reports/2026-W40", day: MONDAY, mark: { reportPeriod: "2026-W40" } });
-    expect(a.body).toBe("Sep 28 - Oct 4: Recovery averaged 64%, Day Strain 11.2.");
+    expect(a.body).toBe("Sep 28 – Oct 4: Recovery averaged 64%, Day Strain 11.2.");
     expect(reportLink("2026-W40")).toBe("pulse://reports/2026-W40");
   });
 
@@ -226,8 +226,8 @@ describe("weekly report ready", () => {
   });
 
   it("words only what the week has", () => {
-    expect(reportBody({ ...W40, averages: { ...W40.averages, strain: null } })).toBe("Sep 28 - Oct 4: Recovery averaged 64%.");
-    expect(reportBody({ ...W40, averages: { ...W40.averages, recovery: null, strain: null } })).toBe("Your week of Sep 28 - Oct 4 is in.");
+    expect(reportBody({ ...W40, averages: { ...W40.averages, strain: null } })).toBe("Sep 28 – Oct 4: Recovery averaged 64%.");
+    expect(reportBody({ ...W40, averages: { ...W40.averages, recovery: null, strain: null } })).toBe("Your week of Sep 28 – Oct 4 is in.");
   });
 });
 

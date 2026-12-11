@@ -83,8 +83,8 @@ export async function getStrain(day: string, ctx: QueryCtx): Promise<StrainVM> {
   const summary: KeyStat[] = [
     // Each row leads to its own detail: the zones to the page's "Time in zones" (`#zones`), strength to its workouts.
     // Running totals like Steps below: today's minutes so far against what earlier days had reached by this time.
-    { ...stat("zones13", "Heart rate zones 1-3", (d) => zoneMin(rows.get(d), 0, 3), "min", undefined, true), href: "#zones" },
-    { ...stat("zones45", "Heart rate zones 4-5", (d) => zoneMin(rows.get(d), 3, 5), "min", undefined, true), href: "#zones" },
+    { ...stat("zones13", "Heart rate zones 1–3", (d) => zoneMin(rows.get(d), 0, 3), "min", undefined, true), href: "#zones" },
+    { ...stat("zones45", "Heart rate zones 4–5", (d) => zoneMin(rows.get(d), 3, 5), "min", undefined, true), href: "#zones" },
     { ...stat("strength", "Strength activity time", (d) => (worn(d) ? strengthMin(d) : null), "min", undefined, true), href: "/activities?kind=strength" },
     { ...stat("steps", "Steps", (d) => rows.get(d)?.metrics?.steps ?? null, undefined, reason, true), href: metricHref("steps") },
     ...STRAIN_EXTRAS.map(extra),

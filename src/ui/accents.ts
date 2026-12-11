@@ -113,8 +113,8 @@ const LABEL_KEY: Record<string, string> = {
   // Strain screen, Healthspan, Fitness
   "strain target": "target",
   "avg strain": "strain",
-  "heart rate zones 1-3": "zones13",
-  "heart rate zones 4-5": "zones45",
+  "heart rate zones 1–3": "zones13",
+  "heart rate zones 4–5": "zones45",
   "strength activity time": "strength",
   "vo2 max": "vo2max",
   // Vitals (Home dashboard, Health Monitor tiles, Recovery contributors)

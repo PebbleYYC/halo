@@ -61,7 +61,7 @@ describe("reportShareText", () => {
     expect(reportShareText(VM)).toBe(
       [
         "Halo · Weekly performance assessment",
-        "Sep 21 - Sep 27, 2026",
+        "Sep 21 – Sep 27, 2026",
         "",
         "Averages vs last week",
         "• Recovery 64% (+5)",
@@ -104,6 +104,6 @@ describe("reportShareText", () => {
     expect(statLine(stat("rhr", "Resting heart rate", 51.6, 53.2, { direction: "down" }))).toBe("Resting heart rate 52 bpm (−2)");
     expect(statLine(stat("steps", "Daily steps", 7000, 8200, { format: "grouped" }), " a day")).toBe("Daily steps 7,000 a day (−1,200)");
     expect(statLine(stat("hrv", "HRV", null, 50))).toBeNull();
-    expect(periodText({ kind: "week", start: "2025-12-29", end: "2026-01-04" })).toBe("Dec 29 - Jan 4, 2026");
+    expect(periodText({ kind: "week", start: "2025-12-29", end: "2026-01-04" })).toBe("Dec 29 – Jan 4, 2026");
   });
 });

@@ -138,7 +138,7 @@ const HS_META: Record<string, Omit<HealthspanContributor, "metric" | "target" | 
   },
   zone45: {
     group: "strain",
-    label: "Heart rate zones 4-5",
+    label: "Heart rate zones 4–5",
     unit: "min",
     domain: [0, 150],
     higherIsBetter: true,
