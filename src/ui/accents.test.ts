@@ -24,7 +24,8 @@ describe("accentFamily", () => {
     expect(accentFamily("Skin temp (from baseline)")).toBe("heart");
     expect(accentFamily("HOURS VS. NEEDED")).toBe("sleep");
     expect(accentFamily("Strain Target")).toBe("strain");
-    expect(accentFamily("Heart rate zones 1-3")).toBe("strain");
+    expect(accentFamily("Heart rate zones 1–3")).toBe("strain");
+    expect(accentFamily("Heart rate zones 4–5")).toBe("strain");
     expect(accentFamily("Active Zone Minutes")).toBe("activity");
     expect(accentFamily("Daily steps")).toBe("activity");
     expect(accentFamily("Lean body mass")).toBe("body");

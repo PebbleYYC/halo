@@ -89,7 +89,7 @@ function WeekSkeleton() {
 }
 
 /** Strain's summary rows by their names (the target, then the day's parts), each with its icon square. */
-const STRAIN_ROWS = ["Strain Target", "Heart rate zones 1-3", "Heart rate zones 4-5", "Strength activity time", "Steps"];
+const STRAIN_ROWS = ["Strain Target", "Heart rate zones 1–3", "Heart rate zones 4–5", "Strength activity time", "Steps"];
 
 export function strainSkeleton(): Slots {
   return {
