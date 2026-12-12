@@ -158,7 +158,7 @@ function Hero({ vm, onGoLive }: { vm: HeartRateVM; onGoLive: () => void }) {
           <View accessible accessibilityLabel={big === null ? "No reading" : `${big} beats per minute`}>
             <RollingValue value={big === null ? null : String(big)} unit="bpm" size={56} />
           </View>
-          {vm.isToday ? vm.latest ? <LastReading t={vm.latest.t} /> : <Sentence size={13}>No readings yet today</Sentence> : <Sentence size={13}>{avg === null ? "No readings on this day" : "Day average"}</Sentence>}
+          {vm.isToday ? vm.latest ? <LastReading t={vm.latest.t} /> : <Sentence size={13}>No readings yet today</Sentence> : avg === null && <Sentence size={13}>No readings on this day</Sentence>}
           {vm.isToday && <GoLiveButton onPress={onGoLive} style={{ alignSelf: "flex-start", marginTop: 4 }} />}
         </View>
         <StatGrid stats={stats} />
