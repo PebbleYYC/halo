@@ -1,7 +1,7 @@
 // Headache risk `/health/headache`: today's level and why, tomorrow's from the forecast, pressure from yesterday to
 // tomorrow, and which triggers your logged headaches follow. Weather from Open-Meteo (CC BY 4.0).
 import * as React from "react";
-import { Linking, View, type LayoutChangeEvent } from "react-native";
+import { Linking, Pressable, View, type LayoutChangeEvent } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import Svg, { Line, Polyline } from "react-native-svg";
 import { getHeadache, type HeadacheRisk, type HeadacheVM } from "@/queries/headache";
@@ -240,9 +240,18 @@ export default function HeadacheScreen() {
             <PatternView p={vm.pattern} />
           </SectionShell>
         ) : null,
-        <View key="credit" style={{ paddingHorizontal: 4, gap: 4 }}>
-          <Txt size={13} lineHeight={18} style={{ color: c.sub }} onPress={() => void Linking.openURL("https://open-meteo.com/")}>
-            Weather data by Open-Meteo.com (CC BY 4.0). Only your location rounded to about 10 km is sent.
+        <View key="credit" style={{ paddingHorizontal: 4 }}>
+          <Pressable
+            onPress={() => void Linking.openURL("https://open-meteo.com/").catch(() => {})}
+            accessibilityRole="link"
+            style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", alignSelf: "flex-start", maxWidth: "100%", opacity: pressed ? 0.5 : 1 })}
+          >
+            <Txt size={13} lineHeight={18} style={{ color: c.teal }}>
+              Weather data by Open-Meteo.com (CC BY 4.0)
+            </Txt>
+          </Pressable>
+          <Txt size={13} lineHeight={18} style={{ color: c.sub }}>
+            Only your location rounded to about 10 km is sent.
           </Txt>
         </View>,
       ].filter(Boolean) as React.ReactElement[]}
