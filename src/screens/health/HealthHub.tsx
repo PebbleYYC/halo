@@ -23,7 +23,7 @@ import { useCalm } from "@/ui/calm";
 import { ActivityRings } from "@/ui/components/Halo";
 import { Grow, HealthCard } from "./kit";
 import { toneInk } from "@/screens/detail/calmKit";
-import { categoryInk, categoryWord, ordinal, stressCardLabel } from "./format";
+import { categoryInk, categoryWord, ordinal, stressCardLabel, stressVsLine } from "./format";
 import { LastReading } from "./LastReading";
 import { HaloAgeHero, HaloAgeHeroSkeleton, pacePill, weekPill, type AgePill } from "./HaloAge";
 import { ErrorState, TabShell, usePush } from "./shells";
@@ -222,12 +222,11 @@ function HeadacheRiskCard({ onPress }: { onPress: () => void }) {
 function StressCard({ m, timeZone, onPress }: { m: HealthHubVM["stress"] | undefined; timeZone: string; onPress: () => void }) {
   const c = useCalm();
   const v = m?.value ?? null;
-  const typical = v?.typicalHighMin ?? null;
-  const dir = !v || typical === null ? null : v.highMin < typical - 1 ? "down" : v.highMin > typical + 1 ? "up" : "flat";
   // Today is still running: "more than typical" is already true whenever it shows, but "less" is only so far (five
   // minutes of high stress at 08:30 is not a calm Sunday yet), so that side is said as so far, and not in green.
-  const vsLine = !v || !dir ? null : dir === "up" ? `More than a typical ${v.weekday}` : `So far, under a typical ${v.weekday}`;
-  const vsInk = dir === "up" ? c.tintInk.peach : c.sub;
+  const vs = v ? stressVsLine(v.highMin, v.typicalHighMin ?? null, v.weekday) : null;
+  const vsLine = vs?.text ?? null;
+  const vsInk = vs?.dir === "up" ? c.tintInk.peach : c.sub;
   const label = !m ? "Stress" : !v ? "Stress: no still minutes yet today" : stressCardLabel(v.highMin, vsLine);
   const spark = React.useMemo(() => (v && v.spark.length ? { value: { points: v.spark.map((p) => ({ t: p.t, value: p.v })) }, reason: null, provisional: false } : null), [v]);
   return (
@@ -250,7 +249,7 @@ function StressCard({ m, timeZone, onPress }: { m: HealthHubVM["stress"] | undef
               {vsLine}
             </Txt>
           )}
-          <StressVsTypical today={v.highMin} typical={typical} weekday={v.weekday} />
+          <StressVsTypical today={v.highMin} typical={v.typicalHighMin ?? null} weekday={v.weekday} />
         </View>
       )}
     </HealthCard>

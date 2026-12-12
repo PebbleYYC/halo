@@ -56,6 +56,17 @@ export function categoryInk(c: CalmPalette, category: string): string {
 /** Stress's line for a day with no still minutes: "yet today" only on today, as a past day is over. */
 export const stressEmpty = (isToday: boolean) => (isToday ? "No still minutes to score yet today." : "No still minutes scored on this day.");
 
+/**
+ * The Stress card's line against a typical same weekday. Today is still running: "more" is already true when it shows,
+ * "under" only so far, and within a minute either way is about the same.
+ */
+export function stressVsLine(highMin: number, typicalMin: number | null, weekday: string): { text: string; dir: "up" | "down" | "flat" } | null {
+  if (typicalMin === null) return null;
+  if (highMin > typicalMin + 1) return { text: `More than a typical ${weekday}`, dir: "up" };
+  if (highMin < typicalMin - 1) return { text: `So far, under a typical ${weekday}`, dir: "down" };
+  return { text: `About the same as a typical ${weekday} so far`, dir: "flat" };
+}
+
 /** The Stress card's spoken label: "Stress: 45 minutes of high stress today", then the line against a typical day. */
 export const stressCardLabel = (highMin: number, vsLine: string | null) => `Stress: ${durationWords(highMin)} of high stress today${vsLine ? `. ${vsLine}` : ""}`;
 

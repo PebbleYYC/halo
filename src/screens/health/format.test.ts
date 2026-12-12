@@ -1,7 +1,7 @@
 // The Halo Age screen's pure sums: the age scale's span around two ages, and the week-on-week change's reading from
 // the weekly history.
 import { describe, expect, it } from "vitest";
-import { ageSpan, monitorTitles, stressCardLabel, stressEmpty, weekBefore, weeklyText } from "./format";
+import { ageSpan, monitorTitles, stressCardLabel, stressEmpty, stressVsLine, weekBefore, weeklyText } from "./format";
 
 describe("ageSpan", () => {
   it("spans whole fives with a few years of air around both ages", () => {
@@ -79,5 +79,19 @@ describe("stressCardLabel", () => {
   it("speaks the time in words, never h:mm hours", () => {
     expect(plain(stressCardLabel(45, null))).toBe("Stress: 45 minutes of high stress today");
     expect(plain(stressCardLabel(72, "More than a typical Monday"))).toBe("Stress: 1 hour 12 minutes of high stress today. More than a typical Monday");
+  });
+});
+
+describe("stressVsLine", () => {
+  it("says about the same on an even day, not under", () => {
+    expect(stressVsLine(0, 0, "Monday")).toEqual({ text: "About the same as a typical Monday so far", dir: "flat" });
+    expect(stressVsLine(31, 30, "Monday")?.dir).toBe("flat");
+  });
+  it("says more or so-far-under past a minute either way", () => {
+    expect(stressVsLine(40, 30, "Monday")).toEqual({ text: "More than a typical Monday", dir: "up" });
+    expect(stressVsLine(10, 30, "Monday")).toEqual({ text: "So far, under a typical Monday", dir: "down" });
+  });
+  it("has no line without a typical day", () => {
+    expect(stressVsLine(10, null, "Monday")).toBeNull();
   });
 });
