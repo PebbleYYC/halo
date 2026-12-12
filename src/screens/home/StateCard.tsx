@@ -46,7 +46,7 @@ export function StateCard({ state: given, today, timeZone, onOpen, onBreathe }: 
       <HomeCard icon={Leaf} iconTint="sky" title="Stress so far today" onPress={onOpen} accessibilityLabel="Stress so far today: not enough still minutes yet. Opens Stress." gap={8}>
         <Txt size={15} lineHeight={20} style={{ color: c.sub }}>
           {state.mix.active > 0
-            ? `Stress is read while you’re still; so far today you’ve mostly been on the move (${minutesText(state.mix.active)}).`
+            ? `Stress is read while you’re still, and you’ve been on the move for ${minutesText(state.mix.active)} so far today.`
             : `Stress is read from your still, awake minutes. It shows here once your band has synced a few of them ${when}.`}
         </Txt>
       </HomeCard>

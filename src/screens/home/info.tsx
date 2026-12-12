@@ -38,16 +38,16 @@ export const ENERGY_INFO: InfoContent = {
   body: (
     <>
       <P>
-        Energy Bank estimates your energy reserve around the clock, from 5 to 100, in the manner of Garmin’s Body Battery: sleep fills it, more after a restful
-        night, and the waking day spends it through exertion, stressful stretches and time awake, while calm, still periods give a little back. Each day
-        carries on from where the last one ended. It is Halo’s own estimate, not a measurement and not Garmin’s number.
+        Energy Bank estimates your energy from 5 to 100, like Garmin’s Body Battery. Sleep fills it, more after a restful night. Exertion, stress and
+        time awake spend it, and calm, still moments give a little back. Each day starts where the last one ended. It’s Halo’s own estimate, not a
+        measurement.
       </P>
       <BandRows
         rows={[
-          ["recoveryGreen", "76-100: high."],
-          ["recoveryGreen", "51-75: medium."],
-          ["recoveryYellow", "26-50: low."],
-          ["recoveryRed", "5-25: very low."],
+          ["recoveryGreen", "76–100: high."],
+          ["recoveryGreen", "51–75: medium."],
+          ["recoveryYellow", "26–50: low."],
+          ["recoveryRed", "5–25: very low."],
         ]}
       />
     </>
@@ -58,7 +58,7 @@ export const STRAIN_RECOVERY_INFO: InfoContent = {
   title: "Strain & recovery",
   body: (
     <>
-      <P>Your last 7{NBSP}days side by side: Day Strain in blue on the left scale, from 0 to 21, and Recovery on the right scale, from 0 to 100%.</P>
+      <P>Your last 7{NBSP}days side by side: Strain as the orange line, on the left scale from 0 to 21, and Recovery as bars, on the right from 0 to 100%.</P>
       <P>High strain on one day often shows up as lower Recovery the next morning. Days without a score are left as gaps.</P>
     </>
   ),

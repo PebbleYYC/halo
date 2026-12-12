@@ -52,7 +52,7 @@ export function HeartRateCard({ today, onOpen }: { today: boolean; onOpen: () =>
   const when = streaming ? (lost ? "Reconnecting" : "Live") : latest ? readingAge(latest.ts, now, app.timeZone) : null;
   const stale = !streaming && !!latest && now - latest.ts * 1000 >= STALE_MS;
   const source =
-    app.source === "demo" ? "Demo data; nothing is read from Health Connect." : app.source === "google" ? "From Google Health; your Fitbit uploads it every 15–20 minutes." : "From Health Connect; Google Health syncs it every 15–20 minutes.";
+    app.source === "demo" ? "Demo data. Nothing is read from Health Connect." : app.source === "google" ? "From Google Health. Your Fitbit sends it every 15 to 20 minutes." : "From Health Connect. Google Health syncs it every 15 to 20 minutes.";
 
   let context: React.ReactNode;
   if (streaming) {
