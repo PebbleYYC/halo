@@ -30,7 +30,8 @@ export function useOpenCheckInListener(listener: Listener) {
 let version = 0;
 const watchers = new Set<() => void>();
 
-/** Bumped after every journal, behaviour or log write. */
+/** Bumped after every journal, behaviour or log write. Journal's reads are cached under this version (journalKey,
+ *  logKey), so a write that skips it stays hidden until the next scoring run. */
 export function bumpJournal() {
   version += 1;
   for (const w of watchers) w();

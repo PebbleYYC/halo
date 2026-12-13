@@ -5,7 +5,8 @@ import * as React from "react";
 import * as Notifications from "expo-notifications";
 import { useRootNavigationState } from "expo-router";
 import { openRoute } from "@/lib/openRoute";
-import { handleMedResponse } from "./medReminders";
+import { bumpJournal } from "@/screens/journal/state";
+import { handleMedResponse, onMedTaken } from "./medReminders";
 
 /** "pulse://settings?s=source" → "/settings?s=source"; a path passes through. */
 export function pathOf(url: string): string {
@@ -19,6 +20,11 @@ export function useNotificationDeepLinks(): void {
   const navReady = !!useRootNavigationState()?.key;
   const response = Notifications.useLastNotificationResponse();
   const handled = React.useRef<string | null>(null);
+  // A dose taken from a reminder is a journal write: Journal's cached reads must refetch it.
+  React.useEffect(() => {
+    onMedTaken(bumpJournal);
+    return () => onMedTaken(null);
+  }, []);
   React.useEffect(() => {
     if (!navReady || !response) return;
     const key = `${response.notification.request.identifier}@${response.notification.date}`;

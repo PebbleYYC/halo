@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { bumpJournal, journalKey, journalVersion, logKey } from "./state";
 
+// Journal's reads are cached under these keys: every journal or log write must call bumpJournal(), or it stays hidden
+// until the next scoring run (a medicine reminder's Taken does, through onMedTaken in background/links.ts).
 describe("journal cache keys", () => {
   it("change with the day, the source and every write", () => {
     const v = journalVersion();
