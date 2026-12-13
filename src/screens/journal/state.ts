@@ -30,11 +30,21 @@ export function useOpenCheckInListener(listener: Listener) {
 let version = 0;
 const watchers = new Set<() => void>();
 
-/** Bumped after every journal, behaviour or log write. */
+/** Bumped after every journal, behaviour or log write. Journal's reads are cached under this version (journalKey,
+ *  logKey), so a write that skips it stays hidden until the next scoring run. */
 export function bumpJournal() {
   version += 1;
   for (const w of watchers) w();
 }
+
+/** The journal data version now, outside React (Today's warm list). */
+export function journalVersion(): number {
+  return version;
+}
+
+/** The cache keys for a day's journal and log: the version is in them, so a write is shown at once. */
+export const journalKey = (day: string, v: number) => `journal:${day}:${v}`;
+export const logKey = (day: string, demo: boolean, v: number) => `log:${demo ? "demo" : "live"}:${day}:${v}`;
 
 /** The journal data version: put it in a useQuery's deps to refetch after a write. */
 export function useJournalVersion(): number {
