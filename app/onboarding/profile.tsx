@@ -9,7 +9,7 @@ import * as React from "react";
 import { Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CalendarDays } from "lucide-react-native";
+import { CalendarDays } from "@/ui/icons";
 import type { Sex } from "@/data/types";
 import { maskDate } from "@/lib/dateInput";
 import { heightFromDraft, PRESETS, presetOf, type Preset } from "@/lib/units";

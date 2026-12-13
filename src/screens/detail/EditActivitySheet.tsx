@@ -2,7 +2,7 @@
 // (exerciseEdits.ts); saving rescores the day, or both days when the start crosses midnight.
 import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Check, ChevronRight, Minus, Plus } from "lucide-react-native";
+import { Check, ChevronRight, Minus, Plus } from "@/ui/icons";
 import { exerciseEntry, FITBIT_EXERCISES, typeLabel } from "@/lib/activityTypes";
 import { clock, hmm } from "@/lib/format";
 import { localDay } from "@/lib/time";

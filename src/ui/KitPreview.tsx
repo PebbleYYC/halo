@@ -9,7 +9,7 @@ import Animated, { useAnimatedRef, useScrollOffset } from "react-native-reanimat
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { Activity, Bell, Bluetooth, Heart, Hourglass, Moon, Plus, Rabbit, Ruler, Share2, Sparkles, Sun, Target, Thermometer, Turtle, Wind, Zap } from "lucide-react-native";
+import { Activity, Bell, Bluetooth, Heart, Hourglass, Moon, Plus, Rabbit, Ruler, Share2, Sparkles, Sun, Target, Thermometer, Turtle, Wind, Zap } from "@/ui/icons";
 import { CalmButton, CalmChip, CalmField, CalmInput, CalmProgress, GroupList, Notice, RoundButton, TintPill } from "@/screens/settings/calmKit";
 import { ButtonRow, CheckRow, Disclosure, FormRow, HeroCard, InfoRow, InsetGroup, MenuRow, NavRow, ProfileCard, RowBox, SearchField, Step, SwitchRow } from "@/screens/settings/list";
 import type { Metric } from "@/lib/reasons";

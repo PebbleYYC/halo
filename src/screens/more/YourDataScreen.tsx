@@ -7,7 +7,7 @@ import * as React from "react";
 import { View } from "react-native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { CalendarDays, Download, ListChecks } from "lucide-react-native";
+import { CalendarDays, Download, ListChecks } from "@/ui/icons";
 import { DAY, formatDay, formatValue } from "@/lib/format";
 import { exportFile, getYourData, type ExportFormat, type ExportKind } from "@/queries/settings";
 import { useApp, useQuery, useQueryCtx } from "@/state/app";

@@ -1,7 +1,7 @@
 // Today's headache-risk card: only on a Medium or High day (today's, else tomorrow's), with the main reason. Opens
 // the Headache risk page.
 import * as React from "react";
-import { CloudRain } from "lucide-react-native";
+import { CloudRain } from "@/ui/icons";
 import { getHeadache } from "@/queries/headache";
 import { useQuery } from "@/state/app";
 import { Txt } from "@/ui";

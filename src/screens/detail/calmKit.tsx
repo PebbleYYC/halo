@@ -5,7 +5,7 @@
 // grouped list per card with half-point hairlines between them.
 import * as React from "react";
 import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
-import type { LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "@/ui/icons";
 import type { ChipTone, Tone } from "@/lib/bands";
 import { alpha } from "@/lib/utils";
 import { Txt } from "@/ui";

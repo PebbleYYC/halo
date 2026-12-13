@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native-svg", () => ({ default: () => null, Circle: () => null, Ellipse: () => null, Path: () => null }));
-vi.mock("lucide-react-native", () => Object.fromEntries(["Accessibility", "Activity", "Bike", "BicepsFlexed", "Disc", "Dumbbell", "Fish", "Flame", "Footprints", "HandFist", "Mountain", "MountainSnow", "Music", "RugbyBall", "Sailboat", "Snowflake", "Swords", "Timer", "Trophy", "Volleyball", "WavesLadder", "Wind"].map((n) => [n, `lucide:${n}`])));
+vi.mock("@/ui/icons", () => Object.fromEntries(["Accessibility", "Activity", "Bike", "BicepsFlexed", "Disc", "Dumbbell", "Fish", "Flame", "Footprints", "HandFist", "Mountain", "MountainSnow", "Music", "RugbyBall", "Sailboat", "Snowflake", "Swords", "Timer", "Trophy", "Volleyball", "WavesLadder", "Wind"].map((n) => [n, `lucide:${n}`])));
 
 describe("activity icons", () => {
   it("pick by type, then by name for what Health Connect has no type for", async () => {

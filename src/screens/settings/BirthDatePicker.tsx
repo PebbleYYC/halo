@@ -5,7 +5,7 @@
 // one it is a filled field (onboarding). Scrolling or tapping a row picks.
 import * as React from "react";
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import { CalendarDays } from "lucide-react-native";
+import { CalendarDays } from "@/ui/icons";
 import { DAY, formatDay } from "@/lib/format";
 import { Txt } from "@/ui";
 import { useSoftFill } from "@/ui/components/calmKit";

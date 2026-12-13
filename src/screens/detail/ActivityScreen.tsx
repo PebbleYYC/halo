@@ -5,7 +5,7 @@
 // rate through the workout coloured by zone, time in zones, Training Effect, heart-rate recovery and what this kind of
 // workout costs next-morning Recovery. No date switcher; back falls back to that day's Strain.
 import { glyphForType } from "@/ui/activityGlyphs";
-import { Pencil } from "lucide-react-native";
+import { Pencil } from "@/ui/icons";
 import { GlassButton } from "@/ui/components/GlassButton";
 import { EditActivitySheet } from "./EditActivitySheet";
 import { EffortCard } from "./EffortCard";

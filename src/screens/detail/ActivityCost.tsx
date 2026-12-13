@@ -5,7 +5,7 @@
 // footer. The wording lives in src/queries/activityCost.ts.
 import * as React from "react";
 import { Pressable, View } from "react-native";
-import { Activity } from "lucide-react-native";
+import { Activity } from "@/ui/icons";
 import { clock, formatValue, MISSING } from "@/lib/format";
 import { baselineText, bounceText, costCaption, costSentence, costTone, costValue, getActivityCost } from "@/queries/activityCost";
 import type { ActivityCostEntry, ActivityCostVM, ActivityVM, DetectedItem } from "@/queries";

@@ -4,7 +4,7 @@
 import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Activity, Brain, ChevronRight, Flame, Footprints, HeartPulse, Lightbulb, Moon, Scale, type LucideIcon } from "lucide-react-native";
+import { Activity, Brain, ChevronRight, Flame, Footprints, HeartPulse, Lightbulb, Moon, Scale, type LucideIcon } from "@/ui/icons";
 import { useScreenAccent, type AccentFamily } from "@/ui/accents";
 import { useCalm, type CalmTint } from "@/ui/calm";
 import { CARD_RADIUS } from "./Card";

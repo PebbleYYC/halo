@@ -5,7 +5,7 @@ import { useScrollTopOnReselect } from "@/ui/motion/tabReselect";
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { CircleAlert } from "lucide-react-native";
+import { CircleAlert } from "@/ui/icons";
 import { DateSwitcher, DetailHeader, EmptyState, Ground, useTheme, type DetailShellProps } from "@/ui";
 import { DetailLargeTitle, useBarInset } from "@/ui/components/DetailHeader";
 import { useBottomClearance } from "@/ui/components/PageShell";

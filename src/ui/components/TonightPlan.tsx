@@ -3,7 +3,7 @@
 // chosen one carries iOS's blue tick, each with its share of tonight's need and its own bedtime, then the need itself.
 import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { AlarmClock, Check, Sunset, type LucideIcon } from "lucide-react-native";
+import { AlarmClock, Check, Sunset, type LucideIcon } from "@/ui/icons";
 import { clock, hmm } from "@/lib/format";
 import { useCalm } from "@/ui/calm";
 import { font } from "@/ui/fonts";

@@ -6,7 +6,7 @@
 import * as React from "react";
 import { View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { Moon, type LucideIcon } from "lucide-react-native";
+import { Moon, type LucideIcon } from "@/ui/icons";
 import { GOAL_KEYS, GOAL_META, type GoalKey } from "@/queries/goals";
 import type { Units } from "@/lib/units";
 import { DEFAULT_GOALS, isDefaultGoals, parseTarget, targetLimit, targetText, useGoals, withEnabled, withTarget, type TargetKey } from "@/state/goals";

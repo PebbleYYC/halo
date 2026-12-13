@@ -1,6 +1,6 @@
 import * as React from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import { Activity, HeartPulse, Hourglass, RefreshCw, Watch, type LucideIcon } from "lucide-react-native";
+import { Activity, HeartPulse, Hourglass, RefreshCw, Watch, type LucideIcon } from "@/ui/icons";
 import { reasonCopy, type ReasonCode } from "@/lib/reasons";
 import { useCalm } from "@/ui/calm";
 import { IconTile } from "./calmKit";

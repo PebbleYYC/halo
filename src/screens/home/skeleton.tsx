@@ -6,7 +6,7 @@
 import * as React from "react";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { Activity, ChartNoAxesCombined, Heart, NotebookPen, Target, type LucideIcon } from "lucide-react-native";
+import { Activity, ChartNoAxesCombined, Heart, NotebookPen, Target, type LucideIcon } from "@/ui/icons";
 import { DASHBOARD_DEFAULT, DASHBOARD_LABEL, type DashboardKey } from "@/queries";
 import { accentFamily, InfoButton, SectionShell, Skeleton, SkeletonText, TimelineSkeleton, Txt } from "@/ui";
 import { useCalm, type CalmTint } from "@/ui/calm";

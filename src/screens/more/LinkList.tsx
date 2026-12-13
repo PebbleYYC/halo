@@ -5,7 +5,7 @@
 import * as React from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { useRouter, type Href } from "expo-router";
-import type { LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "@/ui/icons";
 import type { SystemColor } from "@/ui/calm";
 import type { CalmTint } from "../settings/calmKit";
 import { InsetGroup, NavRow } from "../settings/list";

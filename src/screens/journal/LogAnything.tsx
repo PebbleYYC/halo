@@ -4,7 +4,7 @@
 // estimate; workouts are noted as coming from the band. "Add" saves everything shown.
 import * as React from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { CalendarCheck, Droplet, HeartPulse, Pill, Scale, Smile, Thermometer, Utensils, Watch, X, type LucideIcon } from "lucide-react-native";
+import { CalendarCheck, Droplet, HeartPulse, Pill, Scale, Smile, Thermometer, Utensils, Watch, X, type LucideIcon } from "@/ui/icons";
 import { coachParse } from "@/coach/logAnything";
 import { useHasCoachKey } from "@/coach/session";
 import { parseLog, type ParseCtx, type Parsed } from "@/lib/logParse";

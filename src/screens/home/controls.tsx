@@ -7,7 +7,7 @@ import * as React from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
-import { Check, Moon, Sun, type LucideIcon } from "lucide-react-native";
+import { Check, Moon, Sun, type LucideIcon } from "@/ui/icons";
 import type { HomeVM } from "@/queries";
 import { formatDay } from "@/lib/format";
 import { alpha, mix } from "@/lib/utils";

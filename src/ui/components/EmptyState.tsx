@@ -1,6 +1,6 @@
 import * as React from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import type { LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "@/ui/icons";
 import { useCalm } from "@/ui/calm";
 import { Button } from "./Button";
 import { IconTile } from "./calmKit";

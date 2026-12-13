@@ -6,7 +6,7 @@
 // as text, and it is also logged (one entry per day) so it can be read over adb while diagnosing.
 import * as React from "react";
 import { ActivityIndicator, Share, View } from "react-native";
-import { ClipboardCheck, ClipboardList, Share2 } from "lucide-react-native";
+import { ClipboardCheck, ClipboardList, Share2 } from "@/ui/icons";
 import { googleToken } from "@/google/auth";
 import { runGoogleDataCheck } from "@/google/dataCheck";
 import { runDataCheck } from "@/health/dataCheck";

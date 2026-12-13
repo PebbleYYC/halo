@@ -8,7 +8,7 @@ import { StableTextInput } from "@/ui/components/StableTextInput";
 import * as React from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { ArrowDown, ArrowUp, Minus, Plus, Search } from "lucide-react-native";
+import { ArrowDown, ArrowUp, Minus, Plus, Search } from "@/ui/icons";
 import { DASHBOARD_GROUPS, DASHBOARD_LABEL, DASHBOARD_METRICS, type DashboardKey } from "@/queries";
 import { moved } from "@/lib/utils";
 import { accentFamily, BottomSheet, Button, font, SheetSection, Txt } from "@/ui";

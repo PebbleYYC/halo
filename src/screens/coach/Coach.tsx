@@ -20,7 +20,7 @@ import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { Activity, ArrowUp, Copy, Dumbbell, History, MessageSquarePlus, Moon, NotebookPen, RefreshCw, RotateCcw, Settings2, Share2, Square, type LucideIcon } from "lucide-react-native";
+import { Activity, ArrowUp, Copy, Dumbbell, History, MessageSquarePlus, Moon, NotebookPen, RefreshCw, RotateCcw, Settings2, Share2, Square, type LucideIcon } from "@/ui/icons";
 import type { CoachSuggestion } from "@/core/algorithms/coachSuggestions";
 import { plainText } from "@/coach/chats";
 import { deviceTransport, setCoachContext } from "@/coach/session";

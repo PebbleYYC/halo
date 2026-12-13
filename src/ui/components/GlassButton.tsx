@@ -5,7 +5,7 @@
 import * as React from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
-import { ChevronLeft, X } from "lucide-react-native";
+import { ChevronLeft, X } from "@/ui/icons";
 import { useCalm } from "@/ui/calm";
 import { GlassMaterial } from "@/ui/glass";
 import { usePress, usePressStyle } from "./press";

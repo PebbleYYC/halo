@@ -8,7 +8,7 @@ import * as React from "react";
 import { AppState, Linking, Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useRouter, type Href } from "expo-router";
-import { Check, CircleAlert, HeartPulse, History, MessageCircle, MessagesSquare, Minus, Settings2, TriangleAlert } from "lucide-react-native";
+import { Check, CircleAlert, HeartPulse, History, MessageCircle, MessagesSquare, Minus, Settings2, TriangleAlert } from "@/ui/icons";
 import { providerLabel } from "@/coach/providers";
 import { useChatCount, useCoachSetup } from "@/coach/session";
 import { googleSignInAvailable } from "@/google/auth";

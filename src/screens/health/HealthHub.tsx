@@ -11,7 +11,7 @@ import * as React from "react";
 import { getHeadache } from "@/queries/headache";
 import { LEVEL as HEADACHE_LEVEL } from "./Headache";
 import { View } from "react-native";
-import { ChartLine, CloudRain, Dumbbell, HeartPulse, ShieldCheck, Utensils, Waves } from "lucide-react-native";
+import { ChartLine, CloudRain, Dumbbell, HeartPulse, ShieldCheck, Utensils, Waves } from "@/ui/icons";
 import type { ChipTone } from "@/lib/bands";
 import { DAY, formatDay, formatValue, MISSING } from "@/lib/format";
 import { minutesText } from "@/queries/outlook";

@@ -4,7 +4,7 @@
 // works with Halo closed once Android gives it notification access. Google Health stays the band's owner.
 import * as React from "react";
 import { AppState, PermissionsAndroid, Platform, Pressable, View } from "react-native";
-import { BatteryMedium, Bell, Moon, Phone, Trash2, Vibrate, Watch } from "lucide-react-native";
+import { BatteryMedium, Bell, Moon, Phone, Trash2, Vibrate, Watch } from "@/ui/icons";
 import {
   airErrorWords,
   clearRelayActivity,

@@ -7,7 +7,7 @@
 // permission first. The groups rise into place as the page opens.
 import * as React from "react";
 import { AppState, Linking, View } from "react-native";
-import { Bell, BellRing, CalendarRange, CloudOff, Download, Flame, Moon, NotebookPen, Lightbulb, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react-native";
+import { Bell, BellRing, CalendarRange, CloudOff, Download, Flame, Moon, NotebookPen, Lightbulb, RefreshCw, ShieldCheck, TriangleAlert } from "@/ui/icons";
 import { applyBedtime } from "@/background/alerts";
 import { DEEP_LINK, formatTime, parseTime, recoveryBody } from "@/background/decide";
 import * as IntentLauncher from "expo-intent-launcher";

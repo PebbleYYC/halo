@@ -14,7 +14,7 @@ import * as React from "react";
 import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CircleAlert } from "lucide-react-native";
+import { CircleAlert } from "@/ui/icons";
 import Animated from "react-native-reanimated";
 import { RevealScroll, useRevealScroll } from "@/ui/motion/Rise";
 import { dayLabel } from "@/lib/format";

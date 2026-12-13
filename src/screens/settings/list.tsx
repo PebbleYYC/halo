@@ -11,7 +11,7 @@ import * as React from "react";
 import { ActivityIndicator, Image, Keyboard, Pressable, StyleSheet, TextInput, type StyleProp, type ViewStyle, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInUp, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, ChevronsUpDown, Search, UserRound, X, type LucideIcon } from "lucide-react-native";
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, ChevronsUpDown, Search, UserRound, X, type LucideIcon } from "@/ui/icons";
 import { scheduleOnRN } from "react-native-worklets";
 import { Mark, Txt } from "@/ui";
 import { CHEVRON, iconRadius, OnCard, recolorIcon, useSurface } from "@/ui/components/calmKit";

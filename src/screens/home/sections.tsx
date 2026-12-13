@@ -7,7 +7,7 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { Activity, BatteryCharging, CalendarRange, ChartNoAxesCombined, Check, CircleAlert, Droplet, Dumbbell, Footprints, HeartPulse, Info, Lightbulb, NotebookPen, Plus, Scale, Smile, Thermometer, TriangleAlert, Utensils, Waves, type LucideIcon } from "lucide-react-native";
+import { Activity, BatteryCharging, CalendarRange, ChartNoAxesCombined, Check, CircleAlert, Droplet, Dumbbell, Footprints, HeartPulse, Info, Lightbulb, NotebookPen, Plus, Scale, Smile, Thermometer, TriangleAlert, Utensils, Waves, type LucideIcon } from "@/ui/icons";
 import { clock, DAY, formatDay, formatValue } from "@/lib/format";
 import { dayHref } from "@/lib/day";
 import { alpha } from "@/lib/utils";

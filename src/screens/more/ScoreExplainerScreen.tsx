@@ -7,7 +7,7 @@ import * as React from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { ChevronLeft, ChevronRight, CircleAlert } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, CircleAlert } from "@/ui/icons";
 import { DetailShell, EmptyState, Txt } from "@/ui";
 import { usePress, usePressStyle } from "@/ui/components/press";
 import { font } from "@/ui/fonts";

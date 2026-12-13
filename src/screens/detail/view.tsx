@@ -35,7 +35,7 @@ import {
   Wind,
   Zap,
   type LucideIcon,
-} from "lucide-react-native";
+} from "@/ui/icons";
 import { deltaTone } from "@/lib/bands";
 import { formatValue, NBSP, type FormatKey } from "@/lib/format";
 import { dayHref } from "@/lib/day";

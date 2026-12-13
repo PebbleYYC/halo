@@ -5,7 +5,7 @@
 // spring, the digits roll and the glow blooms with them, all on the UI thread; Reduce motion shows the end state.
 import * as React from "react";
 import { View } from "react-native";
-import { Flame, HeartPulse, Moon } from "lucide-react-native";
+import { Flame, HeartPulse, Moon } from "@/ui/icons";
 import { BAND_WORD, DATA_COLORS, recoveryBand } from "@/lib/bands";
 import { dialAriaLabel, formatValue } from "@/lib/format";
 import { useRebuilding } from "@/lib/rebuilding";

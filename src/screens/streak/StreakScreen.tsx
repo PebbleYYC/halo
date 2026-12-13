@@ -5,7 +5,7 @@
 // src/queries/streak.ts, shared with the capsule's count.
 import * as React from "react";
 import { View } from "react-native";
-import { Flame as FlameIcon } from "lucide-react-native";
+import { Flame as FlameIcon } from "@/ui/icons";
 import { DAY, formatDay } from "@/lib/format";
 import { addDays, daysBetween } from "@/lib/time";
 import { alpha } from "@/lib/utils";

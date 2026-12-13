@@ -5,7 +5,7 @@ import { glyphForType, type Glyph } from "@/ui/activityGlyphs";
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { Bike, ChevronRight, Dumbbell, Footprints, PersonStanding, Timer, type LucideIcon } from "lucide-react-native";
+import { Bike, ChevronRight, Dumbbell, Footprints, PersonStanding, Timer, type LucideIcon } from "@/ui/icons";
 import { clock, durationShort, durationWords, formatValue, spoken } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
 import { conversionFor, METRIC, shown, type Units } from "@/lib/units";

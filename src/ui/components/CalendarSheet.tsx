@@ -6,7 +6,7 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import { usePathname } from "expo-router";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronLeft, ChevronRight } from "@/ui/icons";
 import { BAND_COLOR, DATA_COLORS, recoveryBand } from "@/lib/bands";
 import { DAY, formatDay, formatValue } from "@/lib/format";
 import { addDays } from "@/lib/time";

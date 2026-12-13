@@ -6,7 +6,7 @@
 import { isVitalConcern } from "@/core/algorithms/healthMonitor";
 import * as React from "react";
 import { View } from "react-native";
-import { Activity, Droplet, Heart, Thermometer, Wind, type LucideIcon } from "lucide-react-native";
+import { Activity, Droplet, Heart, Thermometer, Wind, type LucideIcon } from "@/ui/icons";
 import { formatValue, spoken, type FormatKey } from "@/lib/format";
 import type { Vital, VitalKey } from "@/queries";
 import { useApp } from "@/state/app";

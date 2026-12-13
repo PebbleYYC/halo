@@ -8,7 +8,7 @@ import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
-import { ChevronRight, Flame, HeartPulse, Lightbulb, Moon, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, Flame, HeartPulse, Lightbulb, Moon, type LucideIcon } from "@/ui/icons";
 import { useCalm, type CalmTint } from "@/ui/calm";
 import { font } from "@/ui/fonts";
 import { REASE } from "@/ui/motion/easing";

@@ -5,7 +5,7 @@
 // refuses says why; when Google says sign-in isn't set up for Halo, the Google Cloud steps (src/google/setup.ts).
 import * as React from "react";
 import { Share, View } from "react-native";
-import { Check, CircleAlert, Cloud, Minus, Share2, TriangleAlert, type LucideIcon } from "lucide-react-native";
+import { Check, CircleAlert, Cloud, Minus, Share2, TriangleAlert, type LucideIcon } from "@/ui/icons";
 import { HEALTH_SCOPES, SCOPE_LABEL } from "@/google/auth";
 import { setupText, SETUP_STEPS } from "@/google/setup";
 import { readSyncDoc, type SyncDoc } from "@/google/state";

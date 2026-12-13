@@ -11,7 +11,7 @@
 import { balanceWords, type Balance } from "@/queries/energy";
 import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Camera, ChartColumn, Pencil, PencilLine, Plus, Trash2, TriangleAlert, Utensils, type LucideIcon } from "lucide-react-native";
+import { Camera, ChartColumn, Pencil, PencilLine, Plus, Trash2, TriangleAlert, Utensils, type LucideIcon } from "@/ui/icons";
 import { FORMATS } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
 import { KG_PER_LB, roundTo } from "@/lib/units";

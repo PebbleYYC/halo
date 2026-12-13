@@ -32,7 +32,7 @@ import {
   Wind,
   Zap,
   type LucideIcon,
-} from "lucide-react-native";
+} from "@/ui/icons";
 import type { FormatKey } from "@/lib/format";
 import type { EnergyBankVM, HomeVM, KeyStat, SleepPlanVM as PlanVM } from "@/queries";
 import type { EnergySeries, KeyStatRowProps, SleepPlanVM } from "@/ui";

@@ -3,7 +3,7 @@ import * as React from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Info, X } from "lucide-react-native";
+import { Info, X } from "@/ui/icons";
 import type { ChipTone } from "@/lib/bands";
 import { useCalm } from "@/ui/calm";
 import { REASE } from "@/ui/motion/easing";

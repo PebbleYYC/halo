@@ -2,7 +2,7 @@
 // Nov 3) and the time, 15 minutes a step, with Now to come back. The value stays the form's wall-clock string.
 import * as React from "react";
 import { Pressable, View } from "react-native";
-import { ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from "@/ui/icons";
 import { Txt } from "@/ui";
 import { useCalm } from "@/ui/calm";
 import { haptic } from "@/ui/motion/haptics";

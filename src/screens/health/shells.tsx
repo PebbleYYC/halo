@@ -6,7 +6,7 @@ import { AvatarButton } from "@/ui/components/AvatarButton";
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
-import { CloudOff } from "lucide-react-native";
+import { CloudOff } from "@/ui/icons";
 import { useApp } from "@/state/app";
 import { useSyncShell } from "@/screens/home/status";
 import {

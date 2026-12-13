@@ -6,7 +6,7 @@
 import * as React from "react";
 import { View } from "react-native";
 import Svg, { Line } from "react-native-svg";
-import { Activity } from "lucide-react-native";
+import { Activity } from "@/ui/icons";
 import { formatValue } from "@/lib/format";
 import type { HrvStatusVM } from "@/queries";
 import type { Metric } from "@/lib/reasons";

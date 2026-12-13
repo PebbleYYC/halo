@@ -2,7 +2,7 @@
 // its app, or Halo lost its permission). Says what to check, and goes once the next import brings new data. The
 // notification of the same name is decide.ts's.
 import * as React from "react";
-import { CloudOff } from "lucide-react-native";
+import { CloudOff } from "@/ui/icons";
 import { dataGap, isOwnData, lastDataWords, noDataCheck } from "@/background/decide";
 import { useApp, useQuery } from "@/state/app";
 import { Txt } from "@/ui";

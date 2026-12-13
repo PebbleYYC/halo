@@ -3,7 +3,7 @@
 // revolution a second, on the UI thread (a Reanimated repeat; still under Reduce motion).
 import * as React from "react";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import { RefreshCw } from "lucide-react-native";
+import { RefreshCw } from "@/ui/icons";
 import { useApp } from "@/state/app";
 import { reduceMotionNow } from "@/ui/motion/system";
 import { useCalm } from "./calmKit";

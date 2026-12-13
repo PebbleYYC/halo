@@ -4,7 +4,7 @@
 // request goes straight from the device to the provider, and the key is kept in the Android Keystore-backed store.
 import * as React from "react";
 import { ActivityIndicator, Linking, Pressable, View, type TextInputProps } from "react-native";
-import { BotMessageSquare, Eye, EyeOff, KeyRound, Lock, Receipt, ShieldCheck, TriangleAlert, type LucideIcon } from "lucide-react-native";
+import { BotMessageSquare, Eye, EyeOff, KeyRound, Lock, Receipt, ShieldCheck, TriangleAlert, type LucideIcon } from "@/ui/icons";
 import { PROVIDERS, providerOf } from "@/coach/providers";
 import { testDeviceKey } from "@/coach/session";
 import { saveProvider, setConsent } from "@/coach/storage";

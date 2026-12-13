@@ -7,7 +7,7 @@ import * as React from "react";
 import { Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Line } from "react-native-svg";
-import { Activity, ArrowDown, BedDouble, Heart, Thermometer, Wind, type LucideIcon } from "lucide-react-native";
+import { Activity, ArrowDown, BedDouble, Heart, Thermometer, Wind, type LucideIcon } from "@/ui/icons";
 import { DATA_COLORS, recoveryBand, recoveryColor } from "@/lib/bands";
 import { formatDay, formatValue, type FormatKey } from "@/lib/format";
 import { reasonCopy } from "@/lib/reasons";

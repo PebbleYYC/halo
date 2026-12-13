@@ -5,7 +5,7 @@
 // full credits stay in LICENSE and the README.
 import * as React from "react";
 import { Linking, View } from "react-native";
-import { Bug, Download, MessageCircle, RefreshCw } from "lucide-react-native";
+import { Bug, Download, MessageCircle, RefreshCw } from "@/ui/icons";
 import { downloadingLabel, useUpdate } from "@/update/useUpdate";
 import { Mark, Txt } from "@/ui";
 import { Hairline, useCalm } from "../settings/calmKit";

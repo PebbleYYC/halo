@@ -7,7 +7,7 @@ import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "@/ui/icons";
 import { Txt } from "@/ui";
 import { usePress, usePressStyle } from "@/ui/components/press";
 import { LiquidGlass } from "@/ui/glass";

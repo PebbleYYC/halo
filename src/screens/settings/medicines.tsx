@@ -2,7 +2,7 @@
 // Snooze right on the notification, src/background/medReminders.ts). The doses themselves live in the journal.
 import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { BellRing, Minus, Pill, Plus, X } from "lucide-react-native";
+import { BellRing, Minus, Pill, Plus, X } from "@/ui/icons";
 import { askNotificationPermission } from "@/background/notify";
 import { syncMedReminders } from "@/background/medReminders";
 import { newMedId, removeMedicine, saveMedicine, scheduleText, useMedicines, type MedSchedule } from "@/state/medicines";

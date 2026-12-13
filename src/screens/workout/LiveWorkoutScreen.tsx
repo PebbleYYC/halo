@@ -14,7 +14,7 @@
 import * as React from "react";
 import { View } from "react-native";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
-import { Activity, Check, Heart, HeartPulse, Play, RotateCcw, Square } from "lucide-react-native";
+import { Activity, Check, Heart, HeartPulse, Play, RotateCcw, Square } from "@/ui/icons";
 import { zoneNumber, zones } from "@/core/scoring/zones";
 import type { LiveSample } from "@/health/ble";
 import { DATA_COLORS } from "@/lib/bands";

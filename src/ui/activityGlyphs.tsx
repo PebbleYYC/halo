@@ -25,7 +25,7 @@ import {
   Volleyball,
   WavesLadder,
   Wind,
-} from "lucide-react-native";
+} from "@/ui/icons";
 
 /** What every activity icon takes: Lucide's own props. */
 export type GlyphProps = { size?: number; color?: string; strokeWidth?: number };

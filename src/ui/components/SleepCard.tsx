@@ -1,6 +1,6 @@
 import * as React from "react";
 import { View } from "react-native";
-import { Moon } from "lucide-react-native";
+import { Moon } from "@/ui/icons";
 import { clock, durationWords } from "@/lib/format";
 import { useCalm } from "@/ui/calm";
 import { TimelineRow, TimelineSkeleton } from "./ActivityCard";

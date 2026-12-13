@@ -3,7 +3,7 @@
 // (a hot shower, a stressful call), which also sets aside new ones like it once it has seen two.
 import * as React from "react";
 import { View } from "react-native";
-import { Activity } from "lucide-react-native";
+import { Activity } from "@/ui/icons";
 import { setReview, type ReviewKind } from "@/lib/detectedReview";
 import { RPE_LEVELS, setRpe } from "@/lib/sessionRpe";
 import { formatValue, windowLabel } from "@/lib/format";

@@ -10,7 +10,8 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withS
 import * as Haptics from "expo-haptics";
 import { perf } from "@/lib/perf";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { createLucideIcon, HeartPlus, LayoutGrid, Menu, MessagesSquare, Moon, NotebookPen, Plus, type LucideIcon } from "lucide-react-native";
+import { HeartPlus, LayoutGrid, Menu, MessagesSquare, Moon, NotebookPen, Plus, type LucideIcon, type LucideProps } from "@/ui/icons";
+import Svg, { Circle, Path } from "react-native-svg";
 import { alpha } from "@/lib/utils";
 import { useCalm } from "@/ui/calm";
 import { BAR_FROST, LiquidGlass } from "@/ui/glass";
@@ -22,11 +23,18 @@ import { TAB_BAR_FADE, TAB_BAR_HEIGHT, TAB_BAR_LIFT } from "./PageShell";
 import { Txt } from "./Text";
 import { usePress } from "./press";
 
-/** A running figure, SF Symbols' "figure.run" drawn on lucide's 24 grid (lucide has no runner). */
-const FigureRun = createLucideIcon("figure-run", [
-  ["circle", { cx: "15", cy: "4.5", r: "1.6", key: "head" }],
-  ["path", { d: "M5 20.5l4-1.5 2-4 3 2.5v4M8.5 11l2.5-3.5 4 1 2 3.5h3M11 7.5l-1 6.5", key: "body" }],
-]);
+/**
+ * A running figure, SF Symbols' "figure.run" drawn on lucide's 24 grid (lucide has no runner). Drawn with lucide's
+ * stroke defaults here, since its createLucideIcon only comes with the package root (every icon).
+ */
+const FigureRun = React.forwardRef<Svg, LucideProps>(function FigureRun({ size = 24, color = "currentColor", strokeWidth = 2 }, ref) {
+  return (
+    <Svg ref={ref} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx="15" cy="4.5" r="1.6" />
+      <Path d="M5 20.5l4-1.5 2-4 3 2.5v4M8.5 11l2.5-3.5 4 1 2 3.5h3M11 7.5l-1 6.5" />
+    </Svg>
+  );
+}) as LucideIcon;
 
 export type TabItem = { key: string; label: string; icon: LucideIcon };
 export const TABS: TabItem[] = [

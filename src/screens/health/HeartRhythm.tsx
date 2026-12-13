@@ -6,7 +6,7 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import Reanimated from "react-native-reanimated";
-import { Activity, HeartPulse, type LucideIcon } from "lucide-react-native";
+import { Activity, HeartPulse, type LucideIcon } from "@/ui/icons";
 import { DAY, formatDay, formatValue } from "@/lib/format";
 import type { EcgReading, HeartRhythm as HeartRhythmVM } from "@/queries";
 import { BottomSheet, Txt } from "@/ui";
