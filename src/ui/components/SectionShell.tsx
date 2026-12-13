@@ -1,7 +1,7 @@
 // A titled section or card, the frame every metric block on Today, Health and the detail screens sits in.
 import * as React from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
-import { Activity, ChevronRight, Flame, Heart, HeartPulse, Moon, Scale, Waves, type LucideIcon } from "lucide-react-native";
+import { Activity, ChevronRight, Flame, Heart, HeartPulse, Moon, Scale, Waves, type LucideIcon } from "@/ui/icons";
 import { accentFamily, type AccentFamily } from "@/ui/accents";
 import { useCalm } from "@/ui/calm";
 import { Card } from "./Card";

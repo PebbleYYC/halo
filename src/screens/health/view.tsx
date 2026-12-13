@@ -33,7 +33,7 @@ import {
   Wind,
   Zap,
   type LucideIcon,
-} from "lucide-react-native";
+} from "@/ui/icons";
 import type { FormatKey } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
 import type { KeyStat } from "@/queries";

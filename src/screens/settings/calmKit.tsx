@@ -9,7 +9,7 @@ import * as React from "react";
 import { Pressable, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
 import Reanimated from "react-native-reanimated";
 import { useRouter, type Href } from "expo-router";
-import { ArrowUpRight, ChevronRight, type LucideIcon } from "lucide-react-native";
+import { ArrowUpRight, ChevronRight, type LucideIcon } from "@/ui/icons";
 import { alpha } from "@/lib/utils";
 import { Txt } from "@/ui";
 import { useCalm, type CalmTint } from "@/ui/calm";

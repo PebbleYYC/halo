@@ -7,7 +7,7 @@
 // cm, or feet and inches side by side), shared by Settings › Profile and onboarding.
 import * as React from "react";
 import { View } from "react-native";
-import { Flame, GlassWater, Route, Ruler, Scale, Thermometer, type LucideIcon } from "lucide-react-native";
+import { Flame, GlassWater, Route, Ruler, Scale, Thermometer, type LucideIcon } from "@/ui/icons";
 import { heightDraftOf, heightFromDraft, PRESETS, presetOf, UNIT_NAME, UNIT_SYMBOL, type HeightDraft, type Preset, type UnitKind, type Units } from "@/lib/units";
 import { useUnits } from "@/state/units";
 import type { SystemColor } from "@/ui/calm";

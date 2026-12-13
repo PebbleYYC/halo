@@ -12,7 +12,7 @@ import { DASHBOARD_LABEL, getMetricDetail, isDetailKey, RANGES, type DetailKey, 
 import { useApp, useQuery } from "@/state/app";
 import { trendGoal, useGoals } from "@/state/goals";
 import { useUnits } from "@/state/units";
-import { ChartLine } from "lucide-react-native";
+import { ChartLine } from "@/ui/icons";
 import { DeltaMark, EmptyState, KeyStatRowSkeleton, MetricState, MetricTags, ReasonPlaceholder, SectionShell, SkeletonText, TrendChart, TrendChartSkeleton, useTheme, type TrendSeries } from "@/ui";
 import { useCalm, type CalmTint } from "@/ui/calm";
 import { Sentence, toneInk } from "@/screens/detail/calmKit";

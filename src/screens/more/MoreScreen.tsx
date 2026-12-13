@@ -9,7 +9,7 @@
 import * as React from "react";
 import { useRouter, type Href } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
-import { Archive, Bell, Bluetooth, BookOpen, Cable, CalendarDays, CalendarRange, ChartLine, ClipboardCheck, CloudRain, Pill, Database, Download, FlaskConical, HeartPulse, History, ListChecks, MessagesSquare, Palette, Plug, RefreshCw, Ruler, SwatchBook, Target, Trash2, UserRound, Watch } from "lucide-react-native";
+import { Archive, Bell, Bluetooth, BookOpen, Cable, CalendarDays, CalendarRange, ChartLine, ClipboardCheck, CloudRain, Pill, Database, Download, FlaskConical, HeartPulse, History, ListChecks, MessagesSquare, Palette, Plug, RefreshCw, Ruler, SwatchBook, Target, Trash2, UserRound, Watch } from "@/ui/icons";
 import { providerLabel } from "@/coach/providers";
 import { useCoachSetup } from "@/coach/session";
 import { describeHealthConnect } from "@/health/sync";

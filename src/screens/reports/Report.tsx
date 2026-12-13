@@ -7,7 +7,7 @@
 import * as React from "react";
 import { Pressable, Share as RNShare, View } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { ChevronLeft, ChevronRight, Crosshair, Share, TrendingDown, TrendingUp } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Crosshair, Share, TrendingDown, TrendingUp } from "@/ui/icons";
 import { recoveryBand, type DataColor } from "@/lib/bands";
 import { dayHref } from "@/lib/day";
 import { DAY, formatDay, formatValue, MISSING, rangeLabel } from "@/lib/format";

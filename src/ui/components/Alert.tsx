@@ -9,7 +9,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensio
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "@/ui/icons";
 import { alpha } from "@/lib/utils";
 import { useCalm, type CalmTint } from "@/ui/calm";
 import { iosSpring } from "@/ui/motion/springs";

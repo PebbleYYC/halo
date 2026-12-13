@@ -2,7 +2,7 @@
 // Stress Monitor's still minutes and the minutes on the move. Opens the Stress screen.
 import * as React from "react";
 import { View } from "react-native";
-import { Footprints, Gauge, Leaf, Target, type LucideIcon } from "lucide-react-native";
+import { Footprints, Gauge, Leaf, Target, type LucideIcon } from "@/ui/icons";
 import { clock } from "@/lib/format";
 import { waitingWhen } from "@/lib/greeting";
 import type { DayState, StateKey } from "@/queries/types";

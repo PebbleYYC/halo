@@ -13,7 +13,7 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValu
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Line } from "react-native-svg";
 import { useRouter, type Href } from "expo-router";
-import { ChevronDown, HeartPulse, Moon, Target } from "lucide-react-native";
+import { ChevronDown, HeartPulse, Moon, Target } from "@/ui/icons";
 import { BAND_WORD, recoveryBand } from "@/lib/bands";
 import { DAY, dayLabel, formatDay, formatValue, MISSING } from "@/lib/format";
 import { reasonCopy } from "@/lib/reasons";

@@ -1,7 +1,7 @@
 // The ways into Breathe and Live Workout from screens that aren't theirs: the Stress screen's card and More's rows.
 import * as React from "react";
 import { useRouter, type Href } from "expo-router";
-import { Activity, ChevronRight, Wind } from "lucide-react-native";
+import { Activity, ChevronRight, Wind } from "@/ui/icons";
 import type { LinkListRow } from "@/screens/more/LinkList";
 import { CalmCard, useCalm } from "@/screens/settings/calmKit";
 

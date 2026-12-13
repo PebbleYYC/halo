@@ -10,7 +10,7 @@
 import * as React from "react";
 import { ActivityIndicator, AppState, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
-import { BatteryMedium, Bluetooth, BluetoothOff, ExternalLink, Heart, Info, Square, Watch, type LucideIcon } from "lucide-react-native";
+import { BatteryMedium, Bluetooth, BluetoothOff, ExternalLink, Heart, Info, Square, Watch, type LucideIcon } from "@/ui/icons";
 import { BACKGROUND_GRACE_MS } from "@/health/ble";
 import { liveTrace, signalWord } from "@/health/bleHr";
 import { MISSING } from "@/lib/format";

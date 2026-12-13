@@ -11,7 +11,7 @@ import * as React from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronsUpDown, Plus, X } from "lucide-react-native";
+import { ChevronsUpDown, Plus, X } from "@/ui/icons";
 import { DATA_COLORS, recoveryColor, STRESS_COLOR, stressLevel } from "@/lib/bands";
 import { bandColor, type Band } from "@/lib/charts";
 import { formatValue, MISSING, type FormatKey } from "@/lib/format";

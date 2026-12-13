@@ -9,7 +9,7 @@ import * as React from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useRouter, type Href } from "expo-router";
-import { ArrowUpRight, CalendarRange, Dumbbell, Flame, HeartPulse, ListChecks, Moon, TrendingUp, type LucideIcon } from "lucide-react-native";
+import { ArrowUpRight, CalendarRange, Dumbbell, Flame, HeartPulse, ListChecks, Moon, TrendingUp, type LucideIcon } from "@/ui/icons";
 import type { CoachOutputs, dayDigest } from "@/coach/tools";
 import { minutesText } from "@/core/algorithms/reports";
 import { recoveryBand } from "@/lib/bands";

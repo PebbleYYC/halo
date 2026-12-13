@@ -4,7 +4,7 @@
 // the VO2 max trend, Fitness Age, the training load ratio on its ruler, then fitness, fatigue and form over 90 days.
 import * as React from "react";
 import { View } from "react-native";
-import { Gauge } from "lucide-react-native";
+import { Gauge } from "@/ui/icons";
 import { DAY, formatDay, formatValue } from "@/lib/format";
 import { alpha } from "@/lib/utils";
 import { getFitness, type FitnessVM } from "@/queries";

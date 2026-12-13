@@ -4,7 +4,7 @@ import * as React from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import Animated from "react-native-reanimated";
-import { ChevronRight, Flame, Gauge, HeartPulse, Moon, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, Flame, Gauge, HeartPulse, Moon, type LucideIcon } from "@/ui/icons";
 import { BAND_WORD, DATA_COLORS, dialColor, recoveryBand, STRESS_COLOR, STRESS_WORD, stressLevel, type DataColor, type RecoveryBand, type StressLevel } from "@/lib/bands";
 import { dialAriaLabel, formatValue, type FormatKey } from "@/lib/format";
 import { reasonCopy, type MetricTag, type ReasonCode } from "@/lib/reasons";

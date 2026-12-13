@@ -13,7 +13,7 @@
 // touches never reach the card's press. The card opens the Heart rate screen (today only, as before).
 import * as React from "react";
 import { View } from "react-native";
-import { Heart } from "lucide-react-native";
+import { Heart } from "@/ui/icons";
 import { RECENT_MINUTES } from "@/health/live";
 import { useApp, useLiveHr } from "@/state/app";
 import { showsLive, useLiveBle } from "@/state/liveBle";

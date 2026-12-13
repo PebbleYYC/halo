@@ -3,7 +3,7 @@
 // each; swiped away, one stays gone until its words change. Nothing shows without the Coach or without a finding that held up. Opening Home on a day the
 // Coach hasn't looked yet starts its look; the card appears when it's done.
 import * as React from "react";
-import { Brain, Flame, HeartPulse, Moon, type LucideIcon } from "lucide-react-native";
+import { Brain, Flame, HeartPulse, Moon, type LucideIcon } from "@/ui/icons";
 import { discover, dismissedFindings, dismissFinding, lookedToday, savedFindings, SHOW_DAYS, subscribeFindings } from "@/coach/discover";
 import { findingTiming, type FindingSubject } from "@/coach/discoverText";
 import { weekdayOf } from "@/queries/discovery";

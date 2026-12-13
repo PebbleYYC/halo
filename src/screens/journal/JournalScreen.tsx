@@ -9,7 +9,7 @@ import * as React from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useRouter, type Href } from "expo-router";
-import { ChevronRight, CircleAlert, Lightbulb } from "lucide-react-native";
+import { ChevronRight, CircleAlert, Lightbulb } from "@/ui/icons";
 import { DAY, dayLabel, formatDay } from "@/lib/format";
 import { useDay } from "@/lib/day";
 import { getJournal } from "@/queries/journal";

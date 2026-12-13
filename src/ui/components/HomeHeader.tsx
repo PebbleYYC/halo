@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Image, Pressable, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { CircleUserRound } from "lucide-react-native";
+import { CircleUserRound } from "@/ui/icons";
 import { BAND_WORD, recoveryBand } from "@/lib/bands";
 import { formatValue } from "@/lib/format";
 import { useCalm } from "@/ui/calm";

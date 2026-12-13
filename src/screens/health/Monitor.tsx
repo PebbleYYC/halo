@@ -5,7 +5,7 @@
 // body measurements. Everything below the hero rises into place once the push lands.
 import * as React from "react";
 import { View } from "react-native";
-import { CircleAlert, ShieldCheck } from "lucide-react-native";
+import { CircleAlert, ShieldCheck } from "@/ui/icons";
 import { dayHref, useDay } from "@/lib/day";
 import { reasonCopy } from "@/lib/reasons";
 import { getMonitor, metricHref, type MonitorVM } from "@/queries";

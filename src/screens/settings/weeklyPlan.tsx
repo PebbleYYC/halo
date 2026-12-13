@@ -3,7 +3,7 @@
 // field, as one inset grouped list, and "Reset weekly plan" in its own group. Saved as typed (src/state/weeklyPlan.ts);
 // an out-of-range number is shown in red and not saved.
 import * as React from "react";
-import { CalendarCheck, Dumbbell, Flame, Footprints, HeartPulse, Moon, type LucideIcon } from "lucide-react-native";
+import { CalendarCheck, Dumbbell, Flame, Footprints, HeartPulse, Moon, type LucideIcon } from "@/ui/icons";
 import { isDefaultPlan, parsePlanTarget, PLAN_DEFAULTS, PLAN_KEYS, PLAN_LIMITS, withPlanEnabled, withPlanTarget, type PlanKey } from "@/core/algorithms/weeklyPlan";
 import { PLAN_META } from "@/queries/weeklyPlan";
 import { useWeeklyPlan } from "@/state/weeklyPlan";

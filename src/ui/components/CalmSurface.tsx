@@ -5,7 +5,7 @@
 import * as React from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
-import { ChevronRight, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, type LucideIcon } from "@/ui/icons";
 import { useCalm, type CalmTint } from "@/ui/calm";
 import { IconTile, OnCard, Sentence, Title } from "./calmKit";
 import { Txt } from "./Text";

@@ -22,7 +22,7 @@ import { getHeartRate, type HeartRateVM } from "@/queries";
 import { maxHrOf } from "@/queries/common";
 import { useApp, useQuery, useQueryCtx, type LiveHr, useLiveHr } from "@/state/app";
 import { useLiveBle, useLiveBleControl } from "@/state/liveBle";
-import { HeartPulse } from "lucide-react-native";
+import { HeartPulse } from "@/ui/icons";
 import { IntradayHrChart, SectionShell, SkeletonText, useTheme, ZONE_COLOR, ZoneBars, type HrSeries } from "@/ui";
 import { useCalm } from "@/ui/calm";
 import { Caption, Num, Sentence } from "@/screens/detail/calmKit";

@@ -4,7 +4,7 @@
 // and on a sheet alike). Every colour comes from useCalm() (src/ui/calm.ts).
 import * as React from "react";
 import { View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight } from "@/ui/icons";
 import { recoveryBand, type ChipTone, type Tone } from "@/lib/bands";
 import type { AccentFamily } from "@/ui/accents";
 import { useCalm, type CalmPalette, type CalmTint } from "@/ui/calm";

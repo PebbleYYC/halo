@@ -6,7 +6,7 @@
 import * as React from "react";
 import { useWindowDimensions, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Hourglass, Rabbit, Turtle } from "lucide-react-native";
+import { Hourglass, Rabbit, Turtle } from "@/ui/icons";
 import { AGE_LABEL, formatValue, MISSING } from "@/lib/format";
 import { REBUILDING_COPY, useRebuilding } from "@/lib/rebuilding";
 import type { Metric, ReasonCode } from "@/lib/reasons";

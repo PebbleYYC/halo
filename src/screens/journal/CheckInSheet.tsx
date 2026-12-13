@@ -11,7 +11,7 @@ import * as React from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useGlobalSearchParams, useRouter, type Href } from "expo-router";
-import { Check, ChevronRight, Minus, NotebookPen, Plus } from "lucide-react-native";
+import { Check, ChevronRight, Minus, NotebookPen, Plus } from "@/ui/icons";
 import { dayHref } from "@/lib/day";
 import { DAY, dayLabel as dayWord, formatDay } from "@/lib/format";
 import { useApp, useQueryCtx } from "@/state/app";

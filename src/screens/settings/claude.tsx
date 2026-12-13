@@ -6,7 +6,7 @@
 import * as React from "react";
 import { Linking, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { Cable, Copy, ExternalLink, KeyRound, Send, ShieldAlert } from "lucide-react-native";
+import { Cable, Copy, ExternalLink, KeyRound, Send, ShieldAlert } from "@/ui/icons";
 import { ago } from "@/lib/format";
 import { TOKEN_URL } from "@/mcp/cloudflare";
 import { connectorLink, connectorState, removeConnector, sendSnapshot, setUpConnector, subscribeConnector, type ConnectorState, type SetupStep } from "@/mcp/connector";

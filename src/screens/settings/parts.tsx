@@ -5,7 +5,7 @@
 // ones the screens have always used.
 import * as React from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import type { LucideIcon } from "lucide-react-native";
+import type { LucideIcon } from "@/ui/icons";
 import { AlertDialog, fitsRow } from "@/ui/components/Alert";
 import { iconRadius } from "@/ui/components/calmKit";
 import { Txt, type ButtonProps, type ColorToken } from "@/ui";

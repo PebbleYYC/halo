@@ -1,5 +1,5 @@
 // The check-in's behaviour groups and icons, shared by the check-in sheet and More › Behaviours (the web's src/lib/journal.ts).
-import { Bath, Coffee, Flower2, Pill, Plane, Smartphone, StretchHorizontal, Tag, Thermometer, Utensils, Wine, type LucideIcon } from "lucide-react-native";
+import { Bath, Coffee, Flower2, Pill, Plane, Smartphone, StretchHorizontal, Tag, Thermometer, Utensils, Wine, type LucideIcon } from "@/ui/icons";
 import type { JournalTag } from "@/queries/types";
 
 const ICON: Record<string, LucideIcon> = {

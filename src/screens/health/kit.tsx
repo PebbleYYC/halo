@@ -6,7 +6,7 @@
 import * as React from "react";
 import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
-import { ChevronRight, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, type LucideIcon } from "@/ui/icons";
 import { MISSING } from "@/lib/format";
 import { SkeletonText, Txt } from "@/ui";
 import { useCalm, type CalmTint } from "@/ui/calm";

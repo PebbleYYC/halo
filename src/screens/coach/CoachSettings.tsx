@@ -5,7 +5,7 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
-import { BotMessageSquare, Trash2 } from "lucide-react-native";
+import { BotMessageSquare, Trash2 } from "@/ui/icons";
 import { MAX_NOTES } from "@/coach/instructions";
 import { forget, forgetAll, useFacts } from "@/coach/memory";
 import { discover, savedFindings, subscribeFindings, type SavedFindings } from "@/coach/discover";

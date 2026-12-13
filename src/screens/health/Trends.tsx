@@ -5,7 +5,7 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChartLine, ChevronDown, ChevronsUpDown } from "lucide-react-native";
+import { ChartLine, ChevronDown, ChevronsUpDown } from "@/ui/icons";
 import { getTrends, parseTrendMetric, RANGES, TREND_GROUPS, TREND_METRICS, type TrendGroup, type TrendMetricKey, type TrendRange } from "@/queries";
 import { localizeDef } from "@/queries/units";
 import { useApp, useQuery } from "@/state/app";

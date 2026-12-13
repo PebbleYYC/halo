@@ -6,7 +6,7 @@
 // its ends and the target, the years in words, what it means and where the evidence comes from.
 import * as React from "react";
 import { View } from "react-native";
-import { CircleGauge, Dumbbell, Footprints, Heart, Moon, PersonStanding, Timer, type LucideIcon } from "lucide-react-native";
+import { CircleGauge, Dumbbell, Footprints, Heart, Moon, PersonStanding, Timer, type LucideIcon } from "@/ui/icons";
 import { formatValue, isSymbolUnit, NBSP, spoken, type FormatKey } from "@/lib/format";
 import { alpha } from "@/lib/utils";
 import type { HealthspanContributor } from "@/queries";

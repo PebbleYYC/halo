@@ -4,7 +4,7 @@
 import * as React from "react";
 import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronDown, ChevronLeft, ChevronRight } from "@/ui/icons";
 import { DAY, dayLabel, formatDay, rangeLabel } from "@/lib/format";
 import { alpha } from "@/lib/utils";
 import { useCalm } from "@/ui/calm";

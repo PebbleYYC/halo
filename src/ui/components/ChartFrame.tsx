@@ -28,7 +28,7 @@ import {
 import { Gesture, GestureDetector, type GestureType } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { ArrowUpRight } from "lucide-react-native";
+import { ArrowUpRight } from "@/ui/icons";
 import { bandColor, bandStops, type Band } from "@/lib/charts";
 import { bandIndexClamped, minuteText } from "@/lib/chartmath";
 import { clock } from "@/lib/format";

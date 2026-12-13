@@ -8,7 +8,7 @@ import { Platform, Pressable, ToastAndroid, View } from "react-native";
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useRouter, type Href } from "expo-router";
-import { MessageSquarePlus, Trash2 } from "lucide-react-native";
+import { MessageSquarePlus, Trash2 } from "@/ui/icons";
 import { generateId } from "ai";
 import { groupChats, mergeGroups, type ChatCursor, type ChatGroup, type ChatRow } from "@/coach/chats";
 import { deleteChat, listChats, subscribe } from "@/coach/storage";

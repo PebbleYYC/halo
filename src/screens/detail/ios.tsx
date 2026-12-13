@@ -8,7 +8,7 @@ import * as React from "react";
 import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
-import { Check, ChevronRight, type LucideIcon } from "lucide-react-native";
+import { Check, ChevronRight, type LucideIcon } from "@/ui/icons";
 import { Txt } from "@/ui";
 import { useCalm } from "@/ui/calm";
 import { CHEVRON, iconRadius } from "@/ui/components/calmKit";

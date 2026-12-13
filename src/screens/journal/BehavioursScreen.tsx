@@ -4,7 +4,7 @@
 // your own behaviours end with the add field. The list updates in place; a failed write puts it back and says so.
 import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { ArrowDown, ArrowUp } from "lucide-react-native";
+import { ArrowDown, ArrowUp } from "@/ui/icons";
 import { moved } from "@/lib/utils";
 import { getBehaviours } from "@/queries/journal";
 import type { BehavioursVM } from "@/queries/types";

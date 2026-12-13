@@ -2,7 +2,7 @@
 // searched once), and the evening alert for a High tomorrow.
 import * as React from "react";
 import { View } from "react-native";
-import { BellRing, CloudRain, MapPin } from "lucide-react-native";
+import { BellRing, CloudRain, MapPin } from "@/ui/icons";
 import { askNotificationPermission } from "@/background/notify";
 import { useApp } from "@/state/app";
 import { updateWeatherSettings, useWeatherSettings } from "@/state/weather";

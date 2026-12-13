@@ -16,7 +16,7 @@ import * as React from "react";
 import { ActivityIndicator, Image, Keyboard, Linking, Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { router, type Href } from "expo-router";
-import { Calculator, Camera, ChevronRight, ImagePlus, Info, KeyRound, PencilLine, ShieldCheck, Trash2, TriangleAlert, type LucideIcon } from "lucide-react-native";
+import { Calculator, Camera, ChevronRight, ImagePlus, Info, KeyRound, PencilLine, ShieldCheck, Trash2, TriangleAlert, type LucideIcon } from "@/ui/icons";
 import { providerLabel } from "@/coach/providers";
 import { deviceModel, useCoachSetup } from "@/coach/session";
 import { FORMATS } from "@/lib/format";

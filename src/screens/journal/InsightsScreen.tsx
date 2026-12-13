@@ -5,7 +5,7 @@
 // capsule that grows to how many of the ten days are logged, and the footnote.
 import * as React from "react";
 import { StyleSheet, View } from "react-native";
-import { Lock } from "lucide-react-native";
+import { Lock } from "@/ui/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { formatValue } from "@/lib/format";
 import { AMOUNT_MIN_DAYS } from "@/lib/behaviours";

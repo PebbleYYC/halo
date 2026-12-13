@@ -10,7 +10,7 @@
 import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { Activity, Check, Moon, Target } from "lucide-react-native";
+import { Activity, Check, Moon, Target } from "@/ui/icons";
 import { dayLabel, formatValue, MISSING, NBSP } from "@/lib/format";
 import { getGoalsDay, GOAL_KEYS, GOAL_META, type GoalKey, type GoalRow, type GoalsDayVM, type GoalsWeek } from "@/queries/goals";
 import { useQuery } from "@/state/app";

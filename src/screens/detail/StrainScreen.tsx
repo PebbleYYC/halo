@@ -7,7 +7,7 @@
 // the training cards, ahead of the charts.
 import * as React from "react";
 import { View } from "react-native";
-import { CircleAlert, Dumbbell, Flame, Footprints, HeartPulse, Activity as ActivityIcon, type LucideIcon } from "lucide-react-native";
+import { CircleAlert, Dumbbell, Flame, Footprints, HeartPulse, Activity as ActivityIcon, type LucideIcon } from "@/ui/icons";
 import { dayHref } from "@/lib/day";
 import { formatValue } from "@/lib/format";
 import { reasonCopy } from "@/lib/reasons";

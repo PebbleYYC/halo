@@ -5,7 +5,7 @@
 import * as React from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight } from "@/ui/icons";
 import { formatValue, NBSP } from "@/lib/format";
 import type { Metric } from "@/lib/reasons";
 import { alpha } from "@/lib/utils";

@@ -11,7 +11,7 @@ import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { CalendarHeart, Droplet, FlaskConical, HeartPulse, Layers, PenLine, Pill, Scale, Smile, Thermometer, Trash2, Utensils, type LucideIcon } from "lucide-react-native";
+import { CalendarHeart, Droplet, FlaskConical, HeartPulse, Layers, PenLine, Pill, Scale, Smile, Thermometer, Trash2, Utensils, type LucideIcon } from "@/ui/icons";
 import { DAY, FORMATS, formatDay } from "@/lib/format";
 import { flOzToMl, mlToFlOz } from "@/lib/units";
 import { CYCLE_SYMPTOMS, FLOWS, KIND_LABEL, LOG_KINDS, MOODS, OVULATION_RESULTS, SEVERITIES, SYMPTOMS, VALENCES, WATER_STEPS, WATER_STEPS_FL_OZ, type Dose, type LogKind, type LoggedEntry, type LogType, type LogVM } from "@/queries/log";

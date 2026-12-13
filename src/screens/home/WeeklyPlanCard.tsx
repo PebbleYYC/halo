@@ -6,7 +6,7 @@
 // Settings › Goals. With no target switched on, the row goes straight to Settings › Goals.
 import * as React from "react";
 import { Pressable, View } from "react-native";
-import { CalendarCheck, Dumbbell, Flame, Footprints, HeartPulse, Moon, type LucideIcon } from "lucide-react-native";
+import { CalendarCheck, Dumbbell, Flame, Footprints, HeartPulse, Moon, type LucideIcon } from "@/ui/icons";
 import { DAY, formatDay, rangeLabel } from "@/lib/format";
 import { alpha } from "@/lib/utils";
 import { getWeeklyPlan, PLAN_KEYS, type PlanKey, type PlanRow, type WeeklyPlanVM } from "@/queries/weeklyPlan";

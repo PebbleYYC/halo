@@ -1,6 +1,6 @@
 import * as React from "react";
 import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
-import { Check, CircleAlert, Triangle, TriangleAlert } from "lucide-react-native";
+import { Check, CircleAlert, Triangle, TriangleAlert } from "@/ui/icons";
 import { type ChipTone, type DeltaDir, type Tone } from "@/lib/bands";
 import { isSymbolUnit, type FormatKey } from "@/lib/format";
 import { familyTint, IconTile, recolorIcon, toneTint, unitSize, useSoftFill } from "./calmKit";

@@ -9,7 +9,7 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { Activity, type LucideIcon } from "lucide-react-native";
+import { Activity, type LucideIcon } from "@/ui/icons";
 import { deltaTone } from "@/lib/bands";
 import { dayLabel, formatValue, MISSING, NBSP, statSentence, type FormatKey } from "@/lib/format";
 import { reasonCopy } from "@/lib/reasons";

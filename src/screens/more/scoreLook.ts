@@ -1,5 +1,5 @@
 // Each explained score's icon and Calm family, for the How Halo works list and the explainer's head.
-import { Activity, BatteryCharging, BedDouble, BookOpen, CalendarClock, Dumbbell, Flame, Gauge, HeartPulse, Hourglass, ListChecks, Moon, Scale, ShieldCheck, Target, TrendingUp, Waves, type LucideIcon } from "lucide-react-native";
+import { Activity, BatteryCharging, BedDouble, BookOpen, CalendarClock, Dumbbell, Flame, Gauge, HeartPulse, Hourglass, ListChecks, Moon, Scale, ShieldCheck, Target, TrendingUp, Waves, type LucideIcon } from "@/ui/icons";
 import type { CalmTint } from "@/ui/calm";
 
 const LOOK: Record<string, { icon: LucideIcon; tint: CalmTint }> = {

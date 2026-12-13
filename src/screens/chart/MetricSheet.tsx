@@ -2,7 +2,7 @@
 // wrapping chips), over the explorer's own catalogue.
 import * as React from "react";
 import { Pressable, View } from "react-native";
-import { ChevronDown } from "lucide-react-native";
+import { ChevronDown } from "@/ui/icons";
 import { BottomSheet, Txt } from "@/ui";
 import { font } from "@/ui/fonts";
 import { CalmChip, useCalm } from "@/screens/settings/calmKit";
