@@ -32,7 +32,7 @@ import { CheckIn } from "./CheckInSheet";
 import { TagBadge } from "./controls";
 import { DayStrip, DayStripSkeleton } from "./DayStrip";
 import { Log, LogSkeleton } from "./Log";
-import { openCheckIn, useJournalVersion } from "./state";
+import { journalKey, logKey, openCheckIn, useJournalVersion } from "./state";
 
 /** History rows before "Show 30 days": a week. The day strip above already reaches every day of the last three weeks. */
 const RECENT = 7;
@@ -62,8 +62,9 @@ export default function JournalScreen() {
   const { setRef: setScrollRef, y: scrollY } = useRevealScroll(scroll);
   const top = useBarInset();
   const [allHistory, setAllHistory] = React.useState(false);
-  const q = useQuery((ctx) => getJournal(d, ctx), [d, version]);
-  const log = useQuery((ctx) => getLog(ctx, { demo: app.source === "demo", day: d }), [version, app.source, d]);
+  const demo = app.source === "demo";
+  const q = useQuery((ctx) => getJournal(d, ctx), [d, version], journalKey(d, version));
+  const log = useQuery((ctx) => getLog(ctx, { demo, day: d }), [version, demo, d], logKey(d, demo, version));
   // useQuery keeps the last day's data while the next loads: never show it as this day's.
   const vm = q.data?.day === d ? q.data : undefined;
   // The strip doesn't depend on the day (beyond reaching back to it), so the last one stays while the next loads.

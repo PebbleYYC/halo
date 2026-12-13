@@ -25,6 +25,9 @@ import { firstName, useMe } from "@/state/me";
 import { useNow } from "../health/shells";
 import { dayHref, useDay } from "@/lib/day";
 import { getHealthHub, getHome, getRecovery, getSleep, getStrain, getTrends } from "@/queries";
+import { getJournal } from "@/queries/journal";
+import { getLog } from "@/queries/log";
+import { journalKey, journalVersion, logKey } from "@/screens/journal/state";
 import { prefetchQuery, useApp, useQuery, useQueryCtx, useQueryStamp, useSyncProgress } from "@/state/app";
 import { EmptyState } from "@/ui";
 import { useCalm } from "@/ui/calm";
@@ -79,19 +82,24 @@ export default function HomeScreen() {
   }, [ready]);
 
   // Once Today has its numbers, the other tabs' models are worked out in the background, one at a time with a breath
-  // between, so Sleep, Activity, Health and Recovery open with their numbers ready (the cache's, src/state/app.tsx).
+  // between, so Sleep, Activity, Health, Recovery and Journal open with their numbers ready (the cache's, src/state/app.tsx).
   const qctx = useQueryCtx();
   const stamp = useQueryStamp();
   const warmFor = vm?.isToday ? vm.day : null;
+  const demo = app.source === "demo";
   React.useEffect(() => {
     if (!qctx || !warmFor) return;
     const day = warmFor;
+    // Journal last, under the journal version of now: a check-in since then simply keys a fresh read.
+    const v = journalVersion();
     const jobs: [string, () => Promise<unknown>][] = [
       [`strain:${day}`, () => getStrain(day, qctx)],
       [`sleep:${day}`, () => getSleep(day, qctx)],
       ["healthhub", () => getHealthHub(qctx)],
       [`recovery:${day}`, () => getRecovery(day, qctx)],
       ["trends:hours", () => getTrends("hours", qctx)],
+      [journalKey(day, v), () => getJournal(day, qctx)],
+      [logKey(day, demo, v), () => getLog(qctx, { demo, day })],
     ];
     let i = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -108,7 +116,7 @@ export default function HomeScreen() {
       live = false;
       if (timer) clearTimeout(timer);
     };
-  }, [qctx, stamp, warmFor]);
+  }, [qctx, stamp, warmFor, demo]);
   // While another day loads, the last one stays on screen (the title's spinner says it is loading) and its links keep
   // its own day. It isn't dimmed: faded, the rings' overlapping caps and seams showed through as ghosts.
   const dayLoading = home.loading && !!vm && vm.day !== d;
