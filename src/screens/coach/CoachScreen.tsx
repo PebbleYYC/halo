@@ -7,10 +7,10 @@ import * as React from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { generateId, type UIMessage } from "ai";
-import { CHAT_ID } from "@/coach/chats";
+import { CHAT_ID, deleteTakes } from "@/coach/chats";
 import { providerLabel } from "@/coach/providers";
 import { useChatCount, useCoachSetup } from "@/coach/session";
-import { loadChat } from "@/coach/storage";
+import { loadChat, onChatDeleted, wasDeleted } from "@/coach/storage";
 import { coachSuggestions } from "@/coach/suggestions";
 import { useBack } from "@/screens/detail/nav";
 import { useQuery } from "@/state/app";
@@ -52,10 +52,13 @@ export default function CoachScreen() {
   const setup = useCoachSetup();
   const chatCount = useChatCount();
   const params = useLocalSearchParams<{ c?: string; q?: string; brief?: string; n?: string }>();
-  const c = param(params.c) && CHAT_ID.test(param(params.c)!) ? param(params.c)! : null;
+  // A chat deleted while on screen (here or in the chat list or settings) gives way to a fresh one, even if `?c=` names it.
+  const [gone, setGone] = React.useState<string | null>(null);
+  const raw = param(params.c);
+  const c = raw && CHAT_ID.test(raw) && raw !== gone && !wasDeleted(raw) ? raw : null;
   const brief = param(params.brief) === "1";
   const n = param(params.n);
-  const fresh = React.useMemo(() => generateId(), [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = React.useMemo(() => generateId(), [n, gone]); // eslint-disable-line react-hooks/exhaustive-deps
   const suggestions = useQuery(coachSuggestions);
   // The chat on screen. No `?c=`: a fresh one (a new one per `?n=`). `?c=` naming the chat on screen keeps it running
   // (a new chat records its id after its first answer); naming another loads it from coach.db first. An id with no
@@ -75,6 +78,8 @@ export default function CoachScreen() {
     };
   }, [loading, c]);
   const chat = loading ? undefined : shown;
+  const onScreen = c ?? shown?.id;
+  React.useEffect(() => (onScreen ? onChatDeleted((id) => deleteTakes(onScreen, id) && setGone(onScreen)) : undefined), [onScreen]);
 
   if (setup === undefined) return <DetailShell title="Coach" onBack={onBack} primary={<ChatSkeleton />} contentStyle={{ paddingHorizontal: 0 }} />;
 
