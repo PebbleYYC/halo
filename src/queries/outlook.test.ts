@@ -24,6 +24,13 @@ describe("outlookText, morning", () => {
     expect(outlookText({ ...base, recovery: 50, drivers: [driver("HEART_RATE_VARIABILITY", 1)] })?.body).toBe("You’re about at your usual level (50%).");
   });
 
+  it("plans for the rest of the day when a usual rest of it is known", () => {
+    const green = { ...base, recovery: 80, target: [10.4, 13] as [number, number], strain: 4 };
+    expect(outlookText({ ...green, rest: 7 })?.body).toContain("A usual rest of today takes you to a Strain of about 11.0, inside today’s target of 10.4 to 13.0; no extra session needed.");
+    expect(outlookText({ ...green, rest: 10 })?.body).toContain("about 14.0, past today’s target of 10.4 to 13.0: keep it light.");
+    expect(outlookText({ ...green, rest: 2 })?.body).toContain("A good day for a harder session");
+  });
+
   it("says nothing with no data", () => {
     expect(outlookText(base)).toBeNull();
   });

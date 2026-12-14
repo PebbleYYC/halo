@@ -13,6 +13,8 @@ export type OutlookInput = {
   incomplete?: boolean;
   needMin: number | null;
   strain: number | null;
+  /** The Strain a usual rest of today still adds (strain.ts usualRest); null when unknown or not today. */
+  rest?: number | null;
   target: [number, number] | null;
   /** The day's workouts and activities, longest first. */
   activities: { name: string; minutes: number }[];
@@ -73,6 +75,11 @@ function morning(i: OutlookInput): string[] {
     // where Strain stands, rather than set a target the day has passed.
     if (i.strain != null && i.strain > i.target[1]) out.push(`You are already past today’s Strain target of ${range(i.target)}, at ${f1(i.strain)}${band === "red" ? ": rest from here" : ": ease off from here"}.`);
     else if (i.strain != null && i.strain >= i.target[0]) out.push(`You are already in today’s Strain target of ${range(i.target)}, at ${f1(i.strain)}.`);
+    // Below the target, the advice is about where an ordinary rest of the day ends, not where 08:30 stands.
+    else if (i.strain != null && i.rest != null && band !== "red" && i.strain + i.rest > i.target[1])
+      out.push(`A usual rest of today takes you to a Strain of about ${f1(i.strain + i.rest)}, past today’s target of ${range(i.target)}: keep it light.`);
+    else if (i.strain != null && i.rest != null && band !== "red" && i.strain + i.rest >= i.target[0])
+      out.push(`A usual rest of today takes you to a Strain of about ${f1(i.strain + i.rest)}, inside today’s target of ${range(i.target)}; no extra session needed.`);
     else if (band === "green") out.push(`A good day for a harder session: aim for a Strain of ${range(i.target)}.`);
     else if (band === "yellow") out.push(`Moderate effort suits today, a Strain of ${range(i.target)}.`);
     else out.push(`Keep it light, under a Strain of ${f1(i.target[1])}${i.bedtime ? `, and be asleep by ${i.bedtime}` : ""}.`);

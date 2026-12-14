@@ -141,20 +141,21 @@ export function calorieSplit(rows: Map<string, DayRow>, day: string, provisional
 const fmt1 = (x: number) => x.toFixed(1);
 
 /**
- * The Strain a usual rest of today still adds, without a workout: over the last 30 days without a recorded workout,
- * each day's whole-day Strain times the share of its steps that came after this time of day (`share`, shareByNow),
- * the median of those. Strain is linear in effort, so today's Strain plus this is where an ordinary rest of the day
- * ends. Null with fewer than 5 such days.
+ * The Strain a usual rest of today still adds: over the last 30 days the band was worn, each day's whole-day Strain
+ * times the share of its steps that came after this time of day (`share`, shareByNow), the median of those. Strain is
+ * linear in effort, so today's Strain plus this is where an ordinary rest of the day ends. Every worn day counts: Fitbit
+ * records most walks as workouts, so leaving out workout days left almost none and the advice fell back to ignoring
+ * the time of day; the median keeps a weekly game from setting the usual. `_exs` is kept for the callers. Null with
+ * fewer than 5 days.
  */
-export function usualRest(rows: ReadonlyMap<string, DayRow>, day: string, exs: readonly { day: string }[], share: ReadonlyMap<string, number> | null): number | null {
+export function usualRest(rows: ReadonlyMap<string, DayRow>, day: string, _exs: readonly { day: string }[], share: ReadonlyMap<string, number> | null): number | null {
   if (!share) return null;
-  const trained = new Set(exs.map((e) => e.day));
   const fallback = DAY_FRACTION.get(share);
   const rest: number[] = [];
   for (let k = 1; k <= 30; k++) {
     const d = addDays(day, -k);
     const effort = rows.get(d)?.s1?.effort;
-    if (trained.has(d) || !finite(effort) || (rows.get(d)?.s1?.hrCount ?? 0) === 0) continue;
+    if (!finite(effort) || (rows.get(d)?.s1?.hrCount ?? 0) === 0) continue;
     const done = share.get(d) ?? fallback;
     if (done === undefined) continue;
     rest.push(toStrain(effort) * Math.max(0, 1 - done));
