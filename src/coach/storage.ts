@@ -66,6 +66,18 @@ export async function apiKey(): Promise<string | null> {
 
 // Chats
 
+// Chats deleted while the app runs: a turn that ends after its chat was deleted doesn't save it back, and the coach
+// screen drops a deleted chat from view (`onChatDeleted`).
+const deleted = new Set<string>();
+const deleteListeners = new Set<(id: string | null) => void>();
+/** Called with the deleted chat's id, or null after Delete all chats; returns the unsubscribe. */
+export function onChatDeleted(fn: (id: string | null) => void): () => void {
+  deleteListeners.add(fn);
+  return () => void deleteListeners.delete(fn);
+}
+/** Whether this chat was deleted since the app started. */
+export const wasDeleted = (id: string) => deleted.has(id);
+
 let opening: Promise<SQLiteDatabase> | null = null;
 
 function db(): Promise<SQLiteDatabase> {
@@ -121,6 +133,7 @@ export async function loadChat(id: string): Promise<UIMessage[] | null> {
 
 /** Saves the whole chat; the title follows the first question, so editing it renames the chat. */
 export async function saveChat(id: string, messages: UIMessage[]): Promise<void> {
+  if (deleted.has(id)) return;
   const at = now();
   await (
     await db()
@@ -132,11 +145,16 @@ export async function saveChat(id: string, messages: UIMessage[]): Promise<void>
 }
 
 export async function deleteChat(id: string): Promise<void> {
+  deleted.add(id);
   await (await db()).runAsync("delete from chats where id = ?", [id]);
   emit();
+  deleteListeners.forEach((f) => f(id));
 }
 
 export async function deleteAllChats(): Promise<void> {
-  await (await db()).runAsync("delete from chats");
+  const d = await db();
+  for (const r of await d.getAllAsync<{ id: string }>("select id from chats")) deleted.add(r.id);
+  await d.runAsync("delete from chats");
   emit();
+  deleteListeners.forEach((f) => f(null));
 }

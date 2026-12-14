@@ -16,6 +16,9 @@ export type ChatGroup = { label: "Today" | "Yesterday" | "Previous 7 days" | "Ea
 /** Chat ids: what the web's route accepts (`[\w-]{8,64}`). */
 export const CHAT_ID = /^[\w-]{8,64}$/;
 
+/** Whether a delete takes the chat on screen with it: its own id, or every chat (`null`, Delete all chats). */
+export const deleteTakes = (onScreen: string, deleted: string | null) => deleted === null || deleted === onScreen;
+
 /** The first thing the person asked, cut to 60 characters. */
 export function titleOf(messages: UIMessage[]): string {
   const first = messages.find((m) => m.role === "user");
