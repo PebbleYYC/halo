@@ -65,7 +65,7 @@ describe("Strain Coach on where a usual rest of today ends", () => {
 });
 
 describe("usualRest", () => {
-  it("is the median Strain still to come on workout-free days, from each day's share done by now", async () => {
+  it("is the median Strain still to come on worn days, from each day's share done by now", async () => {
     const { usualRest } = await import("./strain");
     const { toStrain } = await import("./common");
     const { addDays } = await import("@/lib/time");
@@ -77,7 +77,7 @@ describe("usualRest", () => {
       rows.set(d, { day: d, s1: { effort: 1, hrCount: 100 } } as unknown as DayRow);
       share.set(d, 0.25);
     }
-    // A workout day is left out, however big.
+    // A big day (a weekly game) doesn't set the usual: it is the median.
     rows.set(addDays(day, -9), { day: addDays(day, -9), s1: { effort: 50, hrCount: 100 } } as unknown as DayRow);
     share.set(addDays(day, -9), 0.25);
     expect(usualRest(rows, day, [{ day: addDays(day, -9) }], share)).toBeCloseTo(toStrain(1) * 0.75);

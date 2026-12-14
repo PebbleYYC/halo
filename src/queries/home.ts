@@ -102,7 +102,7 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
 
   const byNow = isToday ? await shareByNow(ctx, day) : null;
   // Where a usual rest of today ends, for the Strain coach (strain.ts usualRest).
-  const rest = isToday ? usualRest(rows, day, await exercisesBetween(ctx, addDays(day, -30), addDays(day, -1)), byNow) : null;
+  const rest = isToday ? usualRest(rows, day, [], byNow) : null;
   const sick = isToday ? await sickSpell(ctx, day) : null;
   const timeline = timelineOf(row, day, exs);
   const tonight = planVM(ctx, row, isToday);
@@ -143,7 +143,7 @@ export async function getHome(day: string, ctx: QueryCtx, opts: HomeOptions = {}
     dashboard: { defaults, empty: emptyKeys(rows, day, isToday) },
     phone: phoneDay(rows, day, isToday, units, byNow),
     weeklyTeaser,
-    outlook: outlookOf(ctx, row, { recovery, strain, target }, isToday, { timeline, tonight, incomplete: !!incompleteNight(rows, day, todayOf(ctx), localMinutes(ctx.now, ctx.timeZone)), sick: !!sick }),
+    outlook: outlookOf(ctx, row, { recovery, strain, target }, isToday, { timeline, tonight, incomplete: !!incompleteNight(rows, day, todayOf(ctx), localMinutes(ctx.now, ctx.timeZone)), sick: !!sick, rest }),
     insights: isToday ? insightsOf(ctx, rows, row, day, { strain, target }, !!sick, rest) : [],
     journalWeek: journal,
     strainRecovery: Array.from({ length: 7 }, (_, k) => {
@@ -199,7 +199,7 @@ export const REVIEW_FROM_MIN = 17 * 60;
 type DayScores = { recovery: Metric<number>; strain: Metric<number>; target: [number, number] | null };
 
 /** "Your daily outlook" / "Your day in review" (outlook.ts writes the words). */
-export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, isToday: boolean, extra: { timeline: TimelineItem[]; tonight: Metric<SleepPlanVM>; incomplete?: boolean; sick?: boolean }): HomeVM["outlook"] {
+export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, isToday: boolean, extra: { timeline: TimelineItem[]; tonight: Metric<SleepPlanVM>; incomplete?: boolean; sick?: boolean; rest?: number | null }): HomeVM["outlook"] {
   // After midnight, before waking, today is still the day before (src/lib/wakeDay.ts): its review stands.
   const review = !isToday || localMinutes(ctx.now, ctx.timeZone) >= REVIEW_FROM_MIN || localDay(ctx.now, ctx.timeZone) !== ctx.today;
   const st = row?.stress;
@@ -213,6 +213,7 @@ export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, 
     needMin: nightNeedMin(row?.sleep) ?? null,
     incomplete: !!extra.incomplete,
     strain: s.strain.value ?? null,
+    rest: isToday && !review ? (extra.rest ?? null) : null,
     target: s.target,
     activities: extra.timeline
       .flatMap((t) => (t.kind === "activity" ? [{ name: t.name, minutes: (t.end - t.start) / 60_000 }] : []))
