@@ -150,18 +150,41 @@ function PatternsGroup() {
   );
 }
 
-/** What the Coach remembers about you, newest first, each with a delete; says so when there's nothing yet. */
+/** What the Coach remembers about you, newest first, each with a delete; says so when there's nothing yet. Forget everything asks first. */
 function MemoryGroup() {
   const all = useFacts() ?? [];
+  const [confirm, setConfirm] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+  const fail = () => toast("Couldn’t save that on this phone. Try again.");
+  const clearAll = () => {
+    setPending(true);
+    forgetAll()
+      .then(() => {
+        setConfirm(false);
+        toast("Memory cleared.");
+      }, fail)
+      .finally(() => setPending(false));
+  };
   return (
-    <InsetGroup title="Memory" footer="What the coach keeps between chats, on this phone only. Tell it “remember that…” in a chat, or ask it to forget.">
-      {all.length ? (
-        [...all].reverse().map((f) => <FactRow key={f.id} text={f.text} onDelete={() => void forget(f.id).then(() => toast("Forgotten."))} />)
-      ) : (
-        <InfoRow label="Nothing saved yet" value="" />
-      )}
-      {all.length ? <ButtonRow label="Forget everything" danger onPress={() => void forgetAll().then(() => toast("Memory cleared."))} /> : null}
-    </InsetGroup>
+    <>
+      <InsetGroup title="Memory" footer="What the coach keeps between chats, on this phone only. Tell it “remember that…” in a chat, or ask it to forget.">
+        {all.length ? (
+          [...all].reverse().map((f) => <FactRow key={f.id} text={f.text} onDelete={() => void forget(f.id).then(() => toast("Forgotten."), fail)} />)
+        ) : (
+          <InfoRow label="Nothing saved yet" value="" />
+        )}
+        {all.length ? <ButtonRow label="Forget everything" danger disabled={pending} onPress={() => setConfirm(true)} /> : null}
+      </InsetGroup>
+      <ConfirmDialog
+        open={confirm}
+        title="Forget everything?"
+        description="Everything the coach remembers about you is removed from this phone. This can’t be undone."
+        confirm="Forget everything"
+        pending={pending}
+        onClose={() => setConfirm(false)}
+        onConfirm={clearAll}
+      />
+    </>
   );
 }
 
