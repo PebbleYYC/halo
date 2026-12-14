@@ -9,12 +9,13 @@ import { BotMessageSquare, Trash2 } from "@/ui/icons";
 import { MAX_NOTES } from "@/coach/instructions";
 import { forget, forgetAll, useFacts } from "@/coach/memory";
 import { discover, savedFindings, subscribeFindings, type SavedFindings } from "@/coach/discover";
-import { clock } from "@/lib/format";
+import { stampLabel } from "@/lib/format";
 import { useApp, useQueryCtx } from "@/state/app";
 import { providerLabel, providerOf } from "@/coach/providers";
 import { useCoachSetup } from "@/coach/session";
 import { deleteAllChats, removeProvider, setConsent, setInstructions, type CoachSetup } from "@/coach/storage";
 import { useBack } from "@/screens/detail/nav";
+import { useNow } from "@/screens/home/status";
 import { BottomSheet, DetailShell, Skeleton, Txt } from "@/ui";
 import { useCalm } from "@/ui/calm";
 import { RiseEach } from "@/ui/motion/Rise";
@@ -119,13 +120,14 @@ function PatternsGroup() {
   const { timeZone } = useApp();
   const [saved, setSaved] = React.useState<SavedFindings | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const now = useNow();
   React.useEffect(() => {
     const read = () => void savedFindings().then(setSaved);
     read();
     return subscribeFindings(read);
   }, []);
   const st = saved?.stats;
-  const when = st ? `${saved?.tried === ctx?.today ? "Today" : (saved?.tried ?? "")} ${clock(st.at, timeZone)}`.trim() : "Not yet";
+  const when = st ? stampLabel(st.at, now, timeZone) : "Not yet";
   const result = saved?.error
     ? `Didn’t finish (${saved.error}). It tries again in a few hours, or tap Look now.`
     : st
