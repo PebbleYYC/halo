@@ -8,15 +8,11 @@ import { ScrollView, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { CloudOff } from "@/ui/icons";
 import { useApp } from "@/state/app";
-import { useSyncShell } from "@/screens/home/status";
+import { SyncSheetButton } from "@/screens/home/SyncSheetButton";
 import {
-  BottomSheet,
-  Button,
   DetailHeader,
   EmptyState,
   Ground,
-  SyncStatus,
-  syncView,
   TitleHeader,
   Txt,
   useTheme,
@@ -75,40 +71,11 @@ export function useDaySwitcher(d: string, today: string): DateSwitcherProps {
   return { mode: "day", date: d, today, firstDay: sync.firstDay, onChange: (day) => router.setParams({ d: day === today ? undefined : day }) };
 }
 
-/** The header's sync status (the web's ShellStatus): it opens a sheet with the last sync and Sync now. */
-export function HeaderSync({ hideText = false }: { hideText?: boolean }) {
-  const app = useApp();
-  // Today's rules (useSyncShell): amber after 2 h without a sync, red when the last run failed.
-  const { status, now } = useSyncShell();
-  const [open, setOpen] = React.useState(false);
-  const view = syncView(status, now);
-  return (
-    <>
-      <SyncStatus status={status} now={now} onPress={() => setOpen(true)} hideText={hideText} />
-      <BottomSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={app.source === "demo" ? "Demo data" : app.source === "google" ? "Google Health" : "Health Connect"}
-        footer={
-          <Button size="sheet" disabled={view.syncing} onPress={() => void app.refresh()}>
-            {view.syncing ? "Syncing…" : "Sync now"}
-          </Button>
-        }
-      >
-        <View style={{ gap: 8 }}>
-          <Txt role="body">{view.line}</Txt>
-          {app.error && <Txt role="caption">{app.error}</Txt>}
-        </View>
-      </BottomSheet>
-    </>
-  );
-}
-
 /** Every tab's top right, as on Today: the band's sync status, then the avatar (to More). */
 export function TabCorner() {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <HeaderSync hideText />
+      <SyncSheetButton hideText />
       <AvatarButton />
     </View>
   );
@@ -133,7 +100,7 @@ export function TabShell({ title, lead, onBack, gap = 32, eyebrow, children }: {
       <Ground />
       {/* Every frame's offset reaches the UI thread: the floating bar's inline title and scroll edge follow it. The page
           is the glass's backdrop: the bar's round buttons (its overlay) bend what scrolls under them. */}
-      <GlassTarget style={{ flex: 1 }} overlay={<TitleHeader title={title} lead={lead} onBack={onBack} right={onBack ? <HeaderSync /> : <TabCorner />} scrollY={revealY} />}>
+      <GlassTarget style={{ flex: 1 }} overlay={<TitleHeader title={title} lead={lead} onBack={onBack} right={onBack ? <SyncSheetButton /> : <TabCorner />} scrollY={revealY} />}>
         <PullToRefresh {...pull} y={revealY} top={top}>
           <Animated.ScrollView ref={setRef} overScrollMode="never" scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: top, paddingBottom: clearance }} contentInsetAdjustmentBehavior="never">
             <LargeTitle title={title} eyebrow={eyebrow} y={revealY} />
