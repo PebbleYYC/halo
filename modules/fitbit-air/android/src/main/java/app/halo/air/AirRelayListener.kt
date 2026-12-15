@@ -38,8 +38,14 @@ class AirRelayListener : NotificationListenerService() {
     if (sbn.key == ringing) stopRinging()
   }
 
+  override fun onListenerConnected() {
+    // A warm link while there is anything to buzz for: each buzz then skips connecting first.
+    AirHost.warm(applicationContext, RelayStore.read(applicationContext).active)
+  }
+
   override fun onListenerDisconnected() {
     stopRinging()
+    AirHost.warm(applicationContext, false)
   }
 
   private fun handle(sbn: StatusBarNotification) {

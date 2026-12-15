@@ -42,6 +42,9 @@ import io.reactivex.disposables.CompositeDisposable
 import java.util.ArrayDeque
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The Fitbit Air, without Flutter: haptics, device reads, the warm link and
@@ -56,6 +59,7 @@ import java.util.concurrent.TimeUnit
 internal class FitbitAirClient(context: Context) {
     private var closed = false
     private val appContext: Context = context.applicationContext
+    @Volatile internal var targetDeviceAddress: String? = null
     private var secureEvents: AirEventSink? = null
     private var secureCapture: AirSecureEventCapture? = null
     private var secureCaptureSeconds = 30
@@ -70,10 +74,30 @@ internal class FitbitAirClient(context: Context) {
     /** The host asked to keep a warm link; rebuilt after it fails or Bluetooth restarts. */
     private var warmLinkWanted = false
     private var warmLinkWatchdog: Runnable? = null
+    private var warmLinkRebuildRetry: Runnable? = null
+    private var warmLinkRebuildSource: AirWarmLink? = null
+    private var deferredWarmRebuild: Pair<AirWarmLink, String>? = null
+    private var deferredWarmRebuildPost: Runnable? = null
+    private var warmLinkRebuildAttempts = 0
     private var adapterReceiver: BroadcastReceiver? = null
     private var lastWarmLinkRebuild = 0L
+    private var linkPriorityCooldown: Runnable? = null
+    /** The specific GATT connection currently boosted to HIGH priority, if any. */
+    private var boostedGatt: BluetoothGatt? = null
     private var operationCallback: BluetoothGattCallback? = null
     private var sessionRxPackets = 0
+    /** Packets the Air sent during the current operation, across reconnects and retries. */
+    private var operationRxPackets = 0
+    /** An operation waiting for a link release to end ([AirLinkRelease]); cancel and close fail it. */
+    private val deferredStart by lazy {
+        AirDeferredStart<Operation>({ delay, run -> handler.postDelayed(run, delay) }, handler::removeCallbacks)
+    }
+    /** The warm link's reconnect, scheduled for when a release ends. */
+    private var warmAfterRelease: Runnable? = null
+    /** Another client (or this one) released the Air's link: drop the idle warm link too. */
+    private val releaseListener = AirLinkRelease.Listener { address, _ -> handler.post { onLinkRelease(address) } }
+    /** The current operation found the Air silent: let go of its link completely afterwards. */
+    private var releaseLink = false
     private var warmSilenceCheck: Runnable? = null
     private var warmLinkFallback: String? = null
     /** Set when a command on the warm link got no reply; the link is replaced at cleanup. */
@@ -88,11 +112,16 @@ internal class FitbitAirClient(context: Context) {
     private var rxSource: RxSource? = null
     private var stack: Stack? = null
     private var endpoint: CoapEndpoint? = null
-    private val gattCallbacks = AirSessionCallbacks({ gatt }) { action -> handler.post { action() } }
-    private val sessionCallbacks = AirSessionCallbacks({ endpoint }) { action -> handler.post { action() } }
+    private val gattCallbacks = AirSessionCallbacks({ gatt }, onServiceDied = ::bluetoothServiceDied) { action ->
+        handler.post { action() }
+    }
+    private val sessionCallbacks = AirSessionCallbacks({ endpoint }, onServiceDied = ::bluetoothServiceDied) { action ->
+        handler.post { action() }
+    }
     private val disposables = CompositeDisposable()
     private val txQueue = AirTxQueue()
     private var sessionStarted = false
+    private var nativeInitializing = false
     private var timeout: Runnable? = null
     private var activeOperation: Operation? = null
     private var cleanupOperation: String? = null
@@ -102,7 +131,6 @@ internal class FitbitAirClient(context: Context) {
     private var scanCallback: ScanCallback? = null
     private var handoff: Handoff? = null
     private var handoffOutcome: String? = null
-    private var linkBoosted = false
     private var handshakeAttempts = 0
     private var handshakeDeadline: Runnable? = null
     private var channelActivity: AirChannelActivity? = null
@@ -110,7 +138,8 @@ internal class FitbitAirClient(context: Context) {
     private var channelHoldOutcome: String? = null
 
     /** True while an operation or the device-event stream holds the transport. */
-    val isBusy: Boolean get() = pendingResult != null || diagnosticEvents != null
+    /** Something holds, or is waiting to take, the transport; every entry point checks this. */
+    val isBusy: Boolean get() = pendingResult != null || diagnosticEvents != null || deferredStart.isWaiting
 
     // Commands
 
@@ -123,6 +152,8 @@ internal class FitbitAirClient(context: Context) {
      */
     fun cancelOperation(reply: AirReply) {
         if (closed) return reply.error("CANCELLED", "Fitbit Air client is closed.")
+        // Still waiting for a link release: it never starts (a stopped ring never rings).
+        if (deferredStart.cancel("CANCELLED", "Fitbit Air operation cancelled.")) return reply.success(null)
         if (diagnosticEvents != null) {
             eventMonitor?.close()
             eventMonitor = null
@@ -160,6 +191,17 @@ internal class FitbitAirClient(context: Context) {
     }
 
     fun readDeviceInfo(reply: AirReply) = withBluetoothPermission(reply) { startOperation(reply, Operation.ReadDeviceInfo) }
+
+    /** Selects a specific bonded Air by Bluetooth address, or clears selection when null. */
+    fun setTargetDevice(deviceId: String?, reply: AirReply) {
+        if (closed) return reply.error("CANCELLED", "Fitbit Air client is closed.")
+        if (isBusy) return reply.error("BUSY", "Cannot change target device while an operation is pending.")
+        if (deviceId != null && !BluetoothAdapter.checkBluetoothAddress(deviceId)) {
+            return reply.error("INVALID_DEVICE", "Provide a valid Bluetooth address or null.")
+        }
+        targetDeviceAddress = deviceId
+        reply.success(null)
+    }
 
     /** Whether a Fitbit Air is bonded to this phone (paired in Google Health). */
     fun isAirPaired(reply: AirReply) = withBluetoothPermission(reply) { reply.success(findBondedAir() != null) }
@@ -222,7 +264,14 @@ internal class FitbitAirClient(context: Context) {
      * Pulses inside one secure session every [gapMillis] until [stopRing],
      * [cancelOperation], [maxMillis] or [pulses].
      */
-    fun ring(intensity: Int?, gapMillis: Long = 700, maxMillis: Long = 45_000, pulses: Int? = null, reply: AirReply) {
+    fun ring(
+        intensity: Int?,
+        gapMillis: Long = 700,
+        maxMillis: Long = 45_000,
+        pulses: Int? = null,
+        reply: AirReply,
+        token: Any? = null,
+    ) {
         when {
             pulses != null && pulses !in 1..100 ->
                 reply.error("INVALID_PULSES", "A ring is 1-100 pulses, or unbounded.")
@@ -233,18 +282,24 @@ internal class FitbitAirClient(context: Context) {
             maxMillis !in 1_000L..300_000L ->
                 reply.error("INVALID_DURATION", "A ring must last 1-300 seconds.")
             else -> withBluetoothPermission(reply) {
-                ringStopRequested = false
-                startOperation(reply, Operation.Ring(intensity, gapMillis, maxMillis, pulses))
+                startOperation(reply, Operation.Ring(intensity, gapMillis, maxMillis, pulses, token))
             }
         }
     }
 
     /**
      * Stops the running ring; never refused, since the wearer is being
-     * buzzed. A stray stop must not end a later, unrelated ring.
+     * buzzed. When [token] is non-null, stops only the ring carrying that
+     * token so cancelling one caller cannot interrupt an unrelated active ring.
      */
-    fun stopRing() {
-        if (activeOperation is Operation.Ring) ringStopRequested = true
+    fun stopRing(token: Any? = null) {
+        val current = activeOperation as? Operation.Ring
+        if (current != null && (token == null || current.token === token)) {
+            ringStopRequested = true
+        } else {
+            // A ring still waiting for a link release never starts ([stopWaitingRing]).
+            stopWaitingRing(deferredStart, token)
+        }
     }
 
     // Streams. Each listen replaces the previous listener of that stream.
@@ -278,6 +333,7 @@ internal class FitbitAirClient(context: Context) {
     fun cancelHeartRate() {
         if (heartRateEvents == null) return
         heartRateEvents = null
+        cancelWaitingStream(deferredStart, Operation.ReadHeartRate)
         if (activeOperation == Operation.ReadHeartRate) {
             // Do not emit an error into a stream the consumer cancelled.
             pendingResult = null
@@ -324,6 +380,7 @@ internal class FitbitAirClient(context: Context) {
 
     fun cancelSecureEvents() {
         secureEvents = null
+        cancelWaitingStream(deferredStart, Operation.CaptureSecureEvents)
         if (activeOperation == Operation.CaptureSecureEvents) {
             pendingResult = null
             activeOperation = null
@@ -448,6 +505,10 @@ internal class FitbitAirClient(context: Context) {
     fun close() {
         if (closed) return
         closed = true
+        deferredStart.cancel("CANCELLED", "Fitbit Air client is closed.")
+        AirLinkRelease.removeListener(releaseListener)
+        warmAfterRelease?.let(handler::removeCallbacks)
+        warmAfterRelease = null
         cancelFinder()
         cancelConnection()
         cancelChannelActivity()
@@ -480,7 +541,7 @@ internal class FitbitAirClient(context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun startHeartRateScan(result: AirReply) {
-        if (pendingResult != null || diagnosticEvents != null) {
+        if (isBusy) {
             result.error("BUSY", "A Fitbit Air operation is already running.")
             return
         }
@@ -527,23 +588,59 @@ internal class FitbitAirClient(context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun findBondedAir(): BluetoothDevice? {
+    /**
+     * The bonded Air, or null. Never throws: timers (a waiting command, warm-link
+     * rebuilds) call it after the Nearby devices permission may have been revoked.
+     */
+    private fun findBondedAir(addressOverride: String? = null): BluetoothDevice? = try {
         val manager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-        return manager.adapter?.bondedDevices?.firstOrNull {
-            it.name?.contains("Fitbit Air", ignoreCase = true) == true
-        }
+        val bonded = manager.adapter?.bondedDevices ?: return null
+        selectBondedAir(bonded, addressOverride ?: targetDeviceAddress, { it.address }, { it.name })
+    } catch (_: SecurityException) {
+        null
     }
 
     @SuppressLint("MissingPermission")
-    private fun startOperation(result: AirReply, operation: Operation, deviceId: String? = null) {
-        if (pendingResult != null || diagnosticEvents != null) {
+    private fun startOperation(
+        result: AirReply,
+        operation: Operation,
+        deviceId: String? = null,
+        requireBonded: Boolean = deviceId == null,
+    ) {
+        if (closed) {
+            result.error("CANCELLED", "Fitbit Air client is closed.")
+            return
+        }
+        if (isBusy) {
             result.error("BUSY", "A Fitbit Air operation is already running.")
             return
         }
-        val device = if (deviceId == null) findBondedAir() else {
-            val manager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-            manager.adapter?.getRemoteDevice(deviceId)
+        // The Air's link is being let go of; starting now would grab the stale link again.
+        // Waiting is tracked, so cancelling or closing fails it and it never starts.
+        // Capture the resolved address and bond requirement so a later target change or
+        // unpair during cooldown cannot redirect or bypass the bond check.
+        val address = if (requireBonded) findBondedAir(deviceId)?.address else deviceId
+        val wait = AirLinkRelease.remaining(address, SystemClock.elapsedRealtime())
+        if (wait > 0) {
+            val capturedAddress = address
+            // The permission is checked again when it resumes: revoked meanwhile, the
+            // command gets BLUETOOTH_PERMISSION once instead of a crash.
+            deferredStart.defer(operation, wait, result) {
+                withBluetoothPermission(result) {
+                    startOperation(result, operation, capturedAddress, requireBonded = requireBonded)
+                }
+            }
+            return
         }
+        val device = resolveOperationDevice(
+            requireBonded = requireBonded,
+            deviceId = deviceId,
+            findBonded = { findBondedAir(it) },
+            remoteDevice = { id ->
+                val manager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+                manager.adapter?.getRemoteDevice(id)
+            },
+        )
         if (device == null) {
             result.error("AIR_NOT_FOUND", "No bonded Fitbit Air found. Pair it in Google Health first.")
             return
@@ -552,6 +649,7 @@ internal class FitbitAirClient(context: Context) {
             result.error("BUSY", "Another Fitbit Air client owns the Bluetooth transport.")
             return
         }
+        if (operation is Operation.Ring) ringStopRequested = false
         pendingResult = result
         heartRateSubscribed = false
         activeOperation = operation
@@ -572,6 +670,8 @@ internal class FitbitAirClient(context: Context) {
         }
         sessionStarted = false
         handshakeAttempts = 0
+        operationRxPackets = 0
+        releaseLink = false
         val deadline = Runnable {
             if (activeOperation == Operation.ReadHeartRate) {
                 finishError("HEART_RATE_TIMEOUT", if (heartRateSubscribed)
@@ -657,6 +757,7 @@ internal class FitbitAirClient(context: Context) {
                 }
                 if (c.uuid == TRACKER_RX) {
                     sessionRxPackets++
+                    operationRxPackets++
                     channelActivity?.record(SystemClock.elapsedRealtime(), value.size)
                     rxSource?.receiveData(value)?.subscribe({}, { finishError("RX", it.message ?: "Receive failed.") })
                 }
@@ -673,6 +774,7 @@ internal class FitbitAirClient(context: Context) {
                     }
                     if (Build.VERSION.SDK_INT < 33 && c.uuid == TRACKER_RX) {
                         sessionRxPackets++
+                        operationRxPackets++
                         channelActivity?.record(SystemClock.elapsedRealtime(), value.size)
                         rxSource?.receiveData(value)?.subscribe({}, { finishError("RX", it.message ?: "Receive failed.") })
                     }
@@ -717,15 +819,15 @@ internal class FitbitAirClient(context: Context) {
         if (usesSession && warm != null && warm.isSettled(SystemClock.elapsedRealtime()) &&
             warm.address == device.address && warm.refreshSubscription()) {
             // Already connected and subscribed: skip setup and decide from known traffic.
+            // Do NOT boost connection priority before the DTLS handshake: on a fast link
+            // Google Health tends to answer the Air's handshake first and both stall.
+            // TLS_STATE_SESSION boosts the link once our session exists.
+            cancelLinkPriorityCooldown()
             val connection = warm.gatt!!
             warm.delegate = callback
             gatt = connection
             usingWarmLink = true
-            // The idle link (~150 ms with peripheral latency) dominates the
-            // handshake. Request the fast link now; the update needs several
-            // slow radio events to take effect. closeTransport() releases it.
-            linkBoosted = connection.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-            handler.post { if (gatt === connection) holdWhileChannelBusy(connection, device) }
+            guardedPost { if (gatt === connection) holdWhileChannelBusy(connection, device) }
             return
         }
         connectFresh(device, callback)
@@ -770,20 +872,52 @@ internal class FitbitAirClient(context: Context) {
         }
         val stale = warmLink
         warmLink = null
+        if (boostedGatt === stale?.gatt) boostedGatt = null
         stale?.close()
         gatt = null
         usingWarmLink = false
-        linkBoosted = false
+        txQueue.reset()
         handshakeAttempts = 0
         connectFresh(device, callback)
+    }
+
+    /**
+     * The warm link and the fresh connection that replaced it were both silent:
+     * the link itself is stale. Nothing was sent, so fail now as
+     * [AirCommandFailure.NO_REPLY] and let go of the link ([AirLinkReset]),
+     * rather than waiting out two more handshake attempts on it.
+     */
+    private fun giveUpOnSilentLink() {
+        handshakeDeadline?.let(handler::removeCallbacks)
+        handshakeDeadline = null
+        android.util.Log.d("FitbitAir", "fresh connection silent too; releasing the link")
+        AirTransportDiagnostics.recordLinkRecovery("silent_after_fallback")
+        releaseLink = true
+        finishError(AirCommandFailure.NO_REPLY, "The Air sent nothing back on either connection; nothing was sent to it.")
     }
 
     @SuppressLint("MissingPermission")
     private fun startWarmLink(device: BluetoothDevice) {
         warmLinkWanted = true
-        if (warmLink?.address != device.address) {
+        AirLinkRelease.addListener(releaseListener)
+        val step = AirLinkReset.warmLinkStep(wanted = true, operationRunning = false,
+            releaseRemainingMillis = AirLinkRelease.remaining(device.address, SystemClock.elapsedRealtime()))
+        if (step == AirLinkReset.WarmStep.WAIT) {
+            warmLinkAfterRelease(device.address)
+        } else if (warmLink?.address != device.address) {
+            cancelWarmLinkRebuild()
             warmLink?.close()
-            warmLink = AirWarmLink(appContext).also { it.start(device) }
+            warmLink = null
+            // Called straight from keepLinkWarm too: a dead Bluetooth service leaves no warm
+            // link, and the watchdog or Bluetooth coming back builds it later.
+            AirBluetoothService.guard(::serviceDiedOffDispatch) {
+                lateinit var created: AirWarmLink
+                created = AirWarmLink(appContext) { reason ->
+                    scheduleWarmLinkRebuild(created, reason)
+                }
+                warmLink = created
+                created.start(device)
+            }
             lastWarmLinkRebuild = SystemClock.elapsedRealtime()
         }
         if (adapterReceiver == null) {
@@ -794,7 +928,7 @@ internal class FitbitAirClient(context: Context) {
                         BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
                             if (warmLink?.gatt !== gatt) { warmLink?.close(); warmLink = null }
                         }
-                        BluetoothAdapter.STATE_ON -> handler.postDelayed({ rebuildWarmLink("bluetooth_on") }, 1_000L)
+                        BluetoothAdapter.STATE_ON -> guardedPost(1_000L) { rebuildWarmLink("bluetooth_on") }
                     }
                 }
             }
@@ -805,12 +939,22 @@ internal class FitbitAirClient(context: Context) {
             val watchdog = object : Runnable {
                 override fun run() {
                     if (!warmLinkWanted) return
-                    val now = SystemClock.elapsedRealtime()
-                    val link = warmLink
-                    if (link == null || (link.isStuck(now) && now - lastWarmLinkRebuild >= WARM_REBUILD_MIN_MS)) {
-                        rebuildWarmLink(if (link == null) "missing" else "stuck")
-                    } else if (pendingResult == null && link.delegate == null) {
-                        checkIdleWarmLink(link, now)
+                    // Repairs and rebuilds call into Bluetooth on the main thread: a dead
+                    // Bluetooth service drops the link instead of crashing the app, and the
+                    // watchdog keeps running to rebuild it once Bluetooth is back.
+                    AirBluetoothService.guard({ error ->
+                        android.util.Log.w("FitbitAir", "warm link repair: Bluetooth service stopped (${error.javaClass.simpleName})")
+                        AirTransportDiagnostics.recordLinkRecovery("bluetooth_service_died")
+                        if (pendingResult == null) { runCatching { warmLink?.close() }; warmLink = null }
+                    }) {
+                        val now = SystemClock.elapsedRealtime()
+                        val link = warmLink
+                        if (link != null && link.ready) warmLinkRebuildAttempts = 0
+                        if (link == null || (link.isStuck(now) && now - lastWarmLinkRebuild >= WARM_REBUILD_MIN_MS)) {
+                            rebuildWarmLink(if (link == null) "missing" else "stuck")
+                        } else if (pendingResult == null && link.delegate == null) {
+                            checkIdleWarmLink(link, now)
+                        }
                     }
                     handler.postDelayed(this, WARM_WATCHDOG_MS)
                 }
@@ -835,8 +979,16 @@ internal class FitbitAirClient(context: Context) {
 
     /** Replaces the warm link unless a command is using it. */
     private fun rebuildWarmLink(reason: String) {
-        if (!warmLinkWanted || pendingResult != null) return
+        // Revoked Nearby devices permission: stop quietly; the watchdog tries again later.
+        if (!hasPermissions(appContext)) return
         val device = findBondedAir() ?: return
+        when (AirLinkReset.warmLinkStep(warmLinkWanted, pendingResult != null,
+            AirLinkRelease.remaining(device.address, SystemClock.elapsedRealtime()))) {
+            AirLinkReset.WarmStep.SKIP -> return
+            // The watchdog, cleanup or keepLinkWarm during a release: wait for its end.
+            AirLinkReset.WarmStep.WAIT -> return warmLinkAfterRelease(device.address)
+            AirLinkReset.WarmStep.CONNECT -> Unit
+        }
         android.util.Log.d("FitbitAir", "warm link rebuilt: $reason")
         AirTransportDiagnostics.recordLinkRecovery("rebuilt_$reason")
         warmLink?.close()
@@ -844,13 +996,112 @@ internal class FitbitAirClient(context: Context) {
         startWarmLink(device)
     }
 
+    /** Reconnects the warm link once the release of [address] has ended. */
+    private fun warmLinkAfterRelease(address: String) {
+        warmAfterRelease?.let(handler::removeCallbacks)
+        val wait = AirLinkRelease.remaining(address, SystemClock.elapsedRealtime())
+        warmAfterRelease = Runnable {
+            warmAfterRelease = null
+            if (warmLink == null) rebuildWarmLink("after_release")
+        }.also { handler.postDelayed(it, maxOf(wait, 1L)) }
+    }
+
+    /** A release of the Air's link began: an idle warm link of this client lets go too. */
+    private fun onLinkRelease(address: String) {
+        if (closed || pendingResult != null || warmLink?.address != address) return
+        warmLink?.close()
+        warmLink = null
+        if (warmLinkWanted) warmLinkAfterRelease(address)
+    }
+
+    /** Cancels any pending warm-link rebuild timer from a previous link instance. */
+    private fun cancelWarmLinkRebuild() {
+        warmLinkRebuildRetry?.let(handler::removeCallbacks)
+        warmLinkRebuildRetry = null
+        warmLinkRebuildSource = null
+        deferredWarmRebuildPost?.let(handler::removeCallbacks)
+        deferredWarmRebuildPost = null
+        deferredWarmRebuild = null
+    }
+
+    /** Schedules a bounded-backoff warm-link rebuild tied to [source]. */
+    private fun scheduleWarmLinkRebuild(source: AirWarmLink, reason: String) {
+        if (!warmLinkWanted || closed || warmLink !== source) return
+        if (warmLinkRebuildRetry != null && warmLinkRebuildSource === source) return
+        if (deferredWarmRebuild?.first === source) return
+        val delay = warmRebuildDelayMillis(warmLinkRebuildAttempts++) ?: return
+        cancelWarmLinkRebuild()
+        val retry = Runnable {
+            warmLinkRebuildRetry = null
+            warmLinkRebuildSource = null
+            when (warmRebuildAction(
+                active = warmLinkWanted && !closed,
+                currentLink = warmLink,
+                sourceLink = source,
+                sourceReady = source.ready,
+                operationRunning = pendingResult != null,
+            )) {
+                RebuildAction.RUN -> rebuildWarmLink(reason)
+                RebuildAction.DEFER -> deferredWarmRebuild = source to reason
+                RebuildAction.SKIP -> Unit
+            }
+        }
+        warmLinkRebuildRetry = retry
+        warmLinkRebuildSource = source
+        handler.postDelayed(retry, delay)
+    }
+
+    /** Cancels any pending idle low-power priority downgrade on the warm link. */
+    private fun cancelLinkPriorityCooldown() {
+        linkPriorityCooldown?.let(handler::removeCallbacks)
+        linkPriorityCooldown = null
+    }
+
+    /** Restores low-power link priority after a brief idle window so back-to-back commands stay fast. */
+    private fun scheduleLinkPriorityCooldown(connection: BluetoothGatt, declinedAttempts: Int = 0) {
+        cancelLinkPriorityCooldown()
+        val cooldown = Runnable {
+            linkPriorityCooldown = null
+            when (linkPriorityCooldownAction(
+                closed = closed,
+                connection = connection,
+                warmGatt = warmLink?.gatt,
+                boostedGatt = boostedGatt,
+                operationRunning = pendingResult != null,
+                usingWarmLink = usingWarmLink,
+            )) {
+                CooldownAction.DOWNGRADE -> {
+                    var accepted = false
+                    AirBluetoothService.guard(::serviceDiedOffDispatch) {
+                        accepted = connection.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
+                    }
+                    if (accepted) {
+                        if (boostedGatt === connection) boostedGatt = null
+                    } else if (shouldRetryPriorityDowngrade(declinedAttempts)) {
+                        scheduleLinkPriorityCooldown(connection, declinedAttempts + 1)
+                    } else if (boostedGatt === connection) {
+                        boostedGatt = null
+                    }
+                }
+                CooldownAction.RESCHEDULE -> scheduleLinkPriorityCooldown(connection, declinedAttempts)
+                CooldownAction.SKIP -> Unit
+            }
+        }
+        linkPriorityCooldown = cooldown
+        handler.postDelayed(cooldown, LINK_PRIORITY_COOLDOWN_MS)
+    }
+
     private fun stopWarmLink(preserveBorrowed: Boolean = false) {
         warmLinkWanted = false
+        cancelLinkPriorityCooldown()
+        cancelWarmLinkRebuild()
+        warmLinkRebuildAttempts = 0
         warmLinkWatchdog?.let(handler::removeCallbacks)
         warmLinkWatchdog = null
         adapterReceiver?.let { runCatching { appContext.unregisterReceiver(it) } }
         adapterReceiver = null
         if (preserveBorrowed && usingWarmLink) return
+        if (boostedGatt === warmLink?.gatt) boostedGatt = null
         warmLink?.close()
         warmLink = null
     }
@@ -1028,7 +1279,29 @@ internal class FitbitAirClient(context: Context) {
     }
 
     private fun startGoldengate(activeGatt: BluetoothGatt, device: BluetoothDevice) {
-        if (activeGatt !== gatt || txSink != null) return
+        if (activeGatt !== gatt || txSink != null || nativeInitializing) return
+        if (!BundledNativeLoader.isInitialized) {
+            nativeInitializing = true
+            BundledNativeLoader.initializeAsync(
+                onReady = {
+                    gattCallbacks.dispatch(activeGatt) {
+                        nativeInitializing = false
+                        if (activeGatt === gatt && txSink == null) startGoldengate(activeGatt, device)
+                    }
+                },
+                onError = { error ->
+                    gattCallbacks.dispatch(activeGatt) {
+                        nativeInitializing = false
+                        if (error is UnsatisfiedLinkError) {
+                            finishError("NATIVE_UNAVAILABLE", error.message ?: error.toString())
+                        } else {
+                            finishError("GOLDENGATE", error.message ?: error.toString())
+                        }
+                    }
+                },
+            )
+            return
+        }
         try {
             val service = activeGatt.getService(TRACKER_SERVICE)
             val tx = service?.getCharacteristic(TRACKER_TX)
@@ -1038,7 +1311,6 @@ internal class FitbitAirClient(context: Context) {
                 return
             }
             txCharacteristic = tx
-            BundledNativeLoader.initialize()
             val sink = TxSink()
             txSink = sink
             val source = RxSource()
@@ -1076,8 +1348,11 @@ internal class FitbitAirClient(context: Context) {
                         // request waits several radio events. Boost only once our session
                         // exists: on a fast link Google Health tends to answer the Air's
                         // handshake first and both stall. closeTransport() restores low power.
-                        if (!linkBoosted) {
-                            linkBoosted = gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) == true
+                        val active = gatt
+                        if (active != null && boostedGatt !== active) {
+                            if (active.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)) {
+                                boostedGatt = active
+                            }
                         }
                         runOperation(coap)
                     }
@@ -1091,10 +1366,16 @@ internal class FitbitAirClient(context: Context) {
             handler.postDelayed(deadline, HANDSHAKE_RETRY_MS)
             sessionRxPackets = 0
             warmSilenceCheck?.let(handler::removeCallbacks)
-            warmSilenceCheck = if (!usingWarmLink) null else Runnable {
+            // The same silence window guards the warm link and, after it was abandoned for
+            // silence, the fresh connection that replaced it ([AirLinkReset.silentAfterFallback]).
+            val fellBackForSilence = !usingWarmLink && warmLinkFallback == "silent"
+            warmSilenceCheck = if (!usingWarmLink && !fellBackForSilence) null else Runnable {
                 warmSilenceCheck = null
-                if (endpoint === coap && !sessionStarted && usingWarmLink && sessionRxPackets == 0) {
+                if (endpoint !== coap || sessionStarted || sessionRxPackets != 0) return@Runnable
+                if (usingWarmLink) {
                     abandonSilentWarmLink(device)
+                } else if (AirLinkReset.silentAfterFallback(fellBackForSilence, operationRxPackets)) {
+                    giveUpOnSilentLink()
                 }
             }.also { handler.postDelayed(it, WARM_SILENCE_MS) }
             newStack.start()
@@ -1124,7 +1405,14 @@ internal class FitbitAirClient(context: Context) {
     private fun retryHandshake(activeGatt: BluetoothGatt, device: BluetoothDevice) {
         handshakeDeadline = null
         if (handshakeAttempts >= MAX_HANDSHAKE_ATTEMPTS) {
-            finishError("HANDSHAKE_TIMEOUT", "The Air did not complete a secure session; Google Health may be using it.")
+            val code = AirLinkReset.handshakeFailure(operationRxPackets)
+            if (AirLinkReset.needsRelease(code, operationRxPackets)) {
+                android.util.Log.d("FitbitAir", "Air silent; releasing the link")
+                releaseLink = true
+                finishError(code, "The Air sent nothing back; nothing was sent to it.")
+            } else {
+                finishError(code, "The Air did not complete a secure session; Google Health may be using it.")
+            }
             return
         }
         android.util.Log.d("FitbitAir", "handshake stalled; retrying")
@@ -1137,15 +1425,16 @@ internal class FitbitAirClient(context: Context) {
         startGoldengate(activeGatt, device)
     }
 
-    /** Releases the native session but keeps the GATT connection. */
+    /** Releases the native session off the main thread while keeping the GATT connection. */
     private fun disposeSession() {
         disposables.clear()
-        secureCapture?.close(); secureCapture = null
-        endpoint?.close(); endpoint = null
-        stack?.close(); stack = null
-        rxSource?.close(); rxSource = null
-        txSink?.close(); txSink = null
+        val closingCapture = secureCapture; secureCapture = null
+        val closingEndpoint = endpoint; endpoint = null
+        val closingStack = stack; stack = null
+        val closingRx = rxSource; rxSource = null
+        val closingTx = txSink; txSink = null
         txQueue.clear()
+        BundledNativeLoader.closeAsync(closingCapture, closingEndpoint, closingStack, closingRx, closingTx)
     }
 
     @SuppressLint("MissingPermission")
@@ -1265,12 +1554,12 @@ internal class FitbitAirClient(context: Context) {
     }
 
     private fun runSetHapticIntensity(coap: CoapEndpoint, requested: Int) {
-        var sent = false
+        val sent = AtomicBoolean(false)
         disposables.add(readIntensity(coap).flatMap { previous ->
             if (previous == requested) {
                 Single.just(previous to false)
             } else {
-                Single.defer { sent = true; writeIntensity(coap, requested) }
+                Single.defer { sent.set(true); writeIntensity(coap, requested) }
                     .flatMap { readIntensity(coap) }
                     .map { verified ->
                         if (verified != requested) throw AirCommandFailure.Answered("Haptic intensity verification failed.")
@@ -1287,17 +1576,17 @@ internal class FitbitAirClient(context: Context) {
                 ),
             )
         }, { error ->
-            finishSessionError(coap, AirCommandFailure.code(error, sent, answeredCode = "HAPTIC_WRITE_FAILED"),
+            finishSessionError(coap, AirCommandFailure.code(error, sent.get(), answeredCode = "HAPTIC_WRITE_FAILED"),
                 error.message ?: "Could not set haptic intensity.")
         }))
     }
 
     /** One physical pulse: toggle to the other intensity and intentionally leave it there. */
     private fun runSinglePulse(coap: CoapEndpoint) {
-        var sent = false
+        val sent = AtomicBoolean(false)
         disposables.add(readIntensity(coap).flatMap { previous ->
             val current = if (previous == 2) 3 else 2
-            Single.defer { sent = true; writeIntensity(coap, current) }
+            Single.defer { sent.set(true); writeIntensity(coap, current) }
                 .flatMap { readIntensity(coap) }
                 .map { verified ->
                     if (verified != current) throw AirCommandFailure.Answered("Single-pulse verification failed.")
@@ -1313,7 +1602,7 @@ internal class FitbitAirClient(context: Context) {
                 ),
             )
         }, { error ->
-            finishSessionError(coap, AirCommandFailure.code(error, sent, answeredCode = "HAPTIC_PULSE_FAILED"),
+            finishSessionError(coap, AirCommandFailure.code(error, sent.get(), answeredCode = "HAPTIC_PULSE_FAILED"),
                 error.message ?: "Could not send a haptic pulse.")
         }))
     }
@@ -1325,22 +1614,22 @@ internal class FitbitAirClient(context: Context) {
      * is a single change: the Air cannot pulse at one strength and keep another.
      */
     private fun runTap(coap: CoapEndpoint, requested: Int?) {
-        var sent = false
+        val sent = AtomicBoolean(false)
         disposables.add(readIntensity(coap).flatMap { original ->
             val target = requested ?: original
             val body = if (target == original) AirHapticSettings.tap(original) else AirHapticSettings.write(target)
-            var writeError: Throwable? = null
-            var readError: Throwable? = null
-            Single.defer { sent = true; postSettings(coap, body) }
+            val writeError = AtomicReference<Throwable?>(null)
+            val readError = AtomicReference<Throwable?>(null)
+            Single.defer { sent.set(true); postSettings(coap, body) }
                 .map { AirTapCheck.Write.ACCEPTED }
                 .onErrorReturn { error ->
-                    writeError = error
+                    writeError.set(error)
                     if (AirCommandFailure.answered(error)) AirTapCheck.Write.REJECTED else AirTapCheck.Write.NO_REPLY
                 }
                 .flatMap { write ->
                     // Read once more if the first read goes unanswered; -1: the strength stays unknown.
                     readIntensity(coap).onErrorResumeNext { readIntensity(coap) }
-                        .onErrorReturn { error -> readError = error; -1 }
+                        .onErrorReturn { error -> readError.set(error); -1 }
                         .map { write to it.takeIf { value -> value >= 0 } }
                 }
                 .flatMap { (write, readBack) ->
@@ -1351,7 +1640,7 @@ internal class FitbitAirClient(context: Context) {
                                 AirTapCheck.Reason.REJECTED -> AirCommandFailure.Answered("Air rejected the tap.")
                                 AirTapCheck.Reason.NOT_VERIFIED -> AirCommandFailure.Answered("Tap was not verified.")
                                 // Not an answer from the Air: reported as HAPTIC_UNCONFIRMED, never resent.
-                                AirTapCheck.Reason.UNCONFIRMED -> writeError ?: readError
+                                AirTapCheck.Reason.UNCONFIRMED -> writeError.get() ?: readError.get()
                                     ?: IllegalStateException("Tap was not confirmed.")
                             }
                             val restore: Single<Boolean> = if (outcome.restore) writeIntensity(coap, original).retry(2)
@@ -1369,7 +1658,7 @@ internal class FitbitAirClient(context: Context) {
             ))
         }, { error ->
             // Only an unexpected answer from the Air is HAPTIC_TAP_FAILED; silence is temporary.
-            finishSessionError(coap, AirCommandFailure.code(error, sent, answeredCode = "HAPTIC_TAP_FAILED"),
+            finishSessionError(coap, AirCommandFailure.code(error, sent.get(), answeredCode = "HAPTIC_TAP_FAILED"),
                 error.message ?: "Could not send a haptic tap; check vibration strength in Google Health.")
         }))
     }
@@ -1399,11 +1688,11 @@ internal class FitbitAirClient(context: Context) {
      */
     private fun runRing(coap: CoapEndpoint, operation: Operation.Ring) {
         val until = SystemClock.elapsedRealtime() + operation.maxMillis
-        var sent = 0
-        var pulses = 0
-        var dropsInARow = 0
+        val sent = AtomicInteger(0)
+        val pulses = AtomicInteger(0)
+        val dropsInARow = AtomicInteger(0)
         fun ringing() = !ringStopRequested && SystemClock.elapsedRealtime() < until &&
-            (operation.pulses == null || sent < operation.pulses)
+            (operation.pulses == null || sent.get() < operation.pulses)
         disposables.add(readIntensity(coap).flatMap { original ->
             val target = operation.intensity ?: original
             val body = AirHapticSettings.tap(target)
@@ -1411,25 +1700,25 @@ internal class FitbitAirClient(context: Context) {
                 // Checked here, not only after the gap: a stop that lands while
                 // a pulse is being prepared must not still buzz the wrist after
                 // the call is over.
-                if (!ringing()) return@defer Single.just(pulses)
-                sent++
+                if (!ringing()) return@defer Single.just(pulses.get())
+                sent.incrementAndGet()
                 val sentAt = SystemClock.elapsedRealtime()
                 postSettings(coap, body).map {
-                    pulses++
-                    dropsInARow = 0
-                    Log.d("FitbitAir", "ring pulse $pulses rtt=${SystemClock.elapsedRealtime() - sentAt}ms")
-                    pulses
+                    val count = pulses.incrementAndGet()
+                    dropsInARow.set(0)
+                    Log.d("FitbitAir", "ring pulse $count rtt=${SystemClock.elapsedRealtime() - sentAt}ms")
+                    count
                 }.onErrorResumeNext { error: Throwable ->
                     Log.w("FitbitAir", "ring pulse dropped after ${SystemClock.elapsedRealtime() - sentAt}ms: ${error.message}")
                     // One dropped pulse is skipped. Several in a row mean the session is
                     // gone; ringing on would hold the channel from Google Health for nothing.
-                    if (++dropsInARow >= MAX_RING_DROPS_IN_A_ROW) Single.error(error) else Single.just(pulses)
+                    if (dropsInARow.incrementAndGet() >= MAX_RING_DROPS_IN_A_ROW) Single.error(error) else Single.just(pulses.get())
                 }
             }
                 .flatMap { count ->
                     if (!ringing()) Single.just(count)
                     else Single.timer(operation.gapMillis, TimeUnit.MILLISECONDS)
-                        .flatMap { if (ringing()) pulse() else Single.just(pulses) }
+                        .flatMap { if (ringing()) pulse() else Single.just(pulses.get()) }
                 }
             // The last pulse left `target` behind; put the wearer's own strength
             // back so the next notification feels as they set it.
@@ -1446,7 +1735,7 @@ internal class FitbitAirClient(context: Context) {
         }, { error ->
             // Silence from the Air is temporary (AIR_NO_REPLY before any pulse, else
             // HAPTIC_UNCONFIRMED); only an unexpected answer is RING_FAILED.
-            finishSessionError(coap, AirCommandFailure.code(error, sent > 0, answeredCode = "RING_FAILED"),
+            finishSessionError(coap, AirCommandFailure.code(error, sent.get() > 0, answeredCode = "RING_FAILED"),
                 error.message ?: "Could not ring the Air.")
         }))
     }
@@ -1462,10 +1751,10 @@ internal class FitbitAirClient(context: Context) {
     }
 
     private fun runBoundedHaptic(coap: CoapEndpoint) {
-        var sent = false
+        val sent = AtomicBoolean(false)
         disposables.add(readIntensity(coap).flatMap { original ->
                 val alternate = if (original == 2) 3 else 2
-                Single.defer { sent = true; writeIntensity(coap, alternate) }
+                Single.defer { sent.set(true); writeIntensity(coap, alternate) }
                     .flatMap { Single.timer(800, TimeUnit.MILLISECONDS).map { original } }
                     .flatMap { prior -> writeIntensity(coap, prior).retry(2).map { prior } }
                     .flatMap { prior -> readIntensity(coap).map { verified ->
@@ -1491,7 +1780,7 @@ internal class FitbitAirClient(context: Context) {
         }.subscribe({ original ->
             finishSessionSuccess(coap, mapOf("originalIntensity" to original, "restored" to true, "verified" to true))
         }, { error ->
-            finishSessionError(coap, AirCommandFailure.code(error, sent, answeredCode = "HAPTIC_FAILED"),
+            finishSessionError(coap, AirCommandFailure.code(error, sent.get(), answeredCode = "HAPTIC_FAILED"),
                 error.message ?: "Haptic command failed; check Google Health settings.")
         }))
     }
@@ -1500,7 +1789,43 @@ internal class FitbitAirClient(context: Context) {
         postSettings(coap, AirHapticSettings.write(intensity))
 
     @SuppressLint("MissingPermission")
-    private fun writeNextPacket(activeGatt: BluetoothGatt?) {
+    /**
+     * Android's Bluetooth service died under a command ([AirBluetoothService]): end it
+     * instead of crashing. A packet may already have reached the Air, so delivery is
+     * uncertain and it is never retried.
+     */
+    private fun bluetoothServiceDied(error: Throwable) {
+        android.util.Log.w("FitbitAir", "Bluetooth service stopped: ${error.javaClass.simpleName}")
+        // Unlike an ordinary disconnect (the warm link reconnects by itself, so it is kept),
+        // this client object is dead: never reuse the borrowed warm link.
+        if (usingWarmLink) warmLinkUnresponsive = true
+        AirTransportDiagnostics.recordLinkRecovery("bluetooth_service_died")
+        finishError("GATT_DISCONNECTED", "Android's Bluetooth service stopped; delivery is uncertain.")
+    }
+
+    /**
+     * Main-thread work outside the callback dispatcher that calls into Bluetooth:
+     * a dead Bluetooth service is handled by [serviceDiedOffDispatch], not a crash.
+     */
+    private fun guardedPost(delayMillis: Long = 0, block: () -> Unit) {
+        handler.postDelayed({ AirBluetoothService.guard(::serviceDiedOffDispatch) { block() } }, delayMillis)
+    }
+
+    /** A running command ends ([bluetoothServiceDied]); otherwise the warm link is dropped and rebuilt later. */
+    private fun serviceDiedOffDispatch(error: Throwable) {
+        if (pendingResult != null) return bluetoothServiceDied(error)
+        android.util.Log.w("FitbitAir", "warm link: Bluetooth service stopped (${error.javaClass.simpleName})")
+        AirTransportDiagnostics.recordLinkRecovery("bluetooth_service_died")
+        runCatching { warmLink?.close() }
+        warmLink = null
+    }
+
+    /** Also called outside the callback dispatcher (retries), so it guards itself. */
+    private fun writeNextPacket(activeGatt: BluetoothGatt?) = AirBluetoothService.guard({ error ->
+        handler.post { if (gatt === activeGatt) bluetoothServiceDied(error) }
+    }) { writePacket(activeGatt) }
+
+    private fun writePacket(activeGatt: BluetoothGatt?) {
         if (activeGatt == null) return
         val characteristic = txCharacteristic ?: return
         val packet = txQueue.next(activeGatt) ?: return
@@ -1572,7 +1897,9 @@ internal class FitbitAirClient(context: Context) {
             pendingResult = null
             reply.error(code, message)
         }
-        if (code.startsWith("GATT_")) {
+        // A silent Air cannot take the handoff either: let go of the link at once
+        // so the release ([AirLinkReset]) starts without a 10 s wait.
+        if (code.startsWith("GATT_") || releaseLink) {
             closeTransport()
             reportError()
         } else {
@@ -1705,18 +2032,20 @@ internal class FitbitAirClient(context: Context) {
         channelActivity = null
         channelHoldOutcome?.let { trace.note("channelHold", it) }
         channelHoldOutcome = null
+        nativeInitializing = false
         trace.step("subscriptions") { disposables.clear() }
-        trace.step("secureCapture", secureCapture != null) { secureCapture?.close() }; secureCapture = null
-        trace.step("endpoint", closingEndpoint != null) { closingEndpoint?.close() }
-        trace.step("stack", stack != null) { stack?.close() }; stack = null
-        trace.step("rxSource", rxSource != null) { rxSource?.close() }; rxSource = null
-        trace.step("txSink", txSink != null) { txSink?.close() }; txSink = null
+        val closingCapture = secureCapture; secureCapture = null
+        val closingStack = stack; stack = null
+        val closingRx = rxSource; rxSource = null
+        val closingTx = txSink; txSink = null
+        trace.note("secureCapture", if (closingCapture != null) "scheduled" else "not_present")
+        trace.note("endpoint", if (closingEndpoint != null) "scheduled" else "not_present")
+        trace.note("stack", if (closingStack != null) "scheduled" else "not_present")
+        trace.note("rxSource", if (closingRx != null) "scheduled" else "not_present")
+        trace.note("txSink", if (closingTx != null) "scheduled" else "not_present")
+        BundledNativeLoader.closeAsync(closingCapture, closingEndpoint, closingStack, closingRx, closingTx)
         txCharacteristic = null
         txQueue.reset()
-        trace.step("linkPriority", closingGatt != null && linkBoosted) {
-            closingGatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
-        }
-        linkBoosted = false
         val onWarmLink = closingGatt != null && closingGatt === warmLink?.gatt
         val keepWarm = onWarmLink && !warmLinkUnresponsive
         if (onWarmLink && warmLinkUnresponsive) {
@@ -1726,13 +2055,28 @@ internal class FitbitAirClient(context: Context) {
             android.util.Log.d("FitbitAir", "warm link unresponsive; replacing")
             AirTransportDiagnostics.recordLinkRecovery("dropped_no_reply")
             trace.note("warmLink", "dropped")
+            trace.note("linkPriority", "not_present")
+            cancelLinkPriorityCooldown()
+            if (boostedGatt === closingGatt) boostedGatt = null
             warmLink?.close()
             warmLink = null
         } else if (keepWarm) {
-            // The warm link stays connected for the next command.
-            warmLink?.delegate = null
+            // The warm link stays connected for the next command. Defer restoring
+            // LOW_POWER briefly so back-to-back commands do not churn link parameters.
+            warmLink?.releaseDelegate()
             trace.note("warmLink", "kept")
+            if (closingGatt != null && boostedGatt === closingGatt) {
+                trace.note("linkPriority", "cooldown")
+                scheduleLinkPriorityCooldown(closingGatt)
+            } else {
+                trace.note("linkPriority", "not_present")
+            }
         } else {
+            // Fresh connections are about to disconnect/close: skip LOW_POWER
+            // so we do not emit a parameter update on a tearing-down link, and
+            // preserve boostedGatt if it belongs to a retained warm link.
+            trace.note("linkPriority", "skipped_disconnect")
+            if (boostedGatt === closingGatt) boostedGatt = null
             trace.step("gattDisconnect", closingGatt != null) { closingGatt?.disconnect() }
             trace.step("gattClose", closingGatt != null) { closingGatt?.close() }
         }
@@ -1740,14 +2084,101 @@ internal class FitbitAirClient(context: Context) {
         warmLinkUnresponsive = false
         AirTransportLease.release(transportOwner)
         if (closed) stopWarmLink()
+        if (releaseLink) {
+            // This client's connections to the Air are closed now. The release tells every
+            // other connection in this process to let go and wait ([AirLinkRelease]), so
+            // Android drops the link and the next connection gets a new one.
+            releaseLink = false
+            if (warmLink != null) { warmLink?.close(); warmLink = null }
+            val address = closingGatt?.device?.address ?: findBondedAir()?.address
+            if (address != null) AirLinkRelease.begin(address, SystemClock.elapsedRealtime())
+            AirTransportDiagnostics.recordLinkRecovery("released_silent")
+            trace.note("link", "released")
+        }
         if (warmLinkWanted && warmLink == null) {
-            handler.postDelayed({ if (warmLink == null) rebuildWarmLink("after_fallback") }, 1_000L)
+            // rebuildWarmLink waits out a release itself ([AirLinkReset.warmLinkStep]).
+            guardedPost(1_000L) { if (warmLink == null) rebuildWarmLink("after_fallback") }
+        } else {
+            val deferred = deferredWarmRebuild
+            if (deferred != null) {
+                val (source, reason) = deferred
+                if (!shouldRunWarmRebuild(warmLinkWanted && !closed, currentLink = warmLink, sourceLink = source, sourceReady = source.ready)) {
+                    deferredWarmRebuild = null
+                } else {
+                    deferredWarmRebuildPost?.let(handler::removeCallbacks)
+                    val runnable = Runnable {
+                        deferredWarmRebuildPost = null
+                        AirBluetoothService.guard(::serviceDiedOffDispatch) {
+                            when (warmRebuildAction(
+                                active = warmLinkWanted && !closed,
+                                currentLink = warmLink,
+                                sourceLink = source,
+                                sourceReady = source.ready,
+                                operationRunning = pendingResult != null,
+                            )) {
+                                RebuildAction.RUN -> {
+                                    if (deferredWarmRebuild?.first === source) deferredWarmRebuild = null
+                                    rebuildWarmLink(reason)
+                                }
+                                // Another command started in the 1 s window: keep deferredWarmRebuild set
+                                // so that command's cleanup reschedules recovery when it finishes.
+                                RebuildAction.DEFER -> Unit
+                                RebuildAction.SKIP -> {
+                                    if (deferredWarmRebuild?.first === source) deferredWarmRebuild = null
+                                }
+                            }
+                        }
+                    }
+                    deferredWarmRebuildPost = runnable
+                    handler.postDelayed(runnable, 1_000L)
+                }
+            }
         }
         if (record) AirTransportDiagnostics.record(cleanupOperation ?: "Scan", trace.snapshot())
         cleanupOperation = null
     }
 
     companion object {
+        /** What a ring stopped before its first pulse reports: nothing sent, nothing to restore. */
+        internal val STOPPED_BEFORE_START: Map<String, Any> = mapOf("pulses" to 0, "restored" to true)
+
+        /**
+         * [stopRing] for a ring still waiting for a link release: it never
+         * starts, and reports zero pulses like a ring stopped before its first.
+         */
+        internal fun stopWaitingRing(deferred: AirDeferredStart<Operation>, token: Any? = null): Boolean =
+            deferred.complete(STOPPED_BEFORE_START) { it is Operation.Ring && (token == null || it.token === token) }
+
+        /** Unsubscribing a stream drops its own waiting start, never another operation's. */
+        internal fun cancelWaitingStream(deferred: AirDeferredStart<Operation>, stream: Operation): Boolean =
+            deferred.cancel("CANCELLED", "The stream was cancelled.") { it == stream }
+
+        /**
+         * Resolves the target device for an operation. Bonded Air operations
+         * (including deferred ones resuming with a pinned address) always look
+         * up in the current bonded set so an unpaired device returns null
+         * (`AIR_NOT_FOUND`) instead of using `getRemoteDevice`.
+         */
+        internal fun <T> resolveOperationDevice(
+            requireBonded: Boolean,
+            deviceId: String?,
+            findBonded: (String?) -> T?,
+            remoteDevice: (String) -> T?,
+        ): T? = if (requireBonded) findBonded(deviceId) else deviceId?.let(remoteDevice)
+
+        /** Selects the target bonded Air by address when configured, else by default name. */
+        internal fun <T> selectBondedAir(
+            devices: Collection<T>,
+            targetAddress: String?,
+            addressOf: (T) -> String?,
+            nameOf: (T) -> String?,
+        ): T? {
+            if (targetAddress != null) {
+                return devices.firstOrNull { addressOf(it)?.equals(targetAddress, ignoreCase = true) == true }
+            }
+            return devices.firstOrNull { nameOf(it)?.contains("Fitbit Air", ignoreCase = true) == true }
+        }
+
         /**
          * The runtime permissions a host must hold before calling: Bluetooth
          * connect, plus scan (or location before Android 12) for [scanHeartRateDevices].
@@ -1777,6 +2208,59 @@ internal class FitbitAirClient(context: Context) {
         private const val WARM_SILENCE_MS = 2_000L
         private const val WARM_WATCHDOG_MS = 60_000L
         private const val WARM_REBUILD_MIN_MS = 300_000L
+        private const val LINK_PRIORITY_COOLDOWN_MS = 3_000L
+        internal const val MAX_PRIORITY_DOWNGRADE_RETRIES = 3
+        internal val WARM_REBUILD_BACKOFF_MS = longArrayOf(15_000L, 30_000L, 60_000L)
+
+        internal fun warmRebuildDelayMillis(attempt: Int): Long? =
+            WARM_REBUILD_BACKOFF_MS.getOrNull(attempt)
+
+        /** Whether a scheduled warm-link rebuild timer is still valid for the current link instance. */
+        internal fun shouldRunWarmRebuild(
+            active: Boolean,
+            currentLink: Any?,
+            sourceLink: Any,
+            sourceReady: Boolean,
+        ): Boolean = active && currentLink === sourceLink && !sourceReady
+
+        /**
+         * Decides what a warm-link rebuild timer should do when it fires.
+         * If an unrelated command is running, defers until cleanup so the
+         * scheduled recovery is not lost.
+         */
+        internal fun warmRebuildAction(
+            active: Boolean,
+            currentLink: Any?,
+            sourceLink: Any,
+            sourceReady: Boolean,
+            operationRunning: Boolean,
+        ): RebuildAction = when {
+            !shouldRunWarmRebuild(active, currentLink, sourceLink, sourceReady) -> RebuildAction.SKIP
+            operationRunning -> RebuildAction.DEFER
+            else -> RebuildAction.RUN
+        }
+
+        internal fun shouldRetryPriorityDowngrade(declinedAttempts: Int): Boolean =
+            declinedAttempts + 1 < MAX_PRIORITY_DOWNGRADE_RETRIES
+
+        /**
+         * Decides what a warm-link low-power cooldown timer should do when it fires.
+         * If an unrelated fresh-link command (such as RSSI) is running, reschedules
+         * so the retained warm link still returns to LOW_POWER once idle.
+         */
+        internal fun linkPriorityCooldownAction(
+            closed: Boolean,
+            connection: Any,
+            warmGatt: Any?,
+            boostedGatt: Any?,
+            operationRunning: Boolean,
+            usingWarmLink: Boolean,
+        ): CooldownAction = when {
+            closed || warmGatt !== connection || boostedGatt !== connection -> CooldownAction.SKIP
+            operationRunning && usingWarmLink -> CooldownAction.SKIP
+            operationRunning -> CooldownAction.RESCHEDULE
+            else -> CooldownAction.DOWNGRADE
+        }
         private const val HOLD_TICK_MS = 100L
         private const val LOST_RACE_RETRY_MS = 1_500L
         /** DTLS error observed when Google Health answered the same handshake. */
@@ -1799,7 +2283,10 @@ internal class FitbitAirClient(context: Context) {
         )
     }
 
-    private sealed interface Operation {
+    internal enum class CooldownAction { DOWNGRADE, RESCHEDULE, SKIP }
+    internal enum class RebuildAction { RUN, DEFER, SKIP }
+
+    internal sealed interface Operation {
         data object ReadHeartRate : Operation
         data object ReadDeviceInfo : Operation
         data object PreviewHaptic : Operation
@@ -1819,6 +2306,8 @@ internal class FitbitAirClient(context: Context) {
             val maxMillis: Long,
             /** Stop after this many pulses; null keeps going until stopped. */
             val pulses: Int?,
+            /** Optional per-request token so coroutine cancellation only stops its own ring. */
+            val token: Any? = null,
         ) : Operation
     }
 }
