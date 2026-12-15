@@ -100,7 +100,7 @@ function CardHead({ icon: Icon, ink, title, subtitle, subtitleColor, right, chev
       {/* The part on the right (a 30-32 px pill or link) overhangs the title's line rather than growing it. */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7, minHeight: 22 }}>
         <Icon size={18} color={ink} strokeWidth={2.2} />
-        <Txt size={16} lineHeight={21} weight={600} style={{ color: ink, flex: 1, minWidth: 0 }}>
+        <Txt size={17} lineHeight={22} weight={600} style={{ color: ink, flex: 1, minWidth: 0 }}>
           {title}
         </Txt>
         {right ? <View style={{ marginVertical: -6 }}>{right}</View> : chevron ? <ChevronSlot shown style={{ marginRight: -4 }} /> : null}
