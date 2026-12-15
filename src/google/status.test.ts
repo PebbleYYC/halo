@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JobState, SyncDoc } from "./state";
-import { GOOGLE_GROUPS, groupStatus, importProgress, syncErrorText } from "./status";
+import { GOOGLE_GROUPS, groupStatus, importProgress, syncErrorText, syncFailureText } from "./status";
 import { JOBS } from "./sync";
 
 const job = (p: Partial<JobState>): JobState => ({ syncedThrough: 1, backfillDone: 180, backfillTotal: 180, lastAttemptAt: 1, lastSuccessAt: 1, lastError: null, ...p });
@@ -20,6 +20,11 @@ describe("Google sync status", () => {
     expect(syncErrorText("[google] heart-rate: http_503 (HTTP 503)")).toBe("Google is having trouble, retrying");
     expect(syncErrorText("[google] electrocardiogram: PERMISSION_DENIED (HTTP 403)")).toBe("Not allowed");
     expect(syncErrorText("[google] heart-rate: network")).toBe("Couldn’t reach Google, retrying");
+  });
+
+  it("a failed sync reads in words when Google sent it, and as it came otherwise", () => {
+    expect(syncFailureText("[google] days: http_503 (HTTP 503)")).toBe("Google is having trouble, retrying");
+    expect(syncFailureText("Health Connect is not available")).toBe("Health Connect is not available");
   });
 
   it("a group is ok only when every member has synced, its oldest success counts, and an error wins", () => {

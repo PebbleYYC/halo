@@ -9,7 +9,7 @@ import { Check, CircleAlert, Cloud, Minus, Share2, TriangleAlert, type LucideIco
 import { HEALTH_SCOPES, SCOPE_LABEL } from "@/google/auth";
 import { setupText, SETUP_STEPS } from "@/google/setup";
 import { readSyncDoc, type SyncDoc } from "@/google/state";
-import { groupStatus, importProgress, type GroupStatus } from "@/google/status";
+import { groupStatus, importProgress, syncFailureText, type GroupStatus } from "@/google/status";
 import { ago } from "@/lib/format";
 import { useApp, useSyncProgress } from "@/state/app";
 import { Txt } from "@/ui";
@@ -199,7 +199,7 @@ export function GoogleSourceGroup() {
         {problem && !syncing ? <SignInProblem error={problem} onRetry={() => void connect()} busy={busy} /> : null}
         {(!!failed && !syncing && !problem) || noDevice || missing.length > 0 ? (
           <InsetGroup title="Needs attention">
-            {!!failed && !syncing && !problem && <NavRow icon={CircleAlert} system="red" label="Last run failed" description={failed} action />}
+            {!!failed && !syncing && !problem && <NavRow icon={CircleAlert} system="red" label="Last run failed" description={syncFailureText(failed)} action />}
             {noDevice && (
               <NavRow
                 icon={TriangleAlert}
