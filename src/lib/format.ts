@@ -155,14 +155,14 @@ export function signedDurationWords(minutes: number, sign: "plus" | "minus") {
 /** Ends a line as a sentence: adds a full stop unless it already ends in one or an ellipsis. */
 export const asSentence = (line: string) => (/[.…]$/.test(line) ? line : `${line}.`);
 
-/** Relative age of a timestamp: "12 minutes ago", "3 hours ago". */
+/** Relative age of a timestamp: "12 minutes ago", "3 hours ago". Floors like `agoShort`, so both give one age. */
 export function ago(ms: number, now: number) {
-  const min = Math.max(0, Math.round((now - ms) / 60000));
+  const min = Math.max(0, Math.floor((now - ms) / 60000));
   if (min < 1) return "just now";
   if (min < 60) return `${min}${NBSP}${min === 1 ? "minute" : "minutes"} ago`;
-  const h = Math.round(min / 60);
+  const h = Math.floor(min / 60);
   if (h < 48) return `${h}${NBSP}${h === 1 ? "hour" : "hours"} ago`;
-  const d = Math.round(h / 24);
+  const d = Math.floor(h / 24);
   return `${d}${NBSP}days ago`;
 }
 

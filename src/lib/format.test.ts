@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asSentence, clock, durationShort, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
+import { ago, agoShort, asSentence, clock, durationShort, durationWords, formatValue, signedDurationWords, stampLabel, windowLabel } from "./format";
 
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -64,5 +64,20 @@ describe("asSentence", () => {
     expect(asSentence("Synced 5 minutes ago")).toBe("Synced 5 minutes ago.");
     expect(asSentence("Syncing…")).toBe("Syncing…");
     expect(asSentence("Done.")).toBe("Done.");
+  });
+});
+
+describe("sync age", () => {
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  const before = (min: number) => now - min * 60000;
+  it("floors like the bar, so the words and the bar give one age", () => {
+    expect(plain(ago(before(59), now))).toBe("59 minutes ago");
+    expect(agoShort(before(59), now)).toBe("59m");
+    expect(plain(ago(before(90), now))).toBe("1 hour ago");
+    expect(agoShort(before(90), now)).toBe("1h");
+    expect(plain(ago(before(47 * 60), now))).toBe("47 hours ago");
+    expect(agoShort(before(47 * 60), now)).toBe("47h");
+    expect(plain(ago(before(71 * 60), now))).toBe("2 days ago");
+    expect(agoShort(before(71 * 60), now)).toBe("2d");
   });
 });
