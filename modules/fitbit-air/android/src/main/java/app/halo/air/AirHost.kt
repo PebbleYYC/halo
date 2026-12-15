@@ -83,6 +83,21 @@ object AirHost {
     }
   }
 
+  /**
+   * Keeps a listen-only link to the Air open while the relay has anything to buzz for, so a notification's buzz
+   * reuses it instead of connecting first (about half a second instead of several). It never writes on its own and
+   * Google Health keeps syncing; Android reconnects it when the Air comes back into range.
+   */
+  fun warm(context: Context, on: Boolean) {
+    main.post {
+      try {
+        if (on || air != null) air(context).keepLinkWarm(on) { r -> r.exceptionOrNull()?.let { android.util.Log.w("HaloAir", "warm link: ${it.message}") } }
+      } catch (t: Throwable) {
+        android.util.Log.w("HaloAir", "warm link: ${t.message}")
+      }
+    }
+  }
+
   fun stopRing() {
     main.post { air?.stopRing() }
   }

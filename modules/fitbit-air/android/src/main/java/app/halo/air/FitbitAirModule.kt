@@ -37,7 +37,10 @@ class FitbitAirModule : Module() {
     }
 
     Function("setRelayConfig") { halo: Boolean, packages: List<String>, quietStart: Int, quietEnd: Int, calls: Boolean, callers: List<String> ->
-      RelayStore.write(context, RelayConfig(halo, packages.toSet(), quietStart, quietEnd, calls, callers.toSet()))
+      val c = RelayConfig(halo, packages.toSet(), quietStart, quietEnd, calls, callers.toSet())
+      RelayStore.write(context, c)
+      // The warm link follows whether there is anything to buzz for.
+      AirHost.warm(context, c.active)
     }
 
     // What the relay did lately, newest first: app, sender name, buzzed or why not. Kept on the phone only.
