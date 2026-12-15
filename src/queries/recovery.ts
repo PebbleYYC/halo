@@ -183,7 +183,7 @@ export function insightOf(drivers: ChargeDriver[]): string {
   const down = drivers.filter((d) => d.deltaPoints < 0).map((d) => d.label);
   const phrase = (l: ChargeDriver["label"], good: boolean) =>
     ({
-      HEART_RATE_VARIABILITY: good ? "your HRV is above your baseline" : "your HRV is below your baseline",
+      HEART_RATE_VARIABILITY: good ? "your HRV is above your usual" : "your HRV is below your usual",
       RESTING_HEART_RATE: good ? "your resting heart rate is lower than usual" : "your resting heart rate is higher than usual",
       RESPIRATORY_RATE: good ? "your breathing rate is steady" : "your breathing rate is up",
       SLEEP_QUALITY: good ? "you slept well" : "your sleep fell short",
@@ -193,5 +193,5 @@ export function insightOf(drivers: ChargeDriver[]): string {
   if (up.length && !down.length) return `${cap(phrase(up[0], true))}, which lifted Recovery today.`;
   if (down.length && !up.length) return `${cap(phrase(down[0], false))}, which held Recovery back today.`;
   if (up.length && down.length) return `${cap(phrase(up[0], true))}, but ${phrase(down[0], false)}. Together they shaped today’s Recovery.`;
-  return "Your signals sit close to your baseline, so Recovery is near your usual level.";
+  return "Your body’s signals are close to normal, so Recovery is about usual.";
 }
