@@ -8,42 +8,13 @@ import * as React from "react";
 import { View, type ScrollView } from "react-native";
 import Animated from "react-native-reanimated";
 import { useApp } from "@/state/app";
-import { BottomSheet, Button, SyncStatus, syncView, TitleHeader, Txt, useTheme } from "@/ui";
+import { TitleHeader, useTheme } from "@/ui";
 import { LargeTitle, useBarInset } from "@/ui/components/DetailHeader";
 import { useBottomClearance } from "@/ui/components/PageShell";
 import { PullToRefresh } from "@/ui/components/PullToRefresh";
 import { GlassTarget } from "@/ui/glass";
 import { RiseEach, useRevealScroll } from "@/ui/motion/Rise";
-import { useSyncShell } from "../home/status";
-
-/** The bar's sync status (the band with how fresh the data is): it opens a sheet with the last sync and Sync now. */
-function SyncButton() {
-  const app = useApp();
-  // Today's rules (useSyncShell): amber after 2 h without a sync, red when the last run failed.
-  const { status, now } = useSyncShell();
-  const [open, setOpen] = React.useState(false);
-  const view = syncView(status, now);
-  return (
-    <>
-      <SyncStatus status={status} now={now} onPress={() => setOpen(true)} />
-      <BottomSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={app.source === "demo" ? "Demo data" : app.source === "google" ? "Google Health" : "Health Connect"}
-        footer={
-          <Button size="sheet" disabled={view.syncing} onPress={() => void app.refresh()}>
-            {view.syncing ? "Syncing…" : "Sync now"}
-          </Button>
-        }
-      >
-        <View style={{ gap: 8 }}>
-          <Txt role="body">{view.line}</Txt>
-          {app.error && <Txt role="caption">{app.error}</Txt>}
-        </View>
-      </BottomSheet>
-    </>
-  );
-}
+import { SyncSheetButton } from "../home/SyncSheetButton";
 
 /** Pull to refresh (the Halo ring, PullToRefresh): re-imports and rescores (useApp().refresh), the ring spinning until the run ends. */
 function usePullRefresh() {
@@ -72,7 +43,7 @@ export function MoreShell({ title, onBack, head, children }: { title: string; on
   const { setRef, y } = useRevealScroll(scrollRef);
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <GlassTarget style={{ flex: 1 }} overlay={<TitleHeader title={title} onBack={onBack} right={<SyncButton />} scrollY={y} />}>
+      <GlassTarget style={{ flex: 1 }} overlay={<TitleHeader title={title} onBack={onBack} right={<SyncSheetButton />} scrollY={y} />}>
         <PullToRefresh {...pull} y={y} top={top}>
           <Animated.ScrollView
             ref={setRef}

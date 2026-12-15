@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { syncShellStatus } from "./syncShell";
+import { syncFailure, syncShellStatus } from "./syncShell";
 
 const NOW = 1_800_000_000_000;
 const app = (over: { lastSyncTs?: number | null; lastError?: string | null; error?: string | null; status?: string; source?: string | null } = {}) => ({
@@ -25,5 +25,17 @@ describe("band sync status", () => {
   });
   it("never goes stale on demo data", () => {
     expect(syncShellStatus(app({ source: "demo", lastSyncTs: null }), NOW).status.sync.state).toBe("ok");
+  });
+});
+
+describe("sync failure reason", () => {
+  it("gives a background run's stored error when there is no live one", () => {
+    expect(syncFailure(app({ lastError: "Health Connect timed out" }))).toBe("Health Connect timed out");
+  });
+  it("prefers the live error", () => {
+    expect(syncFailure(app({ error: "Failed", lastError: "older" }))).toBe("Failed");
+  });
+  it("is null when nothing failed", () => {
+    expect(syncFailure(app())).toBeNull();
   });
 });

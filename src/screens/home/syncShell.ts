@@ -12,11 +12,16 @@ type AppSync = {
   timeZone?: string;
 };
 
+/** Why the last run failed: this session's error, else the one a background run stored. */
+export function syncFailure(app: Pick<AppSync, "error" | "sync">): string | null {
+  return app.error ?? app.sync.lastError;
+}
+
 /** Demo data never goes stale; a failed run reads as "Sync failed" until the next one. */
 export function syncShellStatus(app: AppSync, now: number): { status: SyncShellStatus; now: number } {
   const demo = app.source === "demo";
   const last = app.sync.lastSyncTs !== null ? app.sync.lastSyncTs * 1000 : null;
-  const error = !!app.error || !!app.sync.lastError;
+  const error = !!syncFailure(app);
   const stale = !demo && (last === null || now - last > STALE_MS);
   const state: SyncShellStatus["sync"]["state"] = app.status === "syncing" ? "syncing" : error ? "error" : stale ? "stale" : "ok";
   return {
