@@ -59,10 +59,17 @@ describe("findingTiming", () => {
   const wd = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
   const ball = { timing: { weekdays: [3], lag: 1, label: "Basketball", weekday: false } };
   it("shows a regular day's finding the day before and the morning after, not on the day", () => {
-    expect(findingTiming(ball, "2026-11-24", wd)).toEqual({ show: true, eyebrow: "Basketball tomorrow" });
+    expect(findingTiming(ball, "2026-11-24", wd)).toEqual({ show: true, eyebrow: "Basketball tomorrow", before: true });
     expect(findingTiming(ball, "2026-11-25", wd).show).toBe(false);
     expect(findingTiming(ball, "2026-11-26", wd)).toEqual({ show: true, eyebrow: "After basketball" });
     expect(findingTiming(ball, "2026-11-28", wd).show).toBe(false);
+  });
+  it("the day before, says how to prepare rather than restating the finding", async () => {
+    const { beforeWords } = await import("./discoverText");
+    expect(beforeWords({ ...ball })?.title).toBe("Rest up for basketball tomorrow");
+    expect(beforeWords({ ...ball })?.body).toContain("be in bed on time tonight");
+    expect(beforeWords({ ...ball, before: { title: "Bed by 22:30 tonight", body: "x" } })?.title).toBe("Bed by 22:30 tonight");
+    expect(beforeWords({})).toBeNull();
   });
   it("shows everything else every day", () => {
     expect(findingTiming({}, "2026-11-25", wd)).toEqual({ show: true, eyebrow: "Coach spotted" });

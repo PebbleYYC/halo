@@ -5,7 +5,7 @@
 import * as React from "react";
 import { Brain, Flame, HeartPulse, Moon, type LucideIcon } from "@/ui/icons";
 import { discover, dismissedFindings, dismissFinding, lookedToday, savedFindings, SHOW_DAYS, subscribeFindings } from "@/coach/discover";
-import { findingTiming, type FindingSubject } from "@/coach/discoverText";
+import { beforeWords, findingTiming, type FindingSubject } from "@/coach/discoverText";
 import { weekdayOf } from "@/queries/discovery";
 import { useHasCoachKey } from "@/coach/session";
 import { contentKey, useDismissed } from "@/lib/dismissed";
@@ -26,7 +26,10 @@ async function findingCards(ctx: QueryCtx) {
   // One about a regular day (basketball on Wednesdays) only around that day, with the timing over it.
   return fresh.filter((f) => !(f.key in dismissed)).flatMap((f) => {
     const t = findingTiming(f, ctx.today, weekdayOf);
-    return t.show ? [{ ...f, eyebrow: t.eyebrow }] : [];
+    if (!t.show) return [];
+    // The day before, what to do about it rather than the finding itself.
+    const prep = t.before ? beforeWords(f) : null;
+    return [{ ...f, ...(prep && { title: prep.title, body: prep.body }), eyebrow: t.eyebrow }];
   });
 }
 
