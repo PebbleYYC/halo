@@ -166,64 +166,105 @@ export function usualRest(rows: ReadonlyMap<string, DayRow>, day: string, _exs: 
   return rest.length % 2 ? rest[m] : (rest[m - 1] + rest[m]) / 2;
 }
 
+/** A Strain range in words, by the bands "How Strain works" names: 8.2 to 10.3 is "light-to-moderate". */
+export function bandRange(low: number, high: number): string {
+  const word = (v: number) => {
+    const s = Math.round(v * 10) / 10;
+    return s >= 18 ? "all-out" : s >= 14 ? "strenuous" : s >= 10 ? "moderate" : "light";
+  };
+  const [a, b] = [word(low), word(high)];
+  return a === b ? a : `${a}-to-${b}`;
+}
+
+/** "8.2–10.3", beside the words, for anyone who wants the number. */
+const span = (t: { low: number; high: number }) => `${fmt1(t.low)}–${fmt1(t.high)}`;
+
+/**
+ * Where today is heading against its target, the shared core of the Strain card and the outlook: `end` is today's
+ * Strain plus a usual rest of the day (usualRest), or today's Strain alone without enough history.
+ */
+type Heading = "past" | "inside-over" | "inside" | "under-over" | "under-reaches" | "under-short";
+function heading(v: number, t: { low: number; high: number }, rest: number | null): Heading {
+  const end = rest === null ? v : v + rest;
+  if (v > t.high) return "past";
+  if (v >= t.low) return end > t.high ? "inside-over" : "inside";
+  if (rest !== null && end > t.high) return "under-over";
+  if (rest !== null && end >= t.low) return "under-reaches";
+  return "under-short";
+}
+
+/** Minutes of brisk activity to close a gap: about 8 a Strain point near the target; a rough guide, not a model. */
+const minutesFor = (gap: number) => Math.max(10, Math.round((gap * 8) / 5) * 5);
+
 /** The Strain Coach card's title, the same on Today and Activity. While unwell (sick.ts) it says rest. */
 export function coachTitle(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false, rest: number | null = null): string | null {
   if (strain.value == null || !target) return null;
   const v = strain.value;
   // A day that is over gets where it ended, not advice for the rest of it.
-  if (past) return v > target.high ? "Above your target" : v < target.low ? "Below your target" : "In your optimal range";
+  if (past) return v > target.high ? "Above your target" : v < target.low ? "Below your target" : "Right on target";
   if (sick) return "Rest while you’re unwell";
   const red = row?.recovery?.value != null && row.recovery.value < 34;
-  // A low-Recovery day asks for a light one only while that is still possible: past the target, say so.
-  if (v > target.high) return "Past your target";
-  if (red) return "Keep strain light";
-  // Where a usual rest of the day ends (usualRest), not where the day stands now.
-  const end = rest === null ? v : v + rest;
-  if (end > target.high) return "Keep strain light";
-  if (v < target.low) return end >= target.low ? "On track for your target" : "Room for more strain";
-  return "In your optimal range";
+  const h = heading(v, target, rest);
+  if (h === "past") return "You’ve done enough today";
+  if (red || h === "under-over" || h === "inside-over") return "Take it easy today";
+  if (h === "under-reaches") return "On track today";
+  if (h === "under-short") return "Room for more today";
+  return "Right on target";
 }
 
-/** Strain Coach copy (spec §7.3), by position against today's target. A past day (`past`) is told in the past tense. */
+/**
+ * Strain Coach copy (spec §7.3), in plain words: the kind of day today calls for (light, moderate...), where a typical
+ * day would take you, and what to do about it; the target's numbers in brackets for anyone who wants them. A past day
+ * (`past`) is told in the past tense.
+ */
 export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false, rest: number | null = null): string | null {
   if (strain.value == null || !target) return null;
+  const v = strain.value;
+  const kind = `${bandRange(target.low, target.high)} day (${span(target)})`;
   if (past) {
-    const range = `${fmt1(target.low)} to ${fmt1(target.high)}`;
-    const where = strain.value > target.high ? "past" : strain.value >= target.low ? "inside" : "under";
-    const rest = row?.recovery?.value != null && row.recovery.value < 34 ? "Your body needed rest that day. " : "";
-    return `${rest}You finished at ${fmt1(strain.value)}, ${where} the target of ${range}.`;
+    const where = v > target.high ? "went past it" : v >= target.low ? "landed in it" : "finished under it";
+    const tired = row?.recovery?.value != null && row.recovery.value < 34 ? "Your body needed rest that day. " : "";
+    return `${tired}That day called for a ${kind}, and you ${where} at ${fmt1(v)}.`;
   }
   if (sick)
-    return strain.value > target.low
+    return v > target.low
       ? "You’re unwell and already past a light day. Rest from here and get to sleep early."
       : "Rest helps you get over this sooner. Keep today easy, a short walk at most, and skip hard training until you feel better.";
-  const { low, high } = target;
-  // In a sentence a range reads "8.4 to 10.5" (the outlook's wording); "8.4–10.5" is for values beside a label.
-  const range = `${fmt1(low)} to ${fmt1(high)}`;
+  const h = heading(v, target, rest);
+  if (h === "past") return "You’ve gone past today’s target. Get to bed early tonight to recover.";
   if (row?.recovery?.value != null && row.recovery.value < 34) {
-    // "Keep strain between 5.5 and 8.2" is no advice at 8.9: on a rest day the words follow where the day already is.
-    if (strain.value > high) return `Your body needed rest today and you are past the target of ${range}. Prioritise sleep tonight to recover.`;
-    if (strain.value >= low) return `Your body needs rest today, and you are already inside the target of ${range}. Ease off from here.`;
-    return `Your body needs rest today. Keep strain between ${fmt1(low)} and ${fmt1(high)}.`;
+    if (h === "inside" || h === "inside-over") return "Your body needs rest today, and you’ve already done enough. Take it easy from here.";
+    return `Your body needs rest today. Keep it to a ${kind} at most.`;
   }
-  // A usual rest of the day still adds strain (usualRest): advice is about where the day will end, not where it is at
-  // 08:30. Without enough history, it is about where the day is now.
-  const end = rest === null ? null : strain.value + rest;
-  const usual = end === null ? "" : ` A usual rest of the day takes you to about ${fmt1(end)}`;
-  if (strain.value < low) {
-    if (end !== null && end > high) return `Your target today is ${range}. You are at ${fmt1(strain.value)}.${usual}, past it, so keep today light.`;
-    if (end !== null && end >= low) return `Your target today is ${range}. You are at ${fmt1(strain.value)}.${usual}, inside it, so an ordinary day gets you there. A workout would likely take you past it.`;
-    // ponytail: about 8 minutes of moderate activity per strain point near the target; a rough guide, not a model.
-    const minutes = Math.max(10, Math.round(((low - (end ?? strain.value)) * 8) / 5) * 5);
-    return end === null
-      ? `Your target today is ${range}. You are at ${fmt1(strain.value)}, so about ${minutes} minutes of moderate activity would put you in range.`
-      : `Your target today is ${range}. You are at ${fmt1(strain.value)}.${usual}, so about ${minutes} minutes of moderate activity on top would put you in range.`;
+  switch (h) {
+    case "under-over":
+      return `Today calls for a ${kind}. A typical day would take you past that, so take it easy and let your body recover.`;
+    case "under-reaches":
+      return `Today calls for a ${kind}. A typical day gets you there on its own, so there’s no need for a workout.`;
+    case "under-short": {
+      const gap = target.low - (rest === null ? v : v + rest);
+      return rest === null
+        ? `Today calls for a ${kind}. About ${minutesFor(gap)} minutes of brisk activity would get you there.`
+        : `Today calls for a ${kind}. A typical day falls a little short, so add about ${minutesFor(gap)} minutes of brisk activity.`;
+    }
+    case "inside-over":
+      return `You’ve reached today’s ${kind}. A typical rest of the day would push you past it, so ease off from here.`;
+    default:
+      return `You’ve reached today’s ${kind}. More effort from here costs more recovery than it’s worth.`;
   }
-  if (strain.value <= high) {
-    if (end !== null && end > high) return `You are inside today’s target of ${range}.${usual}, past it, so keep the rest of today easy.`;
-    return `You are inside today’s target of ${range}. More strain from here adds load faster than benefit.`;
-  }
-  return "You are past today’s target. Prioritise sleep tonight to recover.";
+}
+
+/** The outlook's one line on Strain, in the same plain words as the Strain card. */
+export function outlookStrainLine(v: number | null, t: { low: number; high: number }, band: "green" | "yellow" | "red", rest: number | null, bedtime: string | null): string {
+  const kind = `${bandRange(t.low, t.high)} day (${span(t)})`;
+  if (band === "red") return `Keep today light${bedtime ? ` and be asleep by ${bedtime}` : ""}.`;
+  if (v === null) return band === "green" ? `A good day for a harder session: today calls for a ${kind}.` : `Today calls for a ${kind}.`;
+  const h = heading(v, t, rest);
+  if (h === "past") return "You’ve already gone past today’s target, so ease off from here.";
+  if (h === "inside" || h === "inside-over") return `You’ve already reached today’s ${kind}${h === "inside-over" ? ", so ease off from here" : ""}.`;
+  if (h === "under-over") return `Today calls for a ${kind}, and a typical day would take you past that, so take it easy.`;
+  if (h === "under-reaches") return `Today calls for a ${kind}, and a typical day gets you there, so there’s no need for a workout.`;
+  return band === "green" ? `A good day for a harder session: today calls for a ${kind}.` : `Today calls for a ${kind}.`;
 }
 
 /**

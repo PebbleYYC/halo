@@ -9,29 +9,28 @@ const target = { low: 5.5, high: 8.2 };
 
 describe("Strain Coach on a low-Recovery day", () => {
   it("asks for a light day only while that is still possible", () => {
-    expect(coachTitle(m(2), target, row(17))).toBe("Keep strain light");
-    expect(coach(m(2), target, row(17))).toBe("Your body needs rest today. Keep strain between 5.5 and 8.2.");
-    expect(coach(m(6), target, row(17))).toContain("already inside the target of 5.5 to 8.2");
+    expect(coachTitle(m(2), target, row(17))).toBe("Take it easy today");
+    expect(coach(m(2), target, row(17))).toBe("Your body needs rest today. Keep it to a light day (5.5–8.2) at most.");
+    expect(coach(m(6), target, row(17))).toContain("you’ve already done enough");
   });
 
   it("says so once the day is past its target, rather than asking to stay inside it", () => {
-    expect(coachTitle(m(8.9), target, row(17))).toBe("Past your target");
-    expect(coach(m(8.9), target, row(17))).toBe("Your body needed rest today and you are past the target of 5.5 to 8.2. Prioritise sleep tonight to recover.");
+    expect(coachTitle(m(8.9), target, row(17))).toBe("You’ve done enough today");
+    expect(coach(m(8.9), target, row(17))).toBe("You’ve gone past today’s target. Get to bed early tonight to recover.");
   });
 
-  it("is unchanged on a normal day", () => {
-    expect(coachTitle(m(2), target, row(70))).toBe("Room for more strain");
-    expect(coachTitle(m(7), target, row(70))).toBe("In your optimal range");
-    expect(coachTitle(m(9), target, row(70))).toBe("Past your target");
+  it("titles a normal day by where it stands", () => {
+    expect(coachTitle(m(2), target, row(70))).toBe("Room for more today");
+    expect(coachTitle(m(7), target, row(70))).toBe("Right on target");
+    expect(coachTitle(m(9), target, row(70))).toBe("You’ve done enough today");
   });
 });
 
 describe("Strain Coach on a past day", () => {
   it("tells where the day ended, with no today or tonight", () => {
-    const below = coach(m(6.2), { low: 9, high: 12 }, row(70), false, true);
-    expect(below).toBe("You finished at 6.2, under the target of 9.0 to 12.0.");
-    expect(coach(m(7), target, row(17), false, true)).toBe("Your body needed rest that day. You finished at 7.0, inside the target of 5.5 to 8.2.");
-    expect(coach(m(9), target, row(70), false, true)).toContain("past the target");
+    expect(coach(m(6.2), { low: 9, high: 12 }, row(70), false, true)).toBe("That day called for a light-to-moderate day (9.0–12.0), and you finished under it at 6.2.");
+    expect(coach(m(7), target, row(17), false, true)).toBe("Your body needed rest that day. That day called for a light day (5.5–8.2), and you landed in it at 7.0.");
+    expect(coach(m(9), target, row(70), false, true)).toContain("went past it");
     for (const v of [2, 7, 9]) {
       for (const r of [17, 70]) expect(`${coachTitle(m(v), target, row(r), false, true)} ${coach(m(v), target, row(r), false, true)}`).not.toMatch(/today|tonight/i);
     }
@@ -39,7 +38,7 @@ describe("Strain Coach on a past day", () => {
 
   it("titles the day by where it ended", () => {
     expect(coachTitle(m(2), target, row(17), false, true)).toBe("Below your target");
-    expect(coachTitle(m(7), target, row(70), false, true)).toBe("In your optimal range");
+    expect(coachTitle(m(7), target, row(70), false, true)).toBe("Right on target");
     expect(coachTitle(m(9), target, row(70), false, true)).toBe("Above your target");
   });
 });
@@ -47,20 +46,19 @@ describe("Strain Coach on a past day", () => {
 describe("Strain Coach on where a usual rest of today ends", () => {
   const t = { low: 10.4, high: 13 };
   it("doesn't ask for a workout in the morning when an ordinary day reaches the target", () => {
-    expect(coachTitle(m(4), t, row(80), false, false, 7)).toBe("On track for your target");
-    expect(coach(m(4), t, row(80), false, false, 7)).toBe(
-      "Your target today is 10.4 to 13.0. You are at 4.0. A usual rest of the day takes you to about 11.0, inside it, so an ordinary day gets you there. A workout would likely take you past it.",
-    );
+    expect(coachTitle(m(4), t, row(80), false, false, 7)).toBe("On track today");
+    expect(coach(m(4), t, row(80), false, false, 7)).toBe("Today calls for a moderate day (10.4–13.0). A typical day gets you there on its own, so there’s no need for a workout.");
   });
   it("counts the minutes from where the day will end", () => {
-    expect(coach(m(4), t, row(80), false, false, 4)).toContain("about 8.0, so about 20 minutes of moderate activity on top");
+    expect(coach(m(4), t, row(80), false, false, 4)).toBe("Today calls for a moderate day (10.4–13.0). A typical day falls a little short, so add about 20 minutes of brisk activity.");
   });
-  it("says to keep it light when an ordinary day goes past the target", () => {
-    expect(coachTitle(m(6), t, row(80), false, false, 8)).toBe("Keep strain light");
-    expect(coach(m(11), t, row(80), false, false, 3)).toContain("past it, so keep the rest of today easy");
+  it("says to take it easy when an ordinary day goes past the target", () => {
+    expect(coachTitle(m(6), t, row(80), false, false, 8)).toBe("Take it easy today");
+    expect(coach(m(6), { low: 8.2, high: 10.3 }, row(41), false, false, 9)).toBe("Today calls for a light-to-moderate day (8.2–10.3). A typical day would take you past that, so take it easy and let your body recover.");
+    expect(coach(m(11), t, row(80), false, false, 3)).toContain("so ease off from here");
   });
-  it("is the old advice without enough history", () => {
-    expect(coach(m(4), t, row(80))).toContain("so about 50 minutes of moderate activity would put you in range");
+  it("counts from now without enough history", () => {
+    expect(coach(m(4), t, row(80))).toBe("Today calls for a moderate day (10.4–13.0). About 50 minutes of brisk activity would get you there.");
   });
 });
 

@@ -11,13 +11,13 @@ describe("outlookText, morning", () => {
     expect(o).toEqual({
       kind: "outlook",
       title: "Your daily outlook",
-      body: "You’re well recovered (78%): your HRV is above your normal. You got the 7 h 32 min of sleep you needed. A good day for a harder session: aim for a Strain of 12.0 to 14.5.",
+      body: "You’re well recovered (78%): your HRV is above your normal. You got the 7 h 32 min of sleep you needed. A good day for a harder session: today calls for a moderate-to-strenuous day (12.0–14.5).",
     });
   });
 
   it("on a red day says why, how much sleep was missing, and to keep it light with a bedtime", () => {
     const o = outlookText({ ...base, recovery: 28, drivers: [driver("RESTING_HEART_RATE", -12)], asleepMin: 360, needMin: 480, target: [4, 8], bedtime: "22:15" });
-    expect(o?.body).toBe("Your body is still recovering (28%): your resting heart rate is higher than usual. You slept 6 h, 2 h less than you needed. Keep it light, under a Strain of 8.0, and be asleep by 22:15.");
+    expect(o?.body).toBe("Your body is still recovering (28%): your resting heart rate is higher than usual. You slept 6 h, 2 h less than you needed. Keep today light and be asleep by 22:15.");
   });
 
   it("leaves out a reason that barely moved the score", () => {
@@ -26,8 +26,8 @@ describe("outlookText, morning", () => {
 
   it("plans for the rest of the day when a usual rest of it is known", () => {
     const green = { ...base, recovery: 80, target: [10.4, 13] as [number, number], strain: 4 };
-    expect(outlookText({ ...green, rest: 7 })?.body).toContain("A usual rest of today takes you to a Strain of about 11.0, inside today’s target of 10.4 to 13.0; no extra session needed.");
-    expect(outlookText({ ...green, rest: 10 })?.body).toContain("about 14.0, past today’s target of 10.4 to 13.0: keep it light.");
+    expect(outlookText({ ...green, rest: 7 })?.body).toContain("Today calls for a moderate day (10.4–13.0), and a typical day gets you there, so there’s no need for a workout.");
+    expect(outlookText({ ...green, rest: 10 })?.body).toContain("a typical day would take you past that, so take it easy.");
     expect(outlookText({ ...green, rest: 2 })?.body).toContain("A good day for a harder session");
   });
 
@@ -61,8 +61,8 @@ describe("outlookText, evening", () => {
 
   it("follows where Strain already stands in the morning outlook, and what kind of day it was in the review", () => {
     const am = { ...ev, review: false, recovery: 80, target: [8, 12] as [number, number] };
-    expect(outlookText({ ...am, strain: 14.2 })?.body).toContain("already past today’s Strain target of 8.0 to 12.0, at 14.2");
-    expect(outlookText({ ...am, strain: 9 })?.body).toContain("already in today’s Strain target");
+    expect(outlookText({ ...am, strain: 14.2 })?.body).toContain("You’ve already gone past today’s target");
+    expect(outlookText({ ...am, strain: 9 })?.body).toContain("You’ve already reached today’s light-to-moderate day");
     expect(outlookText({ ...am, strain: 2 })?.body).toContain("A good day for a harder session");
     // Five hours focused and 25 minutes stressed is a focused day, not a stressful one.
     expect(outlookText({ ...ev, stress: { lowMin: 20, mediumMin: 300, highMin: 25, longestHigh: null } })?.body).toContain("the day has been mostly focused");
