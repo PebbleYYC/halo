@@ -69,7 +69,7 @@ export function HealthCard({ icon: Icon, color, title, when, onPress, accessibil
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7, minHeight: 22 }}>
         <Icon size={18} color={color} fill={filled ? color : "none"} strokeWidth={2.2} />
         {/* A long name wraps under itself rather than being cut. */}
-        <Txt size={16} lineHeight={21} weight={600} style={{ color, flex: 1, minWidth: 0 }}>
+        <Txt size={17} lineHeight={22} weight={600} style={{ color, flex: 1, minWidth: 0 }}>
           {title}
         </Txt>
         {when ? (

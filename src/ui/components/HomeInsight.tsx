@@ -79,8 +79,8 @@ function Words({ k, item, shown, swap }: { k: number; item: HomeInsightItem; sho
       <Txt size={17} lineHeight={22} weight={600} style={{ color: c.ink }}>
         {item.title}
       </Txt>
-      {/* The advice is what the card is for: full-strength text, not the grey of a footnote. */}
-      <Txt size={15} lineHeight={21} style={{ color: c.ink, opacity: 0.86 }}>
+      {/* The advice is what the card is for: full-strength text, the same 17 / 15 as every Today card's title and body. */}
+      <Txt size={15} lineHeight={21} style={{ color: c.ink }}>
         {item.body}
       </Txt>
     </Animated.View>

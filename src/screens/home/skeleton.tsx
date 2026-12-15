@@ -27,7 +27,7 @@ function SkelCard({ icon: Icon, tint, title, sentence = false, right, children }
         <View style={{ flexDirection: "row", alignItems: "center", gap: 7, minHeight: 22 }}>
           <Icon size={18} color={ink} strokeWidth={2.2} />
           {title ? (
-            <Txt size={16} lineHeight={21} weight={600} style={{ color: ink, flex: 1, minWidth: 0 }}>
+            <Txt size={17} lineHeight={22} weight={600} style={{ color: ink, flex: 1, minWidth: 0 }}>
               {title}
             </Txt>
           ) : (
@@ -52,7 +52,7 @@ function HealthSkeleton({ icon: Icon, tint, title, filled }: { icon: LucideIcon;
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7, minHeight: 22 }}>
         <Icon size={18} color={ink} fill={filled ? ink : "none"} strokeWidth={2.2} />
         {title ? (
-          <Txt size={16} lineHeight={21} weight={600} style={{ color: ink, flex: 1, minWidth: 0 }}>
+          <Txt size={17} lineHeight={22} weight={600} style={{ color: ink, flex: 1, minWidth: 0 }}>
             {title}
           </Txt>
         ) : (
