@@ -82,3 +82,23 @@ describe("usualRest", () => {
     expect(usualRest(rows, day, [], null)).toBeNull();
   });
 });
+
+describe("Strain against its target, as shown", () => {
+  it("is inside a target whose top rounds to the same 10.3", () => {
+    const t = { low: 8.2, high: 10.26 };
+    expect(coachTitle(m(10.34), t, row(41), false, true)).toBe("Right on target");
+    expect(coach(m(10.34), t, row(41), false, true)).toContain("landed in it at 10.3");
+  });
+});
+
+describe("Strain just over or just under its target", () => {
+  const t = { low: 8.2, high: 10.3 };
+  it("is about on target, not blown past or lazy", () => {
+    expect(coachTitle(m(10.6), t, row(41), false, true)).toBe("Right on target");
+    expect(coach(m(10.6), t, row(41), false, true)).toContain("finished just over it at 10.6");
+    expect(coach(m(7.9), t, row(41), false, true)).toContain("finished just under it at 7.9");
+    expect(coachTitle(m(10.6), t, row(41))).toBe("Right on target");
+    expect(coach(m(10.6), t, row(41))).toContain("just over today’s target");
+    expect(coach(m(11.5), t, row(41))).toContain("gone past today’s target");
+  });
+});

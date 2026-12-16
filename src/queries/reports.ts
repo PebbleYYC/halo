@@ -84,7 +84,8 @@ export async function getReport(period: string, ctx: QueryCtx, targets: PlanTarg
     if (t?.reason === null && row.s1?.effort != null) {
       withTarget++;
       const s = toStrain(row.s1.effort);
-      if (s >= t.low && s <= t.high) inTarget++;
+      // As shown, to one decimal.
+      if (Math.round(s * 10) >= Math.round(t.low * 10) && Math.round(s * 10) <= Math.round(t.high * 10)) inTarget++;
     }
   }
   const tb = r.trainingBalance ? BALANCE[r.trainingBalance.status as keyof typeof BALANCE] : null;

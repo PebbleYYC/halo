@@ -74,14 +74,21 @@ function morning(i: OutlookInput): string[] {
   return out;
 }
 
+/** Within this much of a target's edge, a day is "just over" or "just under" rather than past or short of it. */
+const NEAR = 0.5;
+
 function evening(i: OutlookInput): string[] {
   const out: string[] = [];
   if (i.strain != null) {
     const top = i.activities[0];
     const act = top ? `, including ${top.name.toLowerCase()} (${minutesText(top.minutes)})` : "";
     if (!i.target) out.push(`Your Strain ${i.isToday ? "is" : "was"} ${f1(i.strain)}${act}.`);
-    else if (i.strain > i.target[1]) out.push(`You pushed past your target: Strain ${f1(i.strain)} against ${range(i.target)}${act}.`);
+    // Within half a point of either edge is about where you aimed, and is told so; only well past or well under
+    // gets "pushed past" or "a lighter day".
+    else if (i.strain > i.target[1] + NEAR) out.push(`You pushed past your target: Strain ${f1(i.strain)} against ${range(i.target)}${act}.`);
+    else if (i.strain > i.target[1]) out.push(`Right about on target, just over it: Strain ${f1(i.strain)} against ${range(i.target)}${act}.`);
     else if (i.strain >= i.target[0]) out.push(`You landed in your target: Strain ${f1(i.strain)} of ${range(i.target)}${act}.`);
+    else if (i.strain >= i.target[0] - NEAR) out.push(`Right about on target, just under it: Strain ${f1(i.strain)} against ${range(i.target)}${act}.`);
     else out.push(`A lighter day: Strain ${f1(i.strain)}, under your ${range(i.target)} target${act}.`);
   }
   const s = i.stress;
@@ -115,7 +122,11 @@ function evening(i: OutlookInput): string[] {
 }
 
 /** The banner's title and body, or null with nothing to say. */
-export function outlookText(i: OutlookInput): { kind: "outlook" | "review"; title: string; body: string } | null {
+export function outlookText(input: OutlookInput): { kind: "outlook" | "review"; title: string; body: string } | null {
+  // Compared as shown, to one decimal: a Strain of 10.34 against a target up to 10.26 reads "10.3 of 8.2 to 10.3",
+  // which is inside it, not past it.
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const i: OutlookInput = { ...input, strain: input.strain == null ? input.strain : r1(input.strain), target: input.target ? [r1(input.target[0]), r1(input.target[1])] : input.target };
   const parts = i.review ? evening(i) : morning(i);
   if (!parts.length) return null;
   return { kind: i.review ? "review" : "outlook", title: i.review ? "Your day in review" : "Your daily outlook", body: parts.join(" ") };
