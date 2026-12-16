@@ -49,6 +49,11 @@ export function syncErrorText(raw: string): string {
   return text[code] ?? (/^http_5\d\d$/.test(code) ? "Google is having trouble, retrying" : `Failed (${code})`);
 }
 
+/** A failed sync's message for a row: Google's own errors in words (syncErrorText), anything else as it came. */
+export function syncFailureText(raw: string): string {
+  return raw.startsWith("[google]") ? syncErrorText(raw) : raw;
+}
+
 export type GroupStatus = {
   key: string;
   label: string;

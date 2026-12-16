@@ -12,6 +12,7 @@ import { ActivityIndicator, View } from "react-native";
 import { Archive, Bell, Bluetooth, BookOpen, Cable, CalendarDays, CalendarRange, ChartLine, ClipboardCheck, CloudRain, Pill, Database, Download, FlaskConical, HeartPulse, History, ListChecks, MessagesSquare, Palette, Plug, RefreshCw, Ruler, SwatchBook, Target, Trash2, UserRound, Watch } from "@/ui/icons";
 import { providerLabel } from "@/coach/providers";
 import { useCoachSetup } from "@/coach/session";
+import { syncFailureText } from "@/google/status";
 import { describeHealthConnect } from "@/health/sync";
 import { ago, formatDay, rangeLabel } from "@/lib/format";
 import { localDay, wholeYears } from "@/lib/time";
@@ -170,7 +171,7 @@ export default function MoreScreen() {
               ? progressLabel(syncProgress)
               : `Reading ${sourceLabel}`
             : failed
-              ? `Last run failed: ${failed}`
+              ? `Last run failed: ${app.source === "google" ? syncFailureText(failed) : failed}`
               : `${sourceLabel} · ${last ? `synced ${ago(last, Math.max(now, last))}` : "not synced yet"}`,
           descriptionColor: !syncing && failed ? c.system.red : undefined,
           onPress: syncing ? undefined : () => void app.refresh(),
