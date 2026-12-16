@@ -45,7 +45,7 @@ export type SleepStagesProps = {
 
 // The reference app's order, top to bottom.
 const ORDER: Stage[] = ["awake", "light", "deep", "rem"];
-const EMPTY = "No stage data for this night. Fitbit only stages sleeps longer than about 3 hours.";
+const EMPTY = "No stage data for this night. Fitbit only tracks stages in sleeps over about 3 h.";
 
 /** "7 hr 12 min" the Apple Health way: the numbers in the headline face, the units small and grey beside them. */
 function HoursMinutes({ minutes, size, color }: { minutes: number; size: number; color: string }) {

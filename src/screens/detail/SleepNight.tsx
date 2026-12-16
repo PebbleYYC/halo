@@ -31,7 +31,7 @@ const ORDER: Stage[] = ["awake", "rem", "light", "deep"];
 const NAME: Record<Stage, string> = { awake: "Awake", rem: "REM", light: "Light", deep: "Deep" };
 /** The breakdown's names: the same plain words as the stage totals above. */
 const ROW_LABEL: Record<Stage, string> = { awake: "Awake", light: "Light", deep: "Deep", rem: "REM" };
-const NO_STAGES = "No stage data for this night. Fitbit only stages sleeps longer than about 3 hours.";
+const NO_STAGES = "No stage data for this night. Fitbit only tracks stages in sleeps over about 3 h.";
 
 
 /**

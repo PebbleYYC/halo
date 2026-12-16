@@ -346,7 +346,7 @@ export function HypnogramChart({ night, timeZone: tz, onPress, legend = true }: 
 
 /** Last night's stages, one lane per stage, as Apple Health shows them (spec §5.6). */
 export function Hypnogram({ data, timeZone, onPress }: HypnogramProps) {
-  const empty = <EmptyState body="No stage data for this night. Fitbit only stages sleeps longer than about 3 hours." />;
+  const empty = <EmptyState body="No stage data for this night. Fitbit only tracks stages in sleeps over about 3 h." />;
   return (
     <MetricState metric={data} skeleton={<HypnogramSkeleton />} empty={empty} renderReason={(r) => <ReasonPlaceholder reason={r} size="md" />}>
       {(night) => (night.segments.length ? <HypnogramChart night={night} timeZone={timeZone} onPress={onPress} /> : empty)}
