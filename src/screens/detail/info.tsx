@@ -137,8 +137,8 @@ export const SLEEP_INFO: InfoContent = {
     <>
       <P>
         Sleep Performance has WHOOP’s four parts: hours slept against last night’s full need (70%), sleep consistency, sleep efficiency and sleep stress (10%
-        each). Last night’s need is the one the planner set the evening before: your baseline (the upper quartile of your last 28{NBSP}nights, between 8 and
-        9.5{NBSP}hours), plus your Strain and part of your sleep debt, minus naps. Restorative sleep is shown, but is not part of the score.
+        each). Last night’s need is the one the planner set the evening before: your baseline (a night longer than three in four of your last 28, kept
+        between 8 and 9.5{NBSP}hours), plus your Strain and part of your sleep debt, minus naps. Restorative sleep is shown, but is not part of the score.
       </P>
       <P>
         Sleep consistency compares the last 24{NBSP}hours with each of the 4{NBSP}days before. Sleep stress is the share of sleep with your heart rate well

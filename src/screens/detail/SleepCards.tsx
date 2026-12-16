@@ -37,7 +37,7 @@ function Headline({ value, stat }: { value: number; stat?: KeyStat }) {
   const avg = stat?.average ?? null;
   const t = avg === null ? null : deltaTone("up", value, avg, stat?.sd);
   return (
-    <View accessible accessibilityLabel={`${Math.round(value)}%${avg !== null ? `, prior 30-night average ${Math.round(avg)}%` : ""}`}>
+    <View accessible accessibilityLabel={`${Math.round(value)}%${avg !== null ? `, 30-night average ${Math.round(avg)}%` : ""}`}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Num value={String(Math.round(value))} unit="%" size={34} color={c.tintInk.lavender} />
         {t && <DeltaMark dir={t.dir} tone={t.tone} />}
@@ -45,7 +45,7 @@ function Headline({ value, stat }: { value: number; stat?: KeyStat }) {
       {avg !== null && (
         <View style={{ marginTop: 2, flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 6 }}>
           <Num value={String(Math.round(avg))} unit="%" size={15} color={c.sub} />
-          <Caption>Prior 30-night average</Caption>
+          <Caption>30-night average</Caption>
         </View>
       )}
     </View>
@@ -340,10 +340,10 @@ export function Planner({ vm, timeZone }: { vm: SleepVM; timeZone: string }) {
       ))}
       <ListRow
         label="Typical wake"
-        detail={plan.weekdayWake ? "Weekday wake time" : "Weekend wake time"}
+        detail={plan.weekdayWake ? "Weekdays" : "Weekends"}
         value={clock(plan.wakeAt, timeZone)}
         bold
-        accessibilityLabel={`Typical wake, ${plan.weekdayWake ? "weekday" : "weekend"} wake time: ${clock(plan.wakeAt, timeZone)}`}
+        accessibilityLabel={`Typical wake, ${plan.weekdayWake ? "weekdays" : "weekends"}: ${clock(plan.wakeAt, timeZone)}`}
       />
     </ListGroup>
   );
