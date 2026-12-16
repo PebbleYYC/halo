@@ -1,17 +1,18 @@
 // Settings › Headache risk `/settings?s=headache`: on or off, the weather's place (approximate location or a city
 // searched once), and the evening alert for a High tomorrow.
 import * as React from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { BellRing, CloudRain, MapPin } from "@/ui/icons";
 import { askNotificationPermission } from "@/background/notify";
 import { useApp } from "@/state/app";
 import { updateWeatherSettings, useWeatherSettings } from "@/state/weather";
-import { Txt } from "@/ui";
+import { Txt, useAppActive } from "@/ui";
 import { searchCities, type CityMatch } from "@/weather/openMeteo";
 import { askLocation, locationAccess, type LocationAccess } from "@/weather/place";
 import { clearWeather } from "@/weather/sync";
 import { CalmInput, useCalm } from "./calmKit";
 import { ButtonRow, InfoRow, InsetGroup, RowBox, SwitchRow } from "./list";
+import { locationRegained, locationRowAction } from "./locationRow";
 import { Segmented } from "./parts";
 import { toast } from "./toast";
 
@@ -28,15 +29,30 @@ export function HeadacheSection() {
   const [query, setQuery] = React.useState("");
   const [matches, setMatches] = React.useState<CityMatch[]>([]);
   const [searching, setSearching] = React.useState(false);
-  React.useEffect(() => {
-    void locationAccess().then(setAccess);
-  }, [s.source]);
+  const active = useAppActive();
+  const { refresh } = app;
 
   // A new place drops the old place's weather, then fetches the new one.
-  const refetch = async () => {
+  const refetch = React.useCallback(async () => {
     await clearWeather();
-    void app.refresh();
-  };
+    void refresh();
+  }, [refresh]);
+
+  // Shows the access read, and refetches when location just came on (from the prompt or Android settings).
+  const accessRef = React.useRef<LocationAccess | null>(null);
+  const showAccess = React.useCallback(
+    (a: LocationAccess) => {
+      const regained = locationRegained(accessRef.current, a);
+      accessRef.current = a;
+      setAccess(a);
+      if (regained && s.source === "location") void refetch();
+    },
+    [refetch, s.source],
+  );
+  // Re-read on open, on a new source, and on coming back to Halo from Android settings.
+  React.useEffect(() => {
+    if (active) void locationAccess().then(showAccess);
+  }, [active, showAccess]);
   const search = async () => {
     setSearching(true);
     try {
@@ -62,13 +78,18 @@ export function HeadacheSection() {
             {s.source === "location" ? (
               access === "granted" ? (
                 <InfoRow label="Location" value="Allowed" />
+              ) : locationRowAction(access) === "open-settings" ? (
+                <>
+                  <InfoRow label="Location" value="Off" />
+                  <ButtonRow label="Open settings" onPress={() => void Linking.openSettings()} />
+                </>
               ) : (
                 <ButtonRow
-                  label={access === "denied" ? "Location is off: allow it in Android settings" : "Allow approximate location"}
+                  label="Allow approximate location"
                   onPress={async () => {
-                    const a = await askLocation();
-                    setAccess(a);
-                    if (a === "granted") void refetch();
+                    // Re-read after the prompt: one "Don't allow" may still let Android ask again.
+                    await askLocation();
+                    showAccess(await locationAccess());
                   }}
                 />
               )
