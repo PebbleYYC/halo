@@ -1,8 +1,9 @@
 // Settings › Connect to Claude (`/settings?s=claude`): Halo's data in Claude through the person's own MCP connector
 // (src/mcp), as an iOS settings page. Before setup: the feature header with what it does, what leaves the phone, then
-// the two steps in one grouped list: make a Cloudflare token from the pre-filled link, paste it and Set up (each setup
-// step named as it runs). After: when Halo last sent data and to which account, Send now, the link to paste into
-// Claude with Copy and how to add it there, and Remove in red (deletes the Worker from Cloudflare).
+// the two steps in one grouped list: make a Cloudflare token from the pre-filled link, paste it and Set up (the button
+// reads "Setting up…" and each step is named under it as it runs). After: when Halo last sent data and to which
+// account, Send now, the link to paste into Claude with Copy and how to add it there, and Remove in red (deletes the
+// Worker from Cloudflare).
 import * as React from "react";
 import { Linking, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
@@ -109,8 +110,13 @@ function SetUp() {
               <CalmInput value={token} onChangeText={setToken} placeholder="Paste the token" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" importantForAutofill="no" editable={!busy} />
             </CalmField>
             <CalmButton variant="primary" size="md" icon={KeyRound} disabled={busy || !ctx} onPress={() => void run()} style={{ marginTop: 4 }}>
-              {step ? STEP_WORDS[step] : "Set up"}
+              {busy ? "Setting up…" : "Set up"}
             </CalmButton>
+            {step ? (
+              <Txt size={13} lineHeight={18} accessibilityLiveRegion="polite" style={{ color: c.sub }}>
+                {STEP_WORDS[step]}
+              </Txt>
+            ) : null}
           </Step>
         </RowBox>
       </InsetGroup>
