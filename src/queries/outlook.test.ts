@@ -31,6 +31,14 @@ describe("outlookText, morning", () => {
     expect(outlookText({ ...green, rest: 2 })?.body).toContain("A good day for a harder session");
   });
 
+  it("compares Strain with its target as shown, to one decimal", () => {
+    const ev2 = { ...base, review: true, recovery: 41, target: [8.2, 10.26] as [number, number], strain: 10.34, activities: [] };
+    expect(outlookText(ev2)?.body).toContain("You landed in your target: Strain 10.3 of 8.2 to 10.3");
+    expect(outlookText({ ...ev2, strain: 10.6 })?.body).toContain("Right about on target, just over it");
+    expect(outlookText({ ...ev2, strain: 7.9 })?.body).toContain("Right about on target, just under it");
+    expect(outlookText({ ...ev2, strain: 12 })?.body).toContain("You pushed past your target");
+  });
+
   it("says nothing with no data", () => {
     expect(outlookText(base)).toBeNull();
   });

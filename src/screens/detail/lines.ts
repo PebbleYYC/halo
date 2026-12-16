@@ -18,6 +18,9 @@ export function strainWord(v: number): string {
  */
 export function targetLine(strain: number | null, t: { low: number; high: number } | null, isToday = true): string | null {
   if (strain === null || !t) return null;
+  // Compared as shown, to one decimal (10.34 against up to 10.26 is "10.3 of 8.2 to 10.3": inside).
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  [strain, t] = [r1(strain), { low: r1(t.low), high: r1(t.high) }];
   const whose = isToday ? "today’s" : "that day’s";
   if (strain < t.low) return `${formatValue("decimal1", t.low - strain)} below ${whose} Strain Target of ${formatValue("decimal1", t.low)} to ${formatValue("decimal1", t.high)}.`;
   if (strain > t.high) return isToday ? "Past today’s Strain Target: prioritise sleep tonight." : "Past that day’s Strain Target.";

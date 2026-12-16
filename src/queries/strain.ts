@@ -139,6 +139,14 @@ export function calorieSplit(rows: Map<string, DayRow>, day: string, provisional
 }
 
 const fmt1 = (x: number) => x.toFixed(1);
+/**
+ * Strain and its target compared as shown, to one decimal: 10.34 against a target up to 10.26 reads "10.3, target
+ * 8.2–10.3", which is inside it, not past it.
+ */
+const r1 = (x: number) => Math.round(x * 10) / 10;
+/** Within this much of a target's edge, a day is "just over" or "just under", not past it or short of it. */
+const NEAR = 0.5;
+const asShown = (strain: Metric<number>, t: { low: number; high: number }) => ({ strain: { ...strain, value: strain.value == null ? strain.value : r1(strain.value) }, target: { low: r1(t.low), high: r1(t.high) } });
 
 /**
  * The Strain a usual rest of today still adds: over the last 30 days the band was worn, each day's whole-day Strain
@@ -197,15 +205,17 @@ function heading(v: number, t: { low: number; high: number }, rest: number | nul
 const minutesFor = (gap: number) => Math.max(10, Math.round((gap * 8) / 5) * 5);
 
 /** The Strain Coach card's title, the same on Today and Activity. While unwell (sick.ts) it says rest. */
-export function coachTitle(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false, rest: number | null = null): string | null {
-  if (strain.value == null || !target) return null;
+export function coachTitle(raw: Metric<number>, t: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false, rest: number | null = null): string | null {
+  if (raw.value == null || !t) return null;
+  const { strain, target } = asShown(raw, t);
+  if (strain.value == null) return null;
   const v = strain.value;
   // A day that is over gets where it ended, not advice for the rest of it.
-  if (past) return v > target.high ? "Above your target" : v < target.low ? "Below your target" : "Right on target";
+  if (past) return v > target.high + NEAR ? "Above your target" : v < target.low - NEAR ? "Below your target" : "Right on target";
   if (sick) return "Rest while you’re unwell";
   const red = row?.recovery?.value != null && row.recovery.value < 34;
   const h = heading(v, target, rest);
-  if (h === "past") return "You’ve done enough today";
+  if (h === "past") return v <= target.high + NEAR ? "Right on target" : "You’ve done enough today";
   if (red || h === "under-over" || h === "inside-over") return "Take it easy today";
   if (h === "under-reaches") return "On track today";
   if (h === "under-short") return "Room for more today";
@@ -217,12 +227,14 @@ export function coachTitle(strain: Metric<number>, target: { low: number; high: 
  * day would take you, and what to do about it; the target's numbers in brackets for anyone who wants them. A past day
  * (`past`) is told in the past tense.
  */
-export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false, rest: number | null = null): string | null {
-  if (strain.value == null || !target) return null;
+export function coach(raw: Metric<number>, t: { low: number; high: number } | null, row: DayRow | undefined, sick = false, past = false, rest: number | null = null): string | null {
+  if (raw.value == null || !t) return null;
+  const { strain, target } = asShown(raw, t);
+  if (strain.value == null) return null;
   const v = strain.value;
   const kind = `${bandRange(target.low, target.high)} day (${span(target)})`;
   if (past) {
-    const where = v > target.high ? "went past it" : v >= target.low ? "landed in it" : "finished under it";
+    const where = v > target.high + NEAR ? "went past it" : v > target.high ? "finished just over it" : v >= target.low ? "landed in it" : v >= target.low - NEAR ? "finished just under it" : "finished under it";
     const tired = row?.recovery?.value != null && row.recovery.value < 34 ? "Your body needed rest that day. " : "";
     return `${tired}That day called for a ${kind}, and you ${where} at ${fmt1(v)}.`;
   }
@@ -231,7 +243,8 @@ export function coach(strain: Metric<number>, target: { low: number; high: numbe
       ? "You’re unwell and already past a light day. Rest from here and get to sleep early."
       : "Rest helps you get over this sooner. Keep today easy, a short walk at most, and skip hard training until you feel better.";
   const h = heading(v, target, rest);
-  if (h === "past") return "You’ve gone past today’s target. Get to bed early tonight to recover.";
+  if (h === "past")
+    return v <= target.high + NEAR ? "You’re just over today’s target, which is about where you aimed. An easy evening and your usual bedtime will do." : "You’ve gone past today’s target. Get to bed early tonight to recover.";
   if (row?.recovery?.value != null && row.recovery.value < 34) {
     if (h === "inside" || h === "inside-over") return "Your body needs rest today, and you’ve already done enough. Take it easy from here.";
     return `Your body needs rest today. Keep it to a ${kind} at most.`;
@@ -256,6 +269,8 @@ export function coach(strain: Metric<number>, target: { low: number; high: numbe
 
 /** The outlook's one line on Strain, in the same plain words as the Strain card. */
 export function outlookStrainLine(v: number | null, t: { low: number; high: number }, band: "green" | "yellow" | "red", rest: number | null, bedtime: string | null): string {
+  if (v !== null) v = r1(v);
+  t = { low: r1(t.low), high: r1(t.high) };
   const kind = `${bandRange(t.low, t.high)} day (${span(t)})`;
   if (band === "red") return `Keep today light${bedtime ? ` and be asleep by ${bedtime}` : ""}.`;
   if (v === null) return band === "green" ? `A good day for a harder session: today calls for a ${kind}.` : `Today calls for a ${kind}.`;
