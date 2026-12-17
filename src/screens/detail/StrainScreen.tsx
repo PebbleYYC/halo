@@ -25,7 +25,7 @@ import { useBottomClearance } from "@/ui/components/PageShell";
 import { font } from "@/ui/fonts";
 import { GoalsCard } from "@/screens/home/GoalsCard";
 import { Activities, EnergyCard } from "@/screens/home/sections";
-import { NO_ACTIVITIES, NO_ACTIVITIES_TODAY } from "@/screens/home/info";
+import { NO_ACTIVITIES, noActivitiesToday } from "@/screens/home/info";
 import { SLEEP_TAB } from "@/screens/home/tabs";
 import { homeKey, useDashboardKeys } from "@/screens/home/dashboard";
 import { Anchor, DetailScreen, LoadError, useAnchors } from "./DetailScreen";
@@ -295,6 +295,7 @@ function TargetRow({ vm }: { vm: StrainVM }) {
 /** The day's workouts as Fitness lists them: one card, each row the workout's disc, name, length, distance and Strain. */
 function Workouts({ vm, timeZone, onOpen }: { vm: StrainVM; timeZone: string; onOpen: (id: string) => void }) {
   const c = useCalm();
+  const { source } = useApp();
   return (
     <SectionShell variant="card" title="Workouts" accent="strain">
       {vm.activities.length ? (
@@ -307,7 +308,7 @@ function Workouts({ vm, timeZone, onOpen }: { vm: StrainVM; timeZone: string; on
           ))}
         </View>
       ) : (
-        <EmptyState body={vm.isToday ? NO_ACTIVITIES_TODAY : NO_ACTIVITIES} />
+        <EmptyState body={vm.isToday ? noActivitiesToday(source) : NO_ACTIVITIES} />
       )}
     </SectionShell>
   );

@@ -34,7 +34,7 @@ import { ActionPill, CardButton, DayBanner, FootRow, HomeCard, NumSpan, RowIcon,
 import { EditDashboard } from "./EditDashboard";
 import { GoalsGlance } from "./GoalsCard";
 import { HeartRateCard } from "./HeartRateCard";
-import { ADD_ACTIVITY_INFO, ENERGY_INFO, NO_ACTIVITIES, NO_ACTIVITIES_TODAY, NO_BAND_INFO, STRAIN_RECOVERY_INFO } from "./info";
+import { addActivityInfo, ENERGY_INFO, NO_ACTIVITIES, NO_BAND_INFO, noActivitiesToday, STRAIN_RECOVERY_INFO } from "./info";
 import { StatCard } from "./pinned";
 import { StateCard } from "./StateCard";
 import { HeadacheCard } from "./HeadacheCard";
@@ -240,7 +240,8 @@ function MonitorAlert({ alert, today, onOpen }: { alert: NonNullable<HomeVM["mon
  * Activity tab.
  */
 export function Activities({ vm, timeZone, at, go, compact = false }: SlotProps & { compact?: boolean }) {
-  const addInfo = useInfo(ADD_ACTIVITY_INFO);
+  const { source } = useApp();
+  const addInfo = useInfo(addActivityInfo(source));
   const items = vm.activities.items;
   return (
     <>
@@ -270,7 +271,7 @@ export function Activities({ vm, timeZone, at, go, compact = false }: SlotProps 
             ))}
           </View>
         ) : (
-          <EmptyState body={vm.isToday ? NO_ACTIVITIES_TODAY : NO_ACTIVITIES} style={{ paddingVertical: 12 }} />
+          <EmptyState body={vm.isToday ? noActivitiesToday(source) : NO_ACTIVITIES} style={{ paddingVertical: 12 }} />
         )}
         {vm.isToday && !compact && (
           // Side by side when they fit, one under the other when they don't: the labels are never cut.

@@ -4,6 +4,7 @@
 import * as React from "react";
 import { alpha } from "@/lib/utils";
 import { InfoRows, Txt, useTheme, type ColorToken, type InfoContent } from "@/ui";
+import { sourceName, type DataSource } from "./sourceCopy";
 
 const NBSP = " ";
 
@@ -64,16 +65,20 @@ export const STRAIN_RECOVERY_INFO: InfoContent = {
   ),
 };
 
-/** Web: "…from Fitbit through Google Health… log the workout in the Fitbit app". On the phone workouts come from Health Connect. */
-export const ADD_ACTIVITY_INFO: InfoContent = {
-  title: "Add an activity",
-  body: (
-    <>
-      <P>Halo reads your workouts from Health Connect, so it cannot add one here.</P>
-      <P>Start or log the workout in the Google Health app, which writes it to Health Connect. It appears in your activities after the next sync, with its Strain.</P>
-    </>
-  ),
-};
+/** Web: "…from Fitbit through Google Health… log the workout in the Fitbit app". Names the app's source. */
+export function addActivityInfo(source: DataSource): InfoContent {
+  return {
+    title: "Add an activity",
+    body: (
+      <>
+        <P>Halo reads your workouts from {sourceName(source)}, so it cannot add one here.</P>
+        <P>
+          {source === "google" ? "Start or log the workout in the Google Health app." : "Start or log the workout in the Google Health app, which writes it to Health Connect."} It appears in your activities after the next sync, with its Strain.
+        </P>
+      </>
+    ),
+  };
+}
 
 /** Web: "Until your Fitbit syncs". On the phone the band's data arrives through Health Connect. */
 export const NO_BAND_INFO: InfoContent = {
@@ -81,11 +86,10 @@ export const NO_BAND_INFO: InfoContent = {
   body: (
     <>
       <P>Sleep, Recovery and Strain are scored from your Fitbit’s heart rate, which your phone can’t measure.</P>
-      <P>Until your Fitbit’s data reaches Health Connect, Home shows what your phone counts: steps, distance, calories and active minutes.</P>
+      <P>Until your Fitbit’s data reaches Health Connect, Today shows what your phone counts: steps, distance, calories and active minutes.</P>
     </>
   ),
 };
 
-/** Web: "Workouts appear after Fitbit syncs them." */
-export const NO_ACTIVITIES_TODAY = "No activities yet today. Workouts appear once they reach Health Connect.";
+export { noActivitiesToday } from "./sourceCopy";
 export const NO_ACTIVITIES = "No activities on this day.";
