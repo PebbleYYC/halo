@@ -16,7 +16,7 @@ import { Caption } from "@/ui/components/calmKit";
 import { Skeleton } from "@/ui/components/Skeleton";
 import { font, TABULAR } from "@/ui/fonts";
 import { SectionLabel } from "@/screens/settings/calmKit";
-import { NO_ACTIVITIES_TODAY } from "@/screens/home/info";
+import { noActivitiesToday } from "@/screens/home/info";
 import { ActivityCostList, DETECTED_NOTE, DetectedRow } from "./ActivityCost";
 import { ChoicePill, Sentence, TealButton } from "./calmKit";
 import { DetailScreen, LoadError } from "./DetailScreen";
@@ -166,6 +166,7 @@ function DayHead({ g, today }: { g: Group; today: string }) {
 
 function Day({ g, today, timeZone, onOpen, onReview }: { g: Group; today: string; timeZone: string; onOpen: (id: string) => void; onReview: (d: DetectedItem) => void }) {
   const c = useCalm();
+  const { source } = useApp();
   return (
     <View style={{ gap: 7 }}>
       <DayHead g={g} today={today} />
@@ -205,7 +206,7 @@ function Day({ g, today, timeZone, onOpen, onReview }: { g: Group; today: string
         </Card>
       ) : (
         <Card>
-          <Sentence>{NO_ACTIVITIES_TODAY}</Sentence>
+          <Sentence>{noActivitiesToday(source)}</Sentence>
         </Card>
       )}
     </View>
