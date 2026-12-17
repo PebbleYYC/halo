@@ -421,7 +421,7 @@ export function DayBanner({ outlook }: { outlook: NonNullable<HomeVM["outlook"]>
   return (
     <>
       <HomeCard tint="sand" icon={Icon} title={outlook.title} right={<PillAction label="Details" onPress={info.show} />} onPress={info.show} accessibilityLabel={`${outlook.title}. ${outlook.body}`} gap={8}>
-        <Txt size={15} lineHeight={21} style={{ color: c.ink }}>
+        <Txt size={15} lineHeight={20} style={{ color: c.ink }}>
           {outlook.body}
         </Txt>
       </HomeCard>

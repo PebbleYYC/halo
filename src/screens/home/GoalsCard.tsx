@@ -193,10 +193,10 @@ function GoalRing({ g, day, order, onPress }: { g: GoalRow; day: string; order: 
         {g.done ? <Check size={20} color={ink} strokeWidth={2.8} /> : React.createElement(goalIcon(g.key), { size: 19, color: ink, strokeWidth: 2.1 })}
       </HaloRing>
       <View style={{ alignItems: "center" }}>
-        <Txt size={15} lineHeight={19} style={[font.numeric(700), { color: g.value === null ? c.faint : c.ink }]}>
+        <Txt size={15} lineHeight={20} style={[font.numeric(700), { color: g.value === null ? c.faint : c.ink }]}>
           {valueText(g)}
         </Txt>
-        <Txt size={12} lineHeight={15} weight={500} align="center" style={{ color: c.sub }}>
+        <Txt size={12} lineHeight={16} weight={500} align="center" style={{ color: c.sub }}>
           {g.short}
         </Txt>
       </View>
@@ -219,8 +219,8 @@ function GoalRingSkeleton() {
   return (
     <View style={{ width: "25%", alignItems: "center", gap: 6 }}>
       <View style={{ width: RING, height: RING, borderRadius: RING / 2, borderWidth: RING_W, borderColor: c.fill }} />
-      <SkeletonText size={15} lineHeight={19} width={40} />
-      <SkeletonText size={12} lineHeight={15} width={36} />
+      <SkeletonText size={15} lineHeight={20} width={40} />
+      <SkeletonText size={12} lineHeight={16} width={36} />
     </View>
   );
 }

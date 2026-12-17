@@ -191,7 +191,7 @@ function ScoreLine({ label, value, unit, word, color, order, spoken, onPress }: 
   const text = value === null ? MISSING : label === "Strain" ? formatValue("decimal1", value) : formatValue("int", value);
   return (
     <PressableView onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={spoken} style={[{ alignSelf: "stretch" }, pressed]}>
-      <Txt size={15} lineHeight={19} weight={600} style={{ color: c.ink }}>
+      <Txt size={15} lineHeight={20} weight={600} style={{ color: c.ink }}>
         {label}
       </Txt>
       <View importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", alignItems: "flex-end", flexWrap: "wrap", columnGap: 5 }}>
