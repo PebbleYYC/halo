@@ -37,6 +37,7 @@ import { useTheme } from "@/ui/ThemeProvider";
 import { chartHref } from "@/screens/chart/href";
 import { HeroHead, HomeCard } from "./controls";
 import { Grow } from "./miniCharts";
+import { hoursSpoken, hoursText } from "./sleepHours";
 import { ACTIVITY_TAB, HEALTH_TAB, SLEEP_TAB } from "./tabs";
 
 type Go = { at: (p: string) => string; go: (h: string) => void };
@@ -51,17 +52,6 @@ const hm = (min: number | null | undefined) => {
   if (min == null || !Number.isFinite(min)) return null;
   const m = Math.round(min);
   return { h: Math.floor(m / 60), m: m % 60 };
-};
-const hmText = (min: number | null | undefined) => {
-  const t = hm(min);
-  // The app's one written duration ("6 h 28 min", as the outlook and the Sleep tab write it).
-  return t ? (t.h ? `${t.h} h ${t.m} min` : `${t.m} min`) : null;
-};
-
-/** "6 hours 11 minutes", for a screen reader. */
-const spokenHm = (min: number | null) => {
-  const t = hm(min);
-  return t ? `${t.h} hours ${t.m} minutes` : "no sleep recorded";
 };
 
 // The bar
@@ -236,7 +226,7 @@ export function TodayHero({ vm, at, go, asleepMin }: { vm: HomeVM; asleepMin: nu
   const recoveryInk = band === "yellow" ? c.tintInk.sand : band === "red" ? c.tintInk.rose : c.tintInk.mint;
   // The rings take a little under half the card, never so small the three read as one.
   const size = Math.round(Math.max(116, Math.min(168, (width - 64) * 0.48)));
-  const hours = hmText(asleepMin);
+  const hours = hoursText(asleepMin);
   const target = dials.strainTarget ? `${formatValue("decimal1", dials.strainTarget[0])}–${formatValue("decimal1", dials.strainTarget[1])}` : null;
   return (
     <GlowCard color={recovery === null ? null : band === "yellow" ? theme.recoveryYellow : band === "red" ? theme.recoveryRed : theme.recoveryGreen} padding={16} gap={14}>
@@ -265,7 +255,7 @@ export function TodayHero({ vm, at, go, asleepMin }: { vm: HomeVM; asleepMin: nu
             word={hours}
             color={c.tintInk.lavender}
             order={1}
-            spoken={`${sleep === null ? "Sleep, no score" : `Sleep ${formatValue("int", sleep)} percent`}${hours ? `, ${spokenHm(asleepMin)} asleep` : ""}. Opens Sleep`}
+            spoken={`${sleep === null ? "Sleep, no score" : `Sleep ${formatValue("int", sleep)} percent`}${hours ? `, ${hoursSpoken(asleepMin)} asleep` : ""}. Opens Sleep`}
             onPress={() => go(at(SLEEP_TAB))}
           />
           <ScoreLine
@@ -366,7 +356,7 @@ export function SleepWeekCard({ day, goalMin }: { day: string; goalMin: number }
   const subtitle = asleep === null ? "No sleep recorded for this night" : short ? "Short of your sleep need" : "You met your sleep need";
   const t = hm(asleep);
   return (
-    <HomeCard icon={Moon} iconTint="lavender" title="This week" onPress={openHours} accessibilityLabel={`This week. This night: ${spokenHm(asleep)}. ${subtitle}. Opens your hours of sleep`} gap={12}>
+    <HomeCard icon={Moon} iconTint="lavender" title="This week" onPress={openHours} accessibilityLabel={`This week. This night: ${hoursSpoken(asleep)}. ${subtitle}. Opens your hours of sleep`} gap={12}>
       <View style={{ gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
           {t ? (
