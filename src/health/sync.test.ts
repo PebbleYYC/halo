@@ -393,3 +393,22 @@ describe("dayRuns", () => {
     ]);
   });
 });
+
+describe("syncHealthConnect fingerprint", () => {
+  it("is the same for two syncs that read the same records, and changes with a new one", async () => {
+    const store = await staleStore();
+    await syncHealthConnect(store, { timeZone: TZ, now: NOW, historyDays: 5 });
+    const later = new Date(NOW.getTime() + 60_000);
+    const a = await syncHealthConnect(store, { timeZone: TZ, now: later, historyDays: 5, full: true });
+    const b = await syncHealthConnect(store, { timeZone: TZ, now: later, historyDays: 5, full: true });
+    expect(a.fingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(b.fingerprint).toBe(a.fingerprint);
+    expect(b.marked).toContain("2026-10-07");
+
+    const data = fixture();
+    data.Steps.push({ metadata: meta("b-new", FITBIT, 6), startTime: "2026-10-07T11:00:00Z", endTime: "2026-10-07T11:01:00Z", count: 50 } as never);
+    hc.readAll.mockImplementation(startTimeRead(data));
+    const c = await syncHealthConnect(store, { timeZone: TZ, now: later, historyDays: 5, full: true });
+    expect(c.fingerprint).not.toBe(a.fingerprint);
+  });
+});

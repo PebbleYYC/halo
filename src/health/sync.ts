@@ -27,6 +27,7 @@ import type { DailyValue, HrSample, StepsMinute } from "@/data/types";
 import { setRebuilding } from "@/lib/rebuilding";
 import { addDays, daysBetween, localDay, localMidnight } from "@/lib/time";
 import { slice, sliced } from "@/lib/yield";
+import { Fingerprint } from "@/pipeline/hash";
 import { resolveMaxHr } from "@/pipeline/index";
 import { forgetChanges, readImportState, TOKEN_KEY, TYPES_KEY, writeImportState } from "@/health/importState";
 import { applySourcePolicySteps, getSourcePolicy, originBreakdown, originFilter, TAIL_TYPES, type SourcePolicy } from "@/health/sourcePolicy";
@@ -99,6 +100,10 @@ export type SyncResult = {
   counts: Record<string, number>;
   /** Hints, never errors: "history_permission_missing", "permission_missing:<Type>", "no_fitbit_records". */
   warnings: string[];
+  /** A hash of every row this import wrote, in order: two imports with the same one wrote the same thing. */
+  fingerprint?: string;
+  /** The days this import marked for stage 1 (intraday dirty). */
+  marked?: string[];
 };
 
 // Health Connect's changes feed: a token per sync, so the next sync learns about every record written since, including
@@ -192,6 +197,8 @@ export async function syncHealthConnect(store: Store, opts: SyncOptions): Promis
   const warnings: string[] = [];
   const counts: Record<string, number> = {};
   const progress = opts.onProgress ?? (() => {});
+  const fp = new Fingerprint();
+  const marked: string[] = [];
 
   try {
     const perms = await permissionState();
@@ -340,6 +347,7 @@ export async function syncHealthConnect(store: Store, opts: SyncOptions): Promis
 
       total = WINDOW_TYPES.length + dayCount + 1;
       done = 0;
+      fp.add(`range ${fromDay} ${toDay} ${replace}`);
 
       // The mapping below is sliced (src/lib/yield.ts): its record loops pause, and the steps between them await slice(),
       // so taps and scrolling get the JS thread every few milliseconds while a sync runs. It changes no result.
@@ -425,6 +433,7 @@ export async function syncHealthConnect(store: Store, opts: SyncOptions): Promis
           const hrRecords = await dayRecords("HeartRate", i, dayStart, dayRange);
           spill.HeartRate = hrRecords.filter((r) => ts(r.endTime) > nextMidnight);
           hr = await sliced(mapHrSteps(hrRecords, clip));
+          fp.samples(hr, (x) => x.bpm);
           if (hr.length) {
             await store.putHr(hr);
             hrCount += hr.length;
@@ -435,6 +444,7 @@ export async function syncHealthConnect(store: Store, opts: SyncOptions): Promis
           const records = await dayRecords("Steps", i, dayStart, dayRange);
           spill.Steps = records.filter((r) => ts(r.endTime) > nextMidnight);
           minutes = mapSteps(records, clip);
+          fp.samples(minutes, (x) => x.v);
           if (minutes.length) {
             await store.putSteps(minutes);
             stepCount += minutes.length;
@@ -489,6 +499,8 @@ export async function syncHealthConnect(store: Store, opts: SyncOptions): Promis
       // the clear, and a day that lost its samples would otherwise keep a score computed from them.
       const rescore = replace ? Array.from({ length: dayCount }, (_, i) => addDays(fromDay, i)) : dirty;
       if (rescore.length) await store.markIntradayDirty(rescore);
+      marked.push(...rescore);
+      fp.add(JSON.stringify([sessions, segments, exercises, dailyValues, metrics, external]));
       counts.sessions = (counts.sessions ?? 0) + sessions.length;
       counts.segments = (counts.segments ?? 0) + segments.length;
       counts.exercises = (counts.exercises ?? 0) + exercises.length;
@@ -531,7 +543,7 @@ export async function syncHealthConnect(store: Store, opts: SyncOptions): Promis
     // Recorded last: a sync that fails part-way re-imports again next time.
     await writeImportState({ version: IMPORT_VERSION, policy });
     progress("done", done, total);
-    return { from: fromDay, to: today, counts, warnings };
+    return { from: fromDay, to: today, counts, warnings, fingerprint: fp.digest(), marked };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     await store.setSyncState({ lastError: message }).catch(() => {});

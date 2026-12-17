@@ -13,6 +13,7 @@ import { AppState as RNAppState, InteractionManager } from "react-native";
 // registration at boot, and the tapped-notification → screen hook.
 import { useNotificationDeepLinks } from "@/background/links";
 import { markUiRuntime, readScoredAt, registerAppStore, runSync } from "@/background/runSync";
+import { clearStamp } from "@/background/quietSync";
 import { startBackground } from "@/background/startup";
 import { openStore } from "@/data/db";
 import { runOneTimeCleanups } from "@/data/cleanups";
@@ -181,6 +182,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     google: null,
   });
   const running = React.useRef<Promise<void> | null>(null);
+  /** The run in flight is an automatic one that may skip its rescore. */
+  const runningQuiet = React.useRef(false);
   /** The newest finished scoring run these screens have been drawn from (runSync.ts readScoredAt). */
   const seenScored = React.useRef(0);
   /** A live refresh in flight: the ticker and a tap never stack reads. */
@@ -221,10 +224,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const patch = (p: Partial<State>) => set((s) => ({ ...s, ...p }));
 
-  /** Import (when the source is Health Connect) and score. Serialised: a second call joins the first. */
-  const run = React.useCallback(
-    async (st: Store, profile: Profile, source: Source) => {
-      if (running.current) return running.current;
+  /**
+   * Import (when the source is Health Connect) and score. Serialised: a second call joins the first. `quiet`: an
+   * automatic sync, which keeps the scores and screens as they are when nothing new came in (src/background/quietSync.ts).
+   * Any other call that finds a quiet one running waits for it and then rescores, so an edit is never left unscored.
+   */
+  const run = React.useCallback((st: Store, profile: Profile, source: Source, quiet = false): Promise<void> => {
+    const start = async (quiet: boolean): Promise<void> => {
+      if (running.current) {
+        if (quiet || !runningQuiet.current) return running.current;
+        return running.current.then(() => start(false));
+      }
+      runningQuiet.current = quiet;
       const job = (async () => {
         setSyncing(true);
         lastRunZone.current = zone.current;
@@ -237,6 +248,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             timeZone: zone.current,
             owner: "app",
             waitIfLocked: true,
+            skipIfUnchanged: quiet,
             onProgress: (step, done, total) => patch({ progress: { step, done, total } }),
           });
           if (r.warnings.length) console.log("[sync]", r.warnings.join("; "));
@@ -246,8 +258,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setSyncing(false);
           // A transition: the new scoring run re-renders every open screen, and React now does that in slices with
           // taps let in between instead of one long block.
+          // Nothing new: the same scores, so the screens keep what they drew (no new dataVersion).
           React.startTransition(() => {
-            set((s) => ({ ...s, status: "ready", progress: null, sync, dataVersion: s.dataVersion + 1, syncWarnings: r.ran ? r.warnings : s.syncWarnings }));
+            set((s) => ({ ...s, status: "ready", progress: null, sync, dataVersion: r.unchanged ? s.dataVersion : s.dataVersion + 1, syncWarnings: r.ran ? r.warnings : s.syncWarnings }));
           });
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
@@ -259,13 +272,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         } finally {
           setSyncing(false);
           running.current = null;
+          runningQuiet.current = false;
         }
       })();
       running.current = job;
       return job;
-    },
-    [],
-  );
+    };
+    return start(quiet);
+  }, []);
 
   // Boot: open the store, read what's saved, decide the first screen.
   React.useEffect(() => {
@@ -315,7 +329,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           // every open screen recomputing) waits until the opening frames are done, so the first seconds stay smooth.
           InteractionManager.runAfterInteractions(() => {
             setTimeout(() => {
-              if (!cancelled) void run(st, profile, source);
+              if (!cancelled) void run(st, profile, source, true);
             }, 1200);
           });
         }
@@ -359,7 +373,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       const wasAway = backgroundAt !== null;
       backgroundAt = null;
-      if (wasAway && store && state.profile && state.source && !syncedRecently(lastSync.current, zone.current)) return void run(store, state.profile, state.source);
+      if (wasAway && store && state.profile && state.source && !syncedRecently(lastSync.current, zone.current)) return void run(store, state.profile, state.source, true);
       // Back sooner than that: no sync of our own, but the background task may have scored new data meanwhile (inside
       // this very process, without the screens hearing of it). If it has, every screen reads again.
       const st = store;
@@ -405,7 +419,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const id = setInterval(() => {
       if (RNAppState.currentState !== "active" || running.current) return;
       if (lastSync.current != null && Date.now() / 1000 - lastSync.current < OPEN_SYNC_S) return;
-      void run(store, state.profile!, state.source!);
+      void run(store, state.profile!, state.source!, true);
     }, 60_000);
     return () => clearInterval(id);
   }, [store, state.profile, state.source, state.status, run]);
@@ -573,6 +587,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async reset() {
       if (!store) return;
       await store.clearAll();
+      await clearStamp();
       await AsyncStorage.multiRemove([SOURCE_KEY, OWN_PROFILE_KEY, IMPORTED_KEY]);
       await forgetChanges();
       // The Google grant stays with Google (Disconnect revokes it); Halo forgets the account and its cursors.
@@ -584,6 +599,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     refreshLiveHr,
     dataChanged() {
+      void clearStamp();
       set((s) => ({ ...s, dataVersion: s.dataVersion + 1 }));
     },
   };
