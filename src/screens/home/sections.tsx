@@ -371,7 +371,7 @@ function JournalDay({ day, done, current, today, onPress }: { day: string; done:
       hitSlop={4}
       style={[{ flex: 1, alignItems: "center", gap: 6 }, pressed]}
     >
-      <Txt size={12} lineHeight={15} weight={600} style={{ color: current ? c.ink : c.sub }}>
+      <Txt size={12} lineHeight={16} weight={600} style={{ color: current ? c.ink : c.sub }}>
         {formatDay(day, { weekday: "narrow" })}
       </Txt>
       <View
@@ -389,7 +389,7 @@ function JournalDay({ day, done, current, today, onPress }: { day: string; done:
         {done ? (
           <Check size={17} color="#ffffff" strokeWidth={3} />
         ) : (
-          <Txt size={15} lineHeight={19} style={[font.numeric(600), { color: current || day === today ? c.teal : c.sub }]}>
+          <Txt size={15} lineHeight={20} style={[font.numeric(600), { color: current || day === today ? c.teal : c.sub }]}>
             {formatDay(day, { day: "numeric" })}
           </Txt>
         )}

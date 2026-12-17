@@ -100,7 +100,7 @@ export function HomeSkeleton({ progress, go }: { progress?: string | null; go: (
           <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
             {["Recovery", "Sleep", "Strain"].map((label) => (
               <View key={label}>
-                <Txt size={15} lineHeight={19} weight={600} style={{ color: c.ink }}>
+                <Txt size={15} lineHeight={20} weight={600} style={{ color: c.ink }}>
                   {label}
                 </Txt>
                 <SkeletonText size={28} lineHeight={32} width={72} />
@@ -135,8 +135,8 @@ export function HomeSkeleton({ progress, go }: { progress?: string | null; go: (
           {[0, 1, 2, 3].map((i) => (
             <View key={i} style={{ width: "25%", alignItems: "center", gap: 6 }}>
               <View style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 7, borderColor: c.fill }} />
-              <SkeletonText size={15} lineHeight={19} width={40} />
-              <SkeletonText size={12} lineHeight={15} width={36} />
+              <SkeletonText size={15} lineHeight={20} width={40} />
+              <SkeletonText size={12} lineHeight={16} width={36} />
             </View>
           ))}
         </View>
@@ -149,7 +149,7 @@ export function HomeSkeleton({ progress, go }: { progress?: string | null; go: (
         <View style={{ flexDirection: "row" }}>
           {Array.from({ length: 7 }, (_, i) => (
             <View key={i} style={{ flex: 1, alignItems: "center", gap: 6 }}>
-              <SkeletonText size={12} lineHeight={15} width={10} />
+              <SkeletonText size={12} lineHeight={16} width={10} />
               <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c.fill }} />
             </View>
           ))}
