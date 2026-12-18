@@ -116,7 +116,7 @@ export async function getSleep(day: string, ctx: QueryCtx): Promise<SleepVM> {
     efficiencyTrend: { points: trendPoints(rows, day, efficiencyPct) },
     details,
     debtTrend: {
-      points: trendPoints(rows, day, (r) => (r.sleep?.main ? r.sleep.debtMin / 60 : null)),
+      points: trendPoints(rows, day, (r) => (r.sleep?.main ? r.sleep.debtMin : null)),
     },
     planner: plan.value ? ok({ ...plan.value, weekdayWake: !plan.value.weekend }) : (plan as Metric<never>),
   };
