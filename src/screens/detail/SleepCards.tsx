@@ -1,6 +1,6 @@
 // Sleep's measure cards, ported from the web's src/app/(app)/sleep/SleepCards.tsx, in Apple Health's chart language:
 // hours against need as two rounded capsule bars (the need's parts stacked, a legend list under them), the last five
-// nights' bed and wake times as rounded floating bars against dashed rules with the clock on the right and the optimal
+// nights' bed and wake times as rounded floating bars against dashed rules with the clock on the right and the usual
 // times a dashed line, and tonight's bedtimes as an inset grouped list. Plain views and one SVG path, no chart library;
 // the bars grow in once on the UI thread (a scale from their start, never a re-layout).
 import * as React from "react";
@@ -163,7 +163,7 @@ const at = (min: number) => {
 };
 
 /**
- * A path through the nights' optimal times (x and y in 0-100): level across each night's column, easing to the next
+ * A path through the nights' usual times (x and y in 0-100): level across each night's column, easing to the next
  * night's height between columns, from the first column's left edge to the last one's right. A missing night breaks it.
  * `sx` and `sy` scale the 0-100 box to the plot's pixels (RN has no non-scaling stroke).
  */
@@ -233,7 +233,7 @@ export function SleepConsistency({ vm }: { vm: SleepVM }) {
             <Line x1={0} x2={20} y1={1} y2={1} stroke={dash} strokeWidth={1.5} strokeDasharray={[3, 2]} />
           </Svg>
           <Txt size={13} lineHeight={18} style={{ flexShrink: 1, color: calm.sub }}>
-            Optimal bed and wake times
+            Usual bed and wake times
           </Txt>
         </View>
       </View>
@@ -260,7 +260,7 @@ export function SleepConsistency({ vm }: { vm: SleepVM }) {
                 </View>
               ))}
             </View>
-            {/* Each night's optimal bed and wake time, joined into one dashed line that eases from night to night. */}
+            {/* Each night's usual bed and wake time, joined into one dashed line that eases from night to night. */}
             {width > 0 && (
               <Svg width={width} height={PLOT_H} style={{ position: "absolute", top: 0, left: 0, overflow: "visible" }} pointerEvents="none">
                 {[optimal((n) => n.typicalBed), optimal((n) => n.typicalWake)].map((d, i) => (d ? <Path key={i} d={d} fill="none" stroke={dash} strokeWidth={1.5} strokeDasharray={[5, 4]} /> : null))}
