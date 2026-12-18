@@ -39,10 +39,9 @@ const NO_STAGES = "No stage data for this night. Fitbit only tracks stages in sl
  * with the time asleep under the number (as Today's Sleep line reads "76% 6 h 4 min"), then the night's times and how
  * it compares with the last 30 nights.
  */
-export function TimeAsleep({ hours, stages, performance, timeZone }: { hours: SleepVM["hours"]; stages: SleepVM["stages"]; performance: SleepVM["performance"]; timeZone: string }) {
+export function TimeAsleep({ hours, performance, timeZone }: { hours: SleepVM["hours"]; performance: SleepVM["performance"]; timeZone: string }) {
   const c = useCalm();
   const h = hours.value;
-  const night = stages?.value ?? null;
   const t = h && h.average !== null ? deltaTone(GOOD_DIRECTION.hours, h.asleepMin, h.average, h.sd) : null;
   // "7 h", "6 h 4 min", "45 min": a whole hour drops its "0 min", as DESIGN.md writes it.
   const short = minutesText;
@@ -63,7 +62,8 @@ export function TimeAsleep({ hours, stages, performance, timeZone }: { hours: Sl
       reason={performance.reason ?? hours.reason}
       nightsLeft={performance.nightsLeft ?? hours.nightsLeft}
       word={h ? short(h.asleepMin) : null}
-      note={night ? `${clock(night.bed, timeZone)} – ${clock(night.wake, timeZone)}` : null}
+      // From the night itself, not its stages: an unstaged night keeps its bed and wake times.
+      note={h ? `${clock(h.bed, timeZone)} – ${clock(h.wake, timeZone)}` : null}
       sentence={performance.value == null ? null : verdict}
     >
       {h ? (
