@@ -85,10 +85,7 @@ export async function getSleep(day: string, ctx: QueryCtx): Promise<SleepVM> {
         ? ok({ asleepMin: main.asleepMin, needMin: prevPlan.needMin, parts: prevPlan.parts, calibrating: false })
         : ok({ asleepMin: main.asleepMin, needMin: s.needHours * 60, parts: { baselineMin: s.needHours * 60, strainMin: 0, debtMin: 0, napMin: 0 }, calibrating: true });
 
-  const prior = priorStats(rows, day, (r) => r.sleep?.main?.asleepMin);
-  const hours: SleepVM["hours"] = main
-    ? ok({ asleepMin: main.asleepMin, average: prior.mean, ...(prior.sd !== undefined && { sd: prior.sd }) })
-    : fromReason(noNight, isToday);
+  const hours = hoursOf(rows, day, noNight, isToday);
 
   const consistency: SleepVM["consistency"] = main ? consistencyOf(rows, day, ctx.timeZone, "calibrating", priorStats(rows, day, (r) => r.sleep?.consistency).mean) : fromReason(noNight, isToday);
 
@@ -123,6 +120,14 @@ export async function getSleep(day: string, ctx: QueryCtx): Promise<SleepVM> {
     },
     planner: plan.value ? ok({ ...plan.value, weekdayWake: !plan.value.weekend }) : (plan as Metric<never>),
   };
+}
+
+/** Time asleep against the prior nights, with the night's bed and wake times whether or not it has stages. */
+export function hoursOf(rows: Map<string, DayRow>, day: string, noNight: SleepVM["performance"]["reason"], isToday: boolean): SleepVM["hours"] {
+  const main = rows.get(day)?.sleep?.main;
+  if (!main) return fromReason(noNight, isToday);
+  const prior = priorStats(rows, day, (r) => r.sleep?.main?.asleepMin);
+  return ok({ asleepMin: main.asleepMin, average: prior.mean, ...(prior.sd !== undefined && { sd: prior.sd }), bed: ms(main.start), wake: ms(main.end) });
 }
 
 async function stagesOf(ctx: QueryCtx, row: DayRow | undefined, noNight: SleepVM["performance"]["reason"]): Promise<SleepVM["stages"]> {
