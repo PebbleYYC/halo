@@ -51,6 +51,18 @@ describe("getChartSeries", () => {
     expect(vm.values.some((v) => v !== null)).toBe(true);
   });
 
+  it("keeps sleep debt in minutes, written h:mm like the Details row", async () => {
+    expect(chartDef("debt")?.format).toBe("duration");
+    expect(chartDef("debt")?.unit).toBeUndefined();
+    const vm = await getChartSeries("debt", ctx);
+    const rows = await loadDays(ctx, vm.days[0], TODAY);
+    vm.days.forEach((d, i) => {
+      const r = rows.get(d);
+      if (vm.values[i] !== null) expect(vm.values[i]).toBe(r?.sleep?.debtMin);
+    });
+    expect(vm.values.some((v) => v !== null && v > 0)).toBe(true);
+  });
+
   it("draws today's running total, flagged so-far, and keeps it out of the normal range", async () => {
     const steps = await getChartSeries("steps", ctx);
     expect(steps.values.at(-1)).not.toBeNull();

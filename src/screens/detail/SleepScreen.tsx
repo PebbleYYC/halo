@@ -246,7 +246,7 @@ const Debt = React.memo(function Debt({ vm, today, open, fixed }: CardProps) {
   const trend = React.useMemo(() => trendProps(vm.debtTrend), [vm.debtTrend]);
   return (
     <SectionShell variant="card" title="Sleep debt" accent="sleep" action={<ExpandButton onPress={open("debt", range)} />}>
-      <TrendChart label="Sleep debt" unit="h" format="decimal1" colorBy="sleep" direction="down" today={today} fixedRange={fixed} range={range} onRangeChange={setOwn} onPress={(r) => open("debt", r)()} {...trend} />
+      <TrendChart label="Sleep debt" format="duration" colorBy="sleep" direction="down" today={today} fixedRange={fixed} range={range} onRangeChange={setOwn} onPress={(r) => open("debt", r)()} {...trend} />
     </SectionShell>
   );
 });
