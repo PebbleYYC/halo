@@ -346,7 +346,7 @@ export type SleepVM = {
     average: number | null;
     /**
      * Minutes from local midnight: bed negative when before it (22:30 is -90), wake positive. `typicalBed` and
-     * `typicalWake` are that night's optimal times: the median of the 14 nights before it (WHOOP's moving dashed lines).
+     * `typicalWake` are that night's usual times: the median of the 14 nights before it (WHOOP's moving dashed lines).
      */
     nights: ({ day: string; label: string; bed: number; wake: number; typicalBed: number | null; typicalWake: number | null } | null)[];
   }>;
