@@ -23,6 +23,7 @@ import { setForeground } from "@/lib/yield";
 import { notifyAfterRun } from "./alerts";
 import { patternsAfterRun } from "./patterns";
 import { beatingProgress, releaseLock, takeLock, waitForLock, type RunOwner } from "./lock";
+import { clearStamp, readStamp, stampKey, unchanged, userDataSignature, writeStamp } from "./quietSync";
 
 export type Source = "health_connect" | "google" | "demo";
 
@@ -32,6 +33,8 @@ export type RunSyncOptions = {
   onProgress?: (step: string, done: number, total: number) => void;
   /** Wait for the other owner's run to end instead of skipping (the app does; the task's window is short). */
   waitIfLocked?: boolean;
+  /** Skip the rescore when the import brought nothing new (quietSync.ts). The app's automatic syncs only. */
+  skipIfUnchanged?: boolean;
 };
 
 export type RunSyncResult = {
@@ -40,6 +43,8 @@ export type RunSyncResult = {
   skipped?: string;
   /** Sync hints (permission_missing:<Type>, …), never errors. */
   warnings: string[];
+  /** It ran, the import brought nothing new, and the scores on disk were kept as they were: nothing to redraw. */
+  unchanged?: boolean;
 };
 
 /**
@@ -119,6 +124,8 @@ async function run(store: Store, profile: Profile, source: Source, opts: RunSync
   if (!lock.taken) return { ran: false, skipped: `${lock.holder === "app" ? "the app" : "the background task"} is syncing`, warnings: [] };
   const warnings: string[] = [];
   let scored = false;
+  /** The stamp this run's scores will carry, when its import gave a fingerprint (quietSync.ts). */
+  let nextStamp: string | null = null;
   // The scoring reads its zone off the profile and the import is given one: they are made the same here, so the days
   // the pipeline scores are the days the import wrote. (They differed after travel: the profile kept the zone Halo
   // was set up in.)
@@ -130,23 +137,43 @@ async function run(store: Store, profile: Profile, source: Source, opts: RunSync
   // be the wrapper itself, calling itself until the stack ran out (v1.26.67 failed every sync that way).
   const onProgress = beatingProgress(opts.owner, opts.onProgress);
   opts = { ...opts, onProgress };
+  const today = () => localDay(Date.now() / 1000, opts.timeZone);
   try {
     if (source === "health_connect") {
+      // Read before the import: a day marked by anything else (an edit, the live heart rate) means new data.
+      const dirtyBefore = await store.intradayDirty();
       const r = await timed(`sync-health-connect (${opts.owner})`, () => syncHealthConnect(store, { timeZone: opts.timeZone, onProgress: opts.onProgress }));
       warnings.push(...(r.warnings ?? []));
-      if (await hasGoogleSpo2()) {
+      // Google's SpO2 and heart rate write too, with no fingerprint: with them connected, every sync rescores.
+      const spo2 = await hasGoogleSpo2();
+      const key = !spo2 && r.fingerprint ? stampKey({ fingerprint: r.fingerprint, userData: await userDataSignature(store, profile), today: today() }) : null;
+      if (key && opts.skipIfUnchanged && unchanged(await readStamp(), key, dirtyBefore) && (await store.getScores(today()))) {
+        await writeStamp({ key, leftDirty: [...new Set([...dirtyBefore, ...(r.marked ?? [])])] });
+        scored = true;
+        await AsyncStorage.setItem(SCORED_KEY, String(Date.now())).catch(() => {});
+        await releaseLock(opts.owner);
+        return { ran: true, unchanged: true, warnings };
+      }
+      // Forgotten until this run's scores are on disk: a run that dies in the pipeline must not leave a stamp behind.
+      await clearStamp();
+      if (key) nextStamp = key;
+      if (spo2) {
         opts.onProgress?.("read:BloodOxygen", 0, 1);
         warnings.push(...(await syncGoogleSpo2(store, { timeZone: opts.timeZone, token: googleToken })).warnings);
         // The same grant reads heart rate: Google's 1-second samples replace Health Connect's where it has them.
         opts.onProgress?.("read:HeartRate", 0, 1);
         warnings.push(...(await syncGoogleHeartRate(store, { timeZone: opts.timeZone, token: googleToken })).warnings);
       }
-    } else if (source === "google") {
+    } else {
+      await clearStamp();
+    }
+    if (source === "google") {
       const r = await syncGoogle(store, { timeZone: opts.timeZone, token: googleToken, onProgress: opts.onProgress });
       warnings.push(...r.warnings);
     }
-    await timed(`pipeline (${opts.owner})`, () => runPipeline(store, profile, { today: localDay(Date.now() / 1000, opts.timeZone), onProgress: opts.onProgress }));
+    await timed(`pipeline (${opts.owner})`, () => runPipeline(store, profile, { today: today(), onProgress: opts.onProgress }));
     scored = true;
+    if (nextStamp) await writeStamp({ key: nextStamp, leftDirty: [] });
     await AsyncStorage.setItem(SCORED_KEY, String(Date.now())).catch(() => {});
     // The scores are on disk: the lock goes now, before the network extras. A weather request that never answers
     // (no timer can cut it short in a headless task) used to hold the lock, and the app behind it, until it went stale.
