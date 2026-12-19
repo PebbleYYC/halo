@@ -319,6 +319,15 @@ scene.add(new T.HemisphereLight(0xfff6ee, 0x2a3a40, 0.85));
 const key = new T.DirectionalLight(0xffffff, 0.75); key.position.set(1.2, 2.5, 3); scene.add(key);
 const back = new T.DirectionalLight(0x9fd4ff, 0.35); back.position.set(-2, 1, -2.5); scene.add(back);
 const pivot = new T.Group(); scene.add(pivot);
+// A soft studio for the skin and hair to reflect (the other layers don't use it): a dim room with a warm light
+// above in front, a fill to the side and a cool one behind.
+{
+  const room = new T.Scene(), box = new T.BoxGeometry(1, 1, 1);
+  const wall = new T.Mesh(box, new T.MeshBasicMaterial({ color: 0x2a2c2e, side: T.BackSide })); wall.scale.set(12, 8, 12); room.add(wall);
+  const panel = (c, i, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(i), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
+  panel(0xfff1e4, 5, 1.5, 3, 3.5, 3, 2); panel(0xffffff, 1.6, -4, 0.5, 2, 2, 3); panel(0xcfe6ff, 2.2, -1, 1.5, -4, 3, 2); panel(0xffffff, 0.8, 0, -3.5, 1, 4, 2);
+  const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(room, 0.04).texture; pm.dispose();
+}
 const rim = { value: new T.Color("#30d158") };
 
 // A material lit as usual, with a glowing outline (a fresnel rim) in the Recovery colour. "ghost" makes it see-through.
@@ -388,7 +397,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     }
     // The figures: skin (tinted by vertex colour where it hurts), hair, eyebrows, eyelashes and eyes.
     const H = window.HALO || {};
-    const texture = (file) => { const t = new T.TextureLoader().load(file); t.flipY = false; t.anisotropy = 4; return t; };
+    const texture = (file) => { const t = new T.TextureLoader().load(file); t.flipY = false; t.anisotropy = 4; t.colorSpace = T.SRGBColorSpace; return t; };
     for (const [sx, f] of Object.entries(d.figures || {})) {
       const part = (m) => {
         const q = new Uint16Array(bin(m.p)), pos = new Float32Array(q.length), sp = m.hi.map((h, i) => h - m.lo[i]);
@@ -399,7 +408,8 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
         g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("uv", new T.BufferAttribute(uv, 2));
         g.setIndex(new T.BufferAttribute(m.i32 ? new Uint32Array(bin(m.i)) : new Uint16Array(bin(m.i)), 1));
         if (m.c) { const c = new Uint8Array(bin(m.c)), cf = new Float32Array(c.length); for (let i = 0; i < c.length; i++) cf[i] = c[i] / 255; g.setAttribute("color", new T.BufferAttribute(cf, 3)); }
-        g.computeVertexNormals();
+        if (m.w) g.userData.weld = new Uint32Array(bin(m.w));
+        smoothNormals(g);
         return g;
       };
       const skin = part(f.skin), n = skin.attributes.position.count, white = new Float32Array(n * 3).fill(1);
@@ -411,7 +421,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     for (const [sx, f] of Object.entries(d.fields || {})) FIELDS[sx] = { ...f, d: new Int16Array(bin(f.d)) };
     const first = FIG.male || Object.values(FIG)[0];
     L.skin = first.L;
-    const skinMat = new T.MeshStandardMaterial({ map: first.tex.skin, vertexColors: true, roughness: 0.62, metalness: 0 });
+    const skinMat = new T.MeshPhysicalMaterial({ map: first.tex.skin, vertexColors: true, roughness: 0.5, metalness: 0, side: T.DoubleSide, sheen: 0.4, sheenRoughness: 0.5, sheenColor: new T.Color(0xffb8a0), envMapIntensity: 0.5 });
     meshes.skin = new T.Mesh(first.skin, skinMat);
     meshes.hair = new T.Mesh(first.hair, new T.MeshStandardMaterial({ map: first.tex.hair, alphaTest: 0.35, side: T.DoubleSide, roughness: 0.7 }));
     meshes.brows = new T.Mesh(first.brows, new T.MeshStandardMaterial({ map: first.tex.brows, transparent: true, alphaTest: 0.05, depthWrite: false, side: T.DoubleSide, roughness: 0.85 }));
@@ -460,6 +470,19 @@ function setLayer(l) {
   heat(); hint();
 }
 $("layers").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setLayer(b.dataset.l); });
+
+// Normals averaged across the skin's texture seams (a corner on a seam is two vertices), so it shades smooth.
+function smoothNormals(g) {
+  g.computeVertexNormals();
+  const w = g.userData.weld; if (!w) return;
+  const n = g.attributes.normal.array, acc = new Float32Array((w.reduce((a, b) => Math.max(a, b), 0) + 1) * 3);
+  for (let i = 0; i < w.length; i++) { acc[w[i] * 3] += n[i * 3]; acc[w[i] * 3 + 1] += n[i * 3 + 1]; acc[w[i] * 3 + 2] += n[i * 3 + 2]; }
+  for (let i = 0; i < w.length; i++) {
+    const x = acc[w[i] * 3], y = acc[w[i] * 3 + 1], z = acc[w[i] * 3 + 2], l = Math.hypot(x, y, z) || 1;
+    n[i * 3] = x / l; n[i * 3 + 1] = y / l; n[i * 3 + 2] = z / l;
+  }
+  g.attributes.normal.needsUpdate = true;
+}
 
 // With an organ's readings open on the skin, the skin turns see-through to show it; otherwise it's solid.
 function xray(on) {
@@ -554,7 +577,7 @@ function shape() {
     for (let c = 0; c < 3; c++) { const j = i * 3 + c; pos[j] = axis[j] + (rest[j] - axis[j]) * (c === 1 ? 1 : k); }
   }
   L.skin.g.attributes.position.needsUpdate = true;
-  L.skin.g.computeVertexNormals();
+  smoothNormals(L.skin.g);
   L.skin.g.computeBoundingSphere();
 }
 
