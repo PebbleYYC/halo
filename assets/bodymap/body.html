@@ -480,11 +480,13 @@ function prepShape() {
   }
   skinShape = { rest: pos.slice(), axis, kind };
 }
-let bmi = 25, fat = 21;
+let bmi = 23, fat = 20;
+const FAT0 = () => (sex === "female" ? 28 : 20);
 function shape() {
   if (!skinShape) return;
   const { rest, axis, kind } = skinShape, pos = L.skin.g.attributes.position.array;
-  const b = bmi - 23, f = fat - 20;
+  // Body fat is read against a typical level for the figure: about 20% for a man, 28% for a woman.
+  const b = bmi - 23, f = fat - FAT0();
   //            head   neck   chest  belly  hip    limb   hand
   const per = [0.004, 0.012, 0.022, 0.03, 0.026, 0.02, 0.006];
   const fatW = [0, 0, 0.002, 0.008, 0.005, 0.002, 0];
@@ -687,18 +689,16 @@ function tap(cx, cy) {
     }
   }
   const skinHit = ray.intersectObject(layer === "skin" ? meshes.skin : meshes.skinGhost, false)[0];
-  if (layer === "skin") {
+  // On the skin a tap on the breast (or chest) is that place; elsewhere over the heart or lungs it opens their readings.
+  const onBreast = layer === "skin" && skinHit && /breast|chest$/.test(regionAt(fig.worldToLocal(skinHit.point.clone())));
+  if (layer === "skin" && !onBreast) {
     const org = ray.intersectObjects([meshes.heart, meshes.lung], true)[0];
     if (org) { openOrgan(org.object.userData.key, skinHit ? fig.worldToLocal(skinHit.point.clone()) : null); return; }
   }
   if (!hit && !at && !skinHit) { $("hint").textContent = "Tap on the body to log pain"; clearTimeout(hint.t); hint.t = setTimeout(hint, 2500); return; }
   const p = hit ? fig.worldToLocal(hit.point.clone()) : at || fig.worldToLocal(skinHit.point.clone());
-  const best = nearestSeg(p);
-  const [, , front, backName, start, endAt, kind] = best.s;
-  const torso = ["chest", "belly", "neck", "head", "hip"].includes(kind);
-  let region = p.z < best.q.z - (torso ? 0.012 : 0) ? backName : front;
-  if (start && best.t < start[0]) region = start[1];
-  if (endAt && best.t > endAt[0]) region = endAt[1];
+  const kind = nearestSeg(p).s[6];
+  const region = regionAt(p);
   const area = region.charAt(0).toLowerCase() + region.slice(1);
   if ((layer === "skin" && (kind === "head" || (kind === "neck" && p.y > (J.neck[1] + J.head[1]) / 2 + 0.015))) || (pi >= 0 && L[layer].kinds[pi] === "brain")) { logHead(p.toArray()); return; }
   const d = pi >= 0 ? describe(L[layer].kinds[pi], L[layer].names[pi], p.toArray(), area) : { title: region, detail: layer === "skin" ? "" : "Nothing from this system right here, so this is the spot on the body." };
@@ -707,6 +707,9 @@ function tap(cx, cy) {
 
 // Where a tap on the skin lands, named for the body.
 function regionAt(p) {
+  // The front of the chest by side: a breast on the female figure, the chest on the male. Judged on the reference body.
+  const c = canon([p.x, p.y, p.z]);
+  if (c[2] > 0.03 && Math.abs(c[0]) > 0.015 && Math.abs(c[0]) < 0.16 && c[1] > 1.18 && c[1] < 1.37) return `${c[0] > 0 ? "Left" : "Right"} ${sex === "female" ? "breast" : "chest"}`;
   const best = nearestSeg(p);
   const [, , front, backName, start, endAt, kind] = best.s;
   const torso = ["chest", "belly", "neck", "head", "hip"].includes(kind);
@@ -829,7 +832,7 @@ function hint() {
 let shapeTimer = 0;
 function applyData() {
   if (ready && DATA.sex && DATA.sex !== sex) setSex(DATA.sex);
-  bmi = DATA.bmi != null ? DATA.bmi : 23; fat = DATA.fat != null ? DATA.fat : 20;
+  bmi = DATA.bmi != null ? DATA.bmi : 23; fat = DATA.fat != null ? DATA.fat : FAT0();
   const show = (id, box, text) => { $(box).hidden = text == null; if (text != null) $(id).textContent = text; };
   show("bmiTop", "bmiBox", DATA.bmi != null ? DATA.bmi.toFixed(1) : null);
   show("fatTop", "fatBox", DATA.fat != null ? `${DATA.fat.toFixed(1)}%` : null);
