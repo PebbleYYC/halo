@@ -414,7 +414,8 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     fig.add(meshes.xbone, meshes.heart, meshes.lung, meshes.brain, meshes.skin, meshes.wire, meshes.muscle, meshes.bone, meshes.nerve, meshes.eye, meshes.skinGhost);
     if (d.female) {
       const q = new Uint16Array(bin(d.female.skin)), fs = new Float32Array(q.length);
-      for (let i = 0; i < q.length; i++) fs[i] = lo[i % 3] + (q[i] / 65535) * span[i % 3];
+      const flo = d.female.lo || lo, fsp = d.female.hi ? d.female.hi.map((h, i) => h - flo[i]) : span;
+      for (let i = 0; i < q.length; i++) fs[i] = flo[i % 3] + (q[i] / 65535) * fsp[i % 3];
       L.skin.female = fs;
       FIELD = { ...d.female.grid, d: new Int16Array(bin(d.female.grid.d)) };
     }
