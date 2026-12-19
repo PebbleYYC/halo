@@ -161,7 +161,7 @@ const WHOLE = [0, 1.7, 0.05];
 let sex = "", FIELDS = {}, XFIELDS = {}, FIG = {}, layer = "skin";
 // The x-ray is the original reference body (and, for a woman, that body reshaped by its own field); the body view is
 // the realistic figure. Marks and joints are carried onto whichever is showing.
-const curField = () => (layer === "xray" ? XFIELDS : FIELDS)[sex];
+const curField = () => FIELDS[sex];
 function fieldAt(x, y, z, gg) {
   const g = gg || curField(); if (!g) return [0, 0, 0];
   const f = [(x - g.lo[0]) / g.step, (y - g.lo[1]) / g.step, (z - g.lo[2]) / g.step];
@@ -453,26 +453,14 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     meshes.figure = new T.Group(); meshes.figure.add(meshes.skin, meshes.hair, meshes.brows, meshes.lashes, meshes.eyes);
 
     // The inner layers of one figure, as meshes; both figures are built, and only the one showing is in the scene.
-    // The x-ray, as it was: the reference body's skin as a glass outline with a faint wireframe, the skeleton glowing
-    // faintly inside, and the heart, lungs and brain. For a woman the same body reshaped by its field, with her own skin.
-    const xr = d.xray, xlo = xr.lo, xsp = xr.hi.map((h, i) => h - xlo[i]);
-    const xlayers = Object.fromEntries(Object.entries(xr.layers).map(([k, l]) => [k, { ...l, lo: xlo, hi: xr.hi }]));
-    if (xr.female) XFIELDS.female = { ...xr.female.grid, d: new Int16Array(bin(xr.female.grid.d)) };
+    // The x-ray of the same person: this figure's skin as glass with a faint wireframe, its skeleton glowing faintly
+    // inside, and the heart, lungs and brain (the reference anatomy, fitted into this figure).
     const buildSet = (sx) => {
-      const Lx = buildLayers(xlayers), m = {};
-      if (sx === "female" && XFIELDS.female) {
-        for (const [name, l] of Object.entries(Lx)) {
-          const pos = l.g.attributes.position.array;
-          if (name === "skin") {
-            const f = xr.female, q = new Uint16Array(bin(f.skin)), flo = f.lo || xlo, fsp = f.hi ? f.hi.map((h, i) => h - flo[i]) : xsp;
-            for (let i = 0; i < q.length; i++) pos[i] = flo[i % 3] + (q[i] / 65535) * fsp[i % 3];
-          } else for (let i = 0; i < pos.length; i += 3) { const dd = fieldAt(pos[i], pos[i + 1], pos[i + 2], XFIELDS.female); pos[i] += dd[0]; pos[i + 1] += dd[1]; pos[i + 2] += dd[2]; }
-          l.g.computeVertexNormals(); l.g.computeBoundingSphere();
-        }
-      }
+      const Lx = buildLayers(d.figures[sx].xray), m = {};
+      Lx.skin = FIG[sx].L;
       m.L = Lx;
-      m.xskin = new T.Mesh(Lx.skin.g, rimmed({ vertexColors: true, shininess: 30 }, { ghost: 1 }));
-      m.wire = new T.Mesh(Lx.skin.g, new T.MeshBasicMaterial({ color: 0xdfeef2, wireframe: true, transparent: true, opacity: 0.05, depthWrite: false }));
+      m.xskin = new T.Mesh(FIG[sx].skin, rimmed({ vertexColors: true, shininess: 30 }, { ghost: 1 }));
+      m.wire = new T.Mesh(FIG[sx].skin, new T.MeshBasicMaterial({ color: 0xdfeef2, wireframe: true, transparent: true, opacity: 0.035, depthWrite: false }));
       m.xbone = new T.Mesh(Lx.bone.g, new T.MeshBasicMaterial({ color: 0x9fc6d0, transparent: true, opacity: 0.13, depthWrite: false, blending: T.AdditiveBlending }));
       // Organs inside the x-ray: the heart beats at your resting heart rate, the lungs breathe at your breathing rate,
       // and each glows in the colour of how its readings look today.
@@ -539,7 +527,7 @@ function setSex(next) {
   const set = FIG[sex].set;
   for (const k of ["xskin", "wire", "xbone", "heart", "lung", "brain"]) meshes[k] = set[k];
   meshes.xroot = set.root;
-  L = { xray: set.L.skin };
+  L = { xray: FIG[sex].L };
   const F = FIG[sex];
   L.skin = F.L;
   meshes.skin.geometry = F.skin;
