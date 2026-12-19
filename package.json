@@ -17,7 +17,6 @@
     "@shopify/react-native-skia": "^2.6.2",
     "ai": "7.0.127",
     "expo": "~57.0.27",
-    "expo-asset": "~57.0.19",
     "expo-background-task": "~57.0.21",
     "expo-blur": "~57.0.3",
     "expo-build-properties": "~57.0.22",

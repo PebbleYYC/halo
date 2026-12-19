@@ -24,6 +24,8 @@ export type BodyMark = { id: string; region: string; head?: true; p?: BodySpot; 
 
 export type BodyMapVM = {
   day: string;
+  /** Which figure: the female one is the same anatomy reshaped (MakeHuman's male-to-female field), with its own skin. */
+  sex: "male" | "female";
   recovery: number | null;
   bmi: number | null;
   fat: number | null;
@@ -118,6 +120,7 @@ export async function getBodyMap(day: string, ctx: QueryCtx): Promise<BodyMapVM>
   const fat = latest("bodyFatPct");
   return {
     day,
+    sex: ctx.profile.sex === "female" ? "female" : "male",
     recovery: row?.recovery?.value ?? null,
     bmi: bmiOf(latest("weightKg"), heightCm),
     fat: fat === null ? null : Math.round(fat * 10) / 10,
