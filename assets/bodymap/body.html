@@ -158,9 +158,12 @@ const WHOLE = [0, 1.7, 0.05];
 // Z-Anatomy's, built on BodyParts3D's male body (the reference) and carried into each figure by a smooth field.
 // Marks, joints and places are kept on the reference body and carried onto the figure showing (body); a tap on the
 // figure is carried back (canon).
-let sex = "", FIELDS = {}, FIG = {};
-function fieldAt(x, y, z) {
-  const g = FIELDS[sex]; if (!g) return [0, 0, 0];
+let sex = "", FIELDS = {}, XFIELDS = {}, FIG = {}, layer = "skin";
+// The x-ray is the original reference body (and, for a woman, that body reshaped by its own field); the body view is
+// the realistic figure. Marks and joints are carried onto whichever is showing.
+const curField = () => (layer === "xray" ? XFIELDS : FIELDS)[sex];
+function fieldAt(x, y, z, gg) {
+  const g = gg || curField(); if (!g) return [0, 0, 0];
   const f = [(x - g.lo[0]) / g.step, (y - g.lo[1]) / g.step, (z - g.lo[2]) / g.step];
   const i = f.map((v, k) => Math.min(g.n[k] - 2, Math.max(0, Math.floor(v)))), t = f.map((v, k) => Math.min(1, Math.max(0, v - i[k])));
   const out = [0, 0, 0];
@@ -171,8 +174,8 @@ function fieldAt(x, y, z) {
   }
   return out.map((v) => v / 1000);
 }
-const body = (p) => { if (!FIELDS[sex]) return p; const d = fieldAt(p[0], p[1], p[2]); return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; };
-const canon = (p) => { if (!FIELDS[sex]) return p; let c = p; for (let k = 0; k < 4; k++) { const d = fieldAt(c[0], c[1], c[2]); c = [p[0] - d[0], p[1] - d[1], p[2] - d[2]]; } return c; };
+const body = (p) => { if (!curField()) return p; const d = fieldAt(p[0], p[1], p[2]); return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; };
+const canon = (p) => { if (!curField()) return p; let c = p; for (let k = 0; k < 4; k++) { const d = fieldAt(c[0], c[1], c[2]); c = [p[0] - d[0], p[1] - d[1], p[2] - d[2]]; } return c; };
 const organ = (k) => DATA.organs[k] || { title: k, rows: [] };
 // An organ's colour: amber when a reading is outside your range, green when all are in it, grey with none.
 const vStatus = (k) => { const r = organ(k).rows; return r.some((x) => x.off) ? "#ffd60a" : r.some((x) => x.v) ? "#30d158" : "#8e8e93"; };
@@ -361,7 +364,7 @@ function rimmed(base, { ghost = 0, rimMix = 0.35, power = 2.5, fibres = false } 
   return m;
 }
 
-let L = {}, layer = "skin", ready = false, skinShape = null;
+let L = {}, ready = false, skinShape = null;
 const meshes = {};
 const fig = new T.Group(); pivot.add(fig);
 
@@ -448,15 +451,29 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     meshes.eyes = new T.Mesh(first.eyes, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.15 }));
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
     meshes.figure = new T.Group(); meshes.figure.add(meshes.skin, meshes.hair, meshes.brows, meshes.lashes, meshes.eyes);
-    meshes.skinGhost = new T.Mesh(first.skin, rimmed({ color: 0xffffff, shininess: 30 }, { ghost: 0.4 }));
-    meshes.wire = new T.Mesh(first.skin, new T.MeshBasicMaterial({ color: 0xdfeef2, wireframe: true, transparent: true, opacity: 0.05, depthWrite: false }));
-    meshes.wire.renderOrder = 5;
+
     // The inner layers of one figure, as meshes; both figures are built, and only the one showing is in the scene.
-    const buildSet = (Lx) => {
-      const m = {};
-      // The skeleton as a faint glow inside the x-ray.
-      m.xbone = new T.Mesh(Lx.bone.g, new T.MeshBasicMaterial({ color: 0x9fc6d0, transparent: true, opacity: 0.16, depthWrite: false, blending: T.AdditiveBlending }));
-      m.xbone.renderOrder = 2;
+    // The x-ray, as it was: the reference body's skin as a glass outline with a faint wireframe, the skeleton glowing
+    // faintly inside, and the heart, lungs and brain. For a woman the same body reshaped by its field, with her own skin.
+    const xr = d.xray, xlo = xr.lo, xsp = xr.hi.map((h, i) => h - xlo[i]);
+    const xlayers = Object.fromEntries(Object.entries(xr.layers).map(([k, l]) => [k, { ...l, lo: xlo, hi: xr.hi }]));
+    if (xr.female) XFIELDS.female = { ...xr.female.grid, d: new Int16Array(bin(xr.female.grid.d)) };
+    const buildSet = (sx) => {
+      const Lx = buildLayers(xlayers), m = {};
+      if (sx === "female" && XFIELDS.female) {
+        for (const [name, l] of Object.entries(Lx)) {
+          const pos = l.g.attributes.position.array;
+          if (name === "skin") {
+            const f = xr.female, q = new Uint16Array(bin(f.skin)), flo = f.lo || xlo, fsp = f.hi ? f.hi.map((h, i) => h - flo[i]) : xsp;
+            for (let i = 0; i < q.length; i++) pos[i] = flo[i % 3] + (q[i] / 65535) * fsp[i % 3];
+          } else for (let i = 0; i < pos.length; i += 3) { const dd = fieldAt(pos[i], pos[i + 1], pos[i + 2], XFIELDS.female); pos[i] += dd[0]; pos[i + 1] += dd[1]; pos[i + 2] += dd[2]; }
+          l.g.computeVertexNormals(); l.g.computeBoundingSphere();
+        }
+      }
+      m.L = Lx;
+      m.xskin = new T.Mesh(Lx.skin.g, rimmed({ vertexColors: true, shininess: 30 }, { ghost: 1 }));
+      m.wire = new T.Mesh(Lx.skin.g, new T.MeshBasicMaterial({ color: 0xdfeef2, wireframe: true, transparent: true, opacity: 0.05, depthWrite: false }));
+      m.xbone = new T.Mesh(Lx.bone.g, new T.MeshBasicMaterial({ color: 0x9fc6d0, transparent: true, opacity: 0.13, depthWrite: false, blending: T.AdditiveBlending }));
       // Organs inside the x-ray: the heart beats at your resting heart rate, the lungs breathe at your breathing rate,
       // and each glows in the colour of how its readings look today.
       const o = Lx.organ, heartEnd = o.ends[o.kinds.lastIndexOf("heart")] * 3, brainEnd = Lx.nerve.ends[Lx.nerve.kinds.lastIndexOf("brain")] * 3;
@@ -474,12 +491,13 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
       m.lung = organ(ranged(o.g, heartEnd, o.g.index.count), heartEnd, o.g.index.count, glowMat("lung", { transparent: true, opacity: 0.5, depthWrite: false }), "lung");
       m.brain = organ(ranged(Lx.nerve.g, 0, brainEnd), 0, brainEnd, glowMat("brain"), "brain");
       m.lung.userData.mesh.renderOrder = 2;
-      m.root = new T.Group(); m.root.add(m.heart, m.lung, m.brain, m.xbone);
+      m.xskin.renderOrder = 3; m.wire.renderOrder = 5; m.xbone.renderOrder = 2;
+      m.root = new T.Group(); m.root.add(m.xbone, m.heart, m.lung, m.brain, m.xskin, m.wire);
       return m;
     };
-    meshes.skin.renderOrder = 3; meshes.skinGhost.renderOrder = 4;
-    for (const [sx, f] of Object.entries(d.figures || {})) { FIG[sx].L2 = buildLayers(f.layers); FIG[sx].set = buildSet(FIG[sx].L2); FIG[sx].set.root.visible = false; fig.add(FIG[sx].set.root); }
-    fig.add(meshes.figure, meshes.skinGhost, meshes.wire);
+    meshes.skin.renderOrder = 3;
+    for (const sx of Object.keys(FIG)) { FIG[sx].set = buildSet(sx); FIG[sx].set.root.visible = false; fig.add(FIG[sx].set.root); }
+    fig.add(meshes.figure);
     const l = $("load"); if (l) l.remove();
     hint();
     ready = true; setSex(DATA.sex === "female" && FIG.female ? "female" : "male"); setLayer(layer); applyData();
@@ -492,10 +510,10 @@ function setLayer(l) {
   for (const b of $("layers").children) b.setAttribute("aria-pressed", b.dataset.l === l);
   if (!meshes.skin) return;
   const x = l === "xray";
-  const on = { figure: !x, heart: x, lung: x, brain: x, skinGhost: x, wire: x, xbone: x };
+  const on = { figure: !x, xroot: x };
+  for (const k of Object.keys(J0)) J[k] = body(J0[k]);
   for (const [k, v] of Object.entries(on)) meshes[k].visible = v;
-  xray(layer === "skin" && !!showing);
-  heat(); hint();
+  heat(); hint(); drawMarkers();
 }
 $("layers").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setLayer(b.dataset.l); });
 
@@ -512,28 +530,19 @@ function smoothNormals(g) {
   g.attributes.normal.needsUpdate = true;
 }
 
-// With an organ's readings open on the skin, the skin turns see-through to show it; otherwise it's solid.
-function xray(on) {
-  if (!meshes.skin) return;
-  const m = meshes.skin.material;
-  m.transparent = on; m.opacity = on ? 0.28 : 1; m.depthWrite = !on; m.needsUpdate = true;
-  meshes.hair.visible = !on;
-  for (const k of ["heart", "lung", "brain"]) meshes[k].visible = on || layer === "xray";
-}
-
 // Switching figure: each layer's corners moved by the field (the skin has its own shape), the joints with them.
 function setSex(next) {
   if (!FIG[next] || next === sex) return;
   sex = next;
   for (const k of Object.keys(J0)) J[k] = body(J0[k]);
-  const prev = meshes.xbone && Object.values(FIG).find((f) => f.set && f.set.xbone === meshes.xbone);
-  if (prev) prev.set.root.visible = false;
-  const set = FIG[sex].set; set.root.visible = true;
-  for (const k of ["xbone", "heart", "lung", "brain"]) meshes[k] = set[k];
-  L = { ...FIG[sex].L2 };
+  for (const f of Object.values(FIG)) if (f.set) f.set.root.visible = false;
+  const set = FIG[sex].set;
+  for (const k of ["xskin", "wire", "xbone", "heart", "lung", "brain"]) meshes[k] = set[k];
+  meshes.xroot = set.root;
+  L = { xray: set.L.skin };
   const F = FIG[sex];
   L.skin = F.L;
-  meshes.skin.geometry = meshes.skinGhost.geometry = meshes.wire.geometry = F.skin;
+  meshes.skin.geometry = F.skin;
   for (const k of ["hair", "brows", "lashes", "eyes"]) meshes[k].geometry = F[k];
   for (const k of ["skin", "hair", "brows", "lashes"]) { meshes[k].material.map = F.tex[k]; meshes[k].material.needsUpdate = true; }
   MID = sex === "female" ? 0.79 : 0.86;
@@ -794,7 +803,7 @@ function tap(cx, cy) {
       if (d < best) { best = d; pi = L[layer].owner[i / 3]; at = v.clone(); }
     }
   }
-  const skinHit = ray.intersectObject(layer === "skin" ? meshes.skin : meshes.skinGhost, false)[0];
+  const skinHit = ray.intersectObject(layer === "skin" ? meshes.skin : meshes.xskin, false)[0];
   const isBody = true;
   // On the skin a tap on the breast (or chest) is that place; elsewhere over the heart or lungs it opens their readings.
   const onBreast = layer === "skin" && skinHit && /breast|chest$/.test(regionAt(fig.worldToLocal(skinHit.point.clone())));
@@ -839,7 +848,7 @@ function sheet({ title, detail, reads = "", sev = false, zones = null, cancel, s
   document.body.classList.add("sheeting");
   stage.parentElement.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
 }
-function closeSheet() { xray(false); document.body.classList.remove("sheeting"); if (ghost) preview(null); mode = null; pending = null; viewing = null; showing = null; $("sheet").classList.remove("on"); }
+function closeSheet() { document.body.classList.remove("sheeting"); if (ghost) preview(null); mode = null; pending = null; viewing = null; showing = null; $("sheet").classList.remove("on"); }
 function logAt(p, title, detail) {
   pending = { region: title, detail, layer, p: canon(p.toArray()).map((v) => +v.toFixed(3)), sev: 2 }; mode = "log";
   $("sev").innerHTML = SEV.map((s) => `<button type="button" data-n="${s.n}" style="--c:${s.c}" aria-pressed="${s.n === pending.sev}">${s.label}</button>`).join("");
@@ -880,7 +889,7 @@ $("zones").addEventListener("click", (e) => {
 });
 function openOrgan(key, spot) {
   const o = organ(key); mode = "organ"; organSpot = spot; showing = key;
-  if (layer === "skin") xray(true);
+  if (layer === "skin") setLayer("xray");
   const reads = o.rows.map((r) => `<li><span class="st" style="background:${!r.v ? "#8e8e93" : r.off ? "#ffd60a" : "#30d158"}"></span><span class="k">${esc(r.k)}<small>${esc([r.off, r.usual].filter(Boolean).join(" · "))}</small></span><b>${esc(r.v || "No reading")}</b></li>`).join("");
   sheet({ title: o.title, detail: o.when || "Last night", reads, cancel: "Close", save: "It hurts here" });
   if (key === "brain" && !spot) $("save").textContent = "Log a headache";
