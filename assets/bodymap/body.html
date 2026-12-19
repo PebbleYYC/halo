@@ -579,7 +579,8 @@ function poseModel() {
     const bin = (uri) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", uri); x.responseType = "arraybuffer"; x.onload = () => (x.status === 0 || x.status === 200 ? ok(x.response) : no(new Error(uri))); x.onerror = () => no(new Error(uri)); x.send(); });
     await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = H.tf || "tf.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
     const j = JSON.parse(await new Promise((ok, no) => readFile(H.movenet || "movenet.json", ok, () => no(new Error("movenet")))));
-    const w = await bin(H.movenetBin || "movenet.bin");
+    // (A preview outside the app can't serve a .bin file, so it may hand over the weights as base64 in JSON instead.)
+    const w = H.movenetB64 ? Uint8Array.from(atob(JSON.parse(await new Promise((ok, no) => readFile(H.movenetB64, ok, () => no(new Error("weights")))))), (c) => c.charCodeAt(0)).buffer : await bin(H.movenetBin || "movenet.bin");
     return tf.loadGraphModel(tf.io.fromMemory({ modelTopology: j.modelTopology, weightSpecs: j.weightsManifest[0].weights, weightData: w, format: j.format, generatedBy: j.generatedBy, convertedBy: j.convertedBy, signature: j.signature }));
   })();
   return poseReady;
