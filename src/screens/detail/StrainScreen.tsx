@@ -110,7 +110,7 @@ function StrainView({ tab = false }: { tab?: boolean }) {
       {...common}
       hero={<ScoreHero variant="strain" value={s.value} reason={s.reason} target={t ? [t.low, t.high] : null} extraTags={vm.soFar && s.value !== null ? ["so_far"] : undefined} sentence={targetLine(s.value, t, vm.isToday)} />}
       summary={
-        <ListGroup footer="Each part against your prior 30 days: green better, orange worse.">
+        <ListGroup footer="Compared with your last 30 days. Green is better, orange is worse.">
           <TargetRow vm={vm} />
           {vm.summary.map((k) => {
             const part = PART_ICON[k.key];
@@ -208,7 +208,7 @@ const StrainTrendCard = React.memo(function StrainTrendCard({ vm, today, open }:
 
 /** What each part of the day's burn is, under its name in the breakdown. */
 const CALORIE_NOTES: Record<string, string> = {
-  resting: "Your body's base burn: heart, lungs, brain",
+  resting: "Your body’s base burn: heart, lungs, brain",
   everyday: "Walking and moving outside workouts",
   workouts: "Inside your recorded workouts",
 };

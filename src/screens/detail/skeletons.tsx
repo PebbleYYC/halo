@@ -95,7 +95,7 @@ export function strainSkeleton(): Slots {
   return {
     hero: <ScoreHeroSkeleton variant="strain" />,
     summary: (
-      <ListGroup footer="Each part against your prior 30 days: green better, orange worse.">
+      <ListGroup footer="Compared with your last 30 days. Green is better, orange is worse.">
         {STRAIN_ROWS.map((l) => (
           <RowSkeleton key={l} label={l} icon />
         ))}

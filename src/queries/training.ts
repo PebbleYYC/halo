@@ -20,15 +20,15 @@ export const READINESS_TONE: Record<ReadinessBand, ChipTone> = { prime: "optimal
 export const FACTOR_LABEL: Record<ReadinessFactorKey, string> = {
   sleep: "Last night’s sleep",
   recoveryTime: "Recovery time",
-  hrv: "HRV status",
-  load: "Load ratio",
+  hrv: "HRV Status",
+  load: "Recent load",
   sleepHistory: "Sleep, last 3 nights",
   stressHistory: "Stress, last 3 days",
 };
 const LIMIT_LINE: Record<ReadinessFactorKey, string> = {
   sleep: "Last night’s sleep is holding it back.",
   recoveryTime: "Your body is still recovering from recent training.",
-  hrv: "Your HRV is off your usual range.",
+  hrv: "Your HRV is outside its usual range.",
   load: "Your recent load is high for you.",
   sleepHistory: "Your sleep over the last few nights is holding it back.",
   stressHistory: "Stress over the last few days is holding it back.",
@@ -56,8 +56,8 @@ export const STATUS_TONE: Record<TrainingStatusKind, ChipTone> = {
 };
 const STATUS_LINE: Record<TrainingStatusKind, string> = {
   productive: "Your training is building fitness.",
-  maintaining: "Your training keeps your fitness where it is; more load would build it.",
-  recovery: "A lighter stretch lets your body recover, ready for harder work.",
+  maintaining: "Your training holds your fitness steady. More would build it.",
+  recovery: "A lighter stretch to recover before harder work.",
   peaking: "Fitness is up while load eases: good timing for a race or a test.",
   unproductive: "Load is steady but fitness is slipping. Check your sleep, stress and recovery.",
   overreaching: "Load is very high and is starting to cost you. Ease off.",
@@ -173,7 +173,7 @@ export function readinessVM(t: TrainingRow | null, isToday: boolean): Metric<Tra
     band: READINESS_WORD[r.band],
     tone: READINESS_TONE[r.band],
     atWake: r.atWake?.score ?? null,
-    line: r.limiting ? LIMIT_LINE[r.limiting] : r.longDay ? "A very long day awake before last night holds it back." : "Everything that feeds it is in good shape.",
+    line: r.limiting ? LIMIT_LINE[r.limiting] : r.longDay ? "A very long day before last night is holding it back." : "Sleep, recovery and stress all look good.",
     factors: (Object.keys(FACTOR_LABEL) as ReadinessFactorKey[]).map((key) => ({ key, label: FACTOR_LABEL[key], value: r.factors[key] == null ? null : Math.round(r.factors[key]!) })),
   });
 }
