@@ -31,7 +31,7 @@ export const TRAINING_READINESS_INFO: InfoContent = {
     <>
       <P>
         How ready you are for hard training today, from 1 to 100, in the manner of Garmin’s Training Readiness. Last night’s sleep and your recovery time weigh
-        most (a quarter each), then your HRV status and load ratio, then your sleep over the last 3 nights and your stress over the last 3 days. One very
+        most (a quarter each), then your HRV Status and recent load against your usual, then your sleep over the last 3 nights and your stress over the last 3 days. One very
         weak factor caps the score, and a very long day awake before last night takes 10 off.
       </P>
       <P>95–100 Prime, 75–94 High, 50–74 Moderate, 25–49 Low, 1–24 Poor. It is set at wake and drops after training as recovery time builds.</P>
@@ -50,7 +50,7 @@ export const TRAINING_STATUS_INFO: InfoContent = {
   body: (
     <>
       <P>
-        What your recent training is doing, in the manner of Garmin’s Training Status: from your load ratio (Garmin’s acute against chronic load), the trend
+        What your recent training is doing, in the manner of Garmin’s Training Status: from your recent load against your usual (Garmin’s load ratio), the trend
         of Fitbit’s VO2 max over 28 days, and your HRV Status.
       </P>
       <P>
@@ -190,15 +190,15 @@ export function TrainingStatusCard({ vm }: { vm: TrainingVM }) {
           {/* Two columns at most: the numbers on their own line under each label, so nothing truncates at 363 dp. */}
           <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 12, borderTopWidth: 0.5, borderTopColor: c.line, paddingTop: 12 }}>
             <View style={{ width: "50%", gap: 2 }}>
-              <Caption>Load ratio</Caption>
-              <Num value={s.value.loadRatio === null ? "--" : formatValue("decimal2", s.value.loadRatio)} size={20} color={s.value.loadRatio === null ? c.faint : c.ink} />
+              <Caption>Recent load</Caption>
+              <Num value={s.value.loadRatio === null ? "--" : formatValue("decimal2", s.value.loadRatio)} unit={s.value.loadRatio === null ? undefined : "× usual"} size={20} color={s.value.loadRatio === null ? c.faint : c.ink} />
             </View>
             <View style={{ width: "50%", gap: 2 }}>
               <Caption>VO2 max trend</Caption>
               <Num value={s.value.vo2PerMonth === null ? "--" : `${s.value.vo2PerMonth > 0 ? "+" : ""}${formatValue("decimal1", s.value.vo2PerMonth)}`} unit={s.value.vo2PerMonth === null ? undefined : "a month"} size={20} color={s.value.vo2PerMonth === null ? c.faint : c.ink} />
             </View>
             <View style={{ width: "50%", gap: 2 }}>
-              <Caption>HRV status</Caption>
+              <Caption>HRV Status</Caption>
               <Sentence weight={600} color={s.value.hrv ? c.ink : c.faint}>
                 {s.value.hrv ?? "Not yet"}
               </Sentence>
