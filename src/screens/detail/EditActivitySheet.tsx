@@ -13,6 +13,7 @@ import { AlertDialog } from "@/ui/components/Alert";
 import { useCalm } from "@/ui/calm";
 import { haptic } from "@/ui/motion/haptics";
 import { CalmInput } from "@/screens/settings/calmKit";
+import { deleteActivityMessage, sourceVersionLabel } from "@/screens/home/sourceCopy";
 import { useNow } from "@/screens/home/status";
 
 const STEP_S = 5 * 60;
@@ -223,7 +224,7 @@ export function EditActivitySheet({ vm, open, onClose, onDeleted }: { vm: Activi
                 <>
                   <Pressable onPress={() => void restore()} disabled={busy} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
                     <Txt size={16} lineHeight={21} style={{ color: c.teal }}>
-                      {`Use Fitbit’s version (${typeLabel(vm.edit.imported.type)}, ${clock(vm.edit.imported.startTs * 1000, tz)})`}
+                      {sourceVersionLabel(app.source, `${typeLabel(vm.edit.imported.type)}, ${clock(vm.edit.imported.startTs * 1000, tz)}`)}
                     </Txt>
                   </Pressable>
                   <Rule />
@@ -242,7 +243,7 @@ export function EditActivitySheet({ vm, open, onClose, onDeleted }: { vm: Activi
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title="Delete this activity?"
-        message="It leaves your scores, lists and charts on this phone. Fitbit keeps its copy."
+        message={deleteActivityMessage(app.source)}
         actions={[
           { label: "Cancel", style: "cancel", onPress: () => setConfirmDelete(false) },
           { label: "Delete", style: "destructive", onPress: () => void remove() },
