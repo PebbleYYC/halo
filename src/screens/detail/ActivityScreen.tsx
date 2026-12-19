@@ -24,6 +24,7 @@ import { TonePill } from "@/ui/components/Meter";
 import { tagLabel } from "@/ui/components/primitives";
 import { font, TABULAR } from "@/ui/fonts";
 import { ActivityCostCard } from "./ActivityCost";
+import { comparesToAverage } from "./averageNote";
 import { TrainingEffectCard } from "./TrainingCards";
 import { Num, Sentence } from "./calmKit";
 import { DetailScreen, LoadError } from "./DetailScreen";
@@ -225,6 +226,7 @@ function WorkoutDetails({ vm, noHr }: { vm: ActivityVM; noHr: boolean }) {
   };
   const length: CellData = duration ? statCell(c, duration) : { key: "duration", label: "Duration", value: hmm((vm.end - vm.start) / 60_000), color: c.tintInk.sand, spoken: `Duration ${hmm((vm.end - vm.start) / 60_000)}` };
   const cells = [strainCell, length, ...stats.map((k) => statCell(c, k))];
+  const compared = comparesToAverage([...(duration ? [duration] : []), ...stats]);
   const split = vm.loadSplit;
   return (
     <View style={{ alignSelf: "stretch", borderRadius: 20, backgroundColor: c.card, paddingHorizontal: 16, paddingTop: 14, paddingBottom: split ? 16 : 4 }}>
@@ -239,7 +241,7 @@ function WorkoutDetails({ vm, noHr }: { vm: ActivityVM; noHr: boolean }) {
           {row.length === 1 && <View style={{ flex: 1 }} />}
         </View>
       ))}
-      {cells.length > 2 && (
+      {compared && (
         <Txt size={12} lineHeight={16} style={{ color: c.sub, paddingBottom: split ? 12 : 10 }}>
           Against your 30-day average for this kind of workout.
         </Txt>
