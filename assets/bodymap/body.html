@@ -423,7 +423,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     hint();
     ready = true; setLayer(layer); applyData();
   })
-  .catch(() => fail("The figure couldn't load."));
+  .catch((e) => { fail("The figure couldn't load."); post({ type: "error", what: "anatomy", detail: String(e && e.message || e) }); });
 
 // Which system is showing. The skin stays as a faint outline over the others.
 function setLayer(l) {
@@ -885,8 +885,14 @@ function readFile(uri, done, failed) {
   x.onload = () => (x.status === 0 || x.status === 200 ? done(x.responseText) : failed());
   x.onerror = failed; x.send();
 }
-(function start() {
-  const H = window.HALO || {};
+// The files sit beside the page (file:///android_asset/bodymap/ in the app). The app's settings (window.HALO) can land
+// a moment after the page starts, so wait up to a second for them, then go with the defaults.
+const FILES = { three: "three.js", anatomy: "anatomy.json", fonts: { 400: "inter-400.ttf", 600: "inter-600.ttf", 700: "inter-700.ttf" } };
+let started = false;
+function start() {
+  if (started) return; started = true;
+  const H = { ...FILES, ...(window.HALO || {}) };
+  window.HALO = H;
   const t = H.theme || {};
   const root = document.documentElement.style;
   for (const [k, v] of Object.entries({ bg: t.ground, card: t.card, ink: t.ink, sub: t.sub, line: t.line, blue: t.blue })) if (v) root.setProperty(`--${k}`, v);
@@ -896,12 +902,12 @@ function readFile(uri, done, failed) {
     const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   }
   const say = (m) => { const l = document.getElementById("load"); if (l) l.textContent = m; };
-  if (!H.three) { say("The figure couldn't load."); return; }
   readFile(H.three, (src) => {
     const sc = document.createElement("script"); sc.textContent = src; document.head.appendChild(sc);
     boot(); post({ type: "ready" });
-  }, () => say("The figure couldn't load."));
-})();
+  }, () => { say("The figure couldn't load."); post({ type: "error", what: "three" }); });
+}
+(function wait(n) { if (window.HALO || n <= 0) start(); else setTimeout(() => wait(n - 1), 50); })(20);
 </script>
 </body>
 </html>

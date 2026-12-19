@@ -89,6 +89,7 @@
       ],
       "./plugins/withHighRefreshRate.js",
       "./plugins/withFastGradle.js",
+      "./plugins/withBodyMapAssets.js",
       [
         "expo-image-picker",
         {
