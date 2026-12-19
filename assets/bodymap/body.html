@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Body map</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'self' file:; style-src 'unsafe-inline'; font-src 'self' file:; connect-src 'self' file:; img-src data: blob:">
+<style>
+:root{--bg:#000;--card:#1c1c1e;--ink:#fff;--sub:#98989f;--line:#38383a;--blue:#0a84ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/22px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:720px;margin:0 auto;padding:0 16px var(--bottom,40px)}
+.card{background:var(--card);border-radius:20px;padding:16px;margin-top:12px}
+button{font:inherit;min-height:44px;border-radius:999px;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.card h2{margin:0;font-size:17px;line-height:22px;font-weight:600}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.hero{margin-top:4px;border-radius:20px;overflow:hidden;background:radial-gradient(70% 50% at 50% 42%,var(--glow,#30d15826),transparent 70%),#15201c;color:#eef3f4}
+#stage{position:relative;height:min(68vh,560px);transition:height .3s;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+#stats{position:absolute;left:16px;top:16px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.side{font-size:12px;line-height:16px;color:#a9b7bb}
+.side b{display:block;font-size:22px;line-height:28px;font-weight:600;color:#eef3f4}
+.round{position:absolute;right:16px;width:52px;height:52px;background:#263430;color:#eef3f4;font-size:13px;font-weight:600}
+.round:active{background:#33443f}
+#flip{top:16px}#fit{top:76px;display:none}#fit.on{display:block}
+#stats{transition:opacity .2s}#stage.zoomed #stats{opacity:0}
+.bar{padding:0 12px 12px}
+/* While a sheet is open the figure gets shorter, so it and the sheet fit on screen together. */
+body.sheeting #stage{height:min(44vh,380px)}
+#hint{margin:0;padding:10px 4px;min-height:38px;text-align:center;font-size:13px;line-height:18px;color:#a9b7bb}
+#layers{display:flex;gap:4px;padding:4px;border-radius:999px;background:#0d1512}
+#layers button{flex:1;min-height:44px;background:transparent;color:#c5d0d3;font-size:15px;font-weight:600}
+#layers button[aria-pressed=true]{background:#2c3b36;color:#fff}
+#load{position:absolute;inset:auto 0 50% 0;text-align:center;color:#a9b7bb;font-size:15px;pointer-events:none}
+</style>
+<section class="hero" aria-label="Your body in 3D">
+<div id="stage" tabindex="0" aria-label="3D body. Arrow keys turn it, plus and minus zoom.">
+  <div id="stats">
+    <div class="side" id="recBox" hidden>Recovery<b id="rec"></b></div>
+    <div class="side" id="bmiBox" hidden>BMI<b id="bmiTop"></b></div>
+    <div class="side" id="fatBox" hidden>Body fat<b id="fatTop"></b></div>
+  </div>
+  <div id="load">Loading the figure…</div>
+  <button class="round" id="flip" type="button" aria-label="Turn the body around">Turn</button>
+  <button class="round" id="fit" type="button" aria-label="Zoom out to the whole body">Fit</button>
+</div>
+<div class="bar">
+  <p id="hint" aria-live="polite"></p>
+  <div id="layers" role="group" aria-label="Body system">
+    <button type="button" data-l="skin" aria-pressed="true">Skin</button>
+    <button type="button" data-l="muscle" aria-pressed="false">Muscles</button>
+    <button type="button" data-l="bone" aria-pressed="false">Bones</button>
+    <button type="button" data-l="nerve" aria-pressed="false">Nerves</button>
+  </div>
+</div>
+</section>
+
+<style>
+#sheet{display:none}
+#sheet.on{display:block}
+#sheet h2{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.sev{display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap}
+.sev button{flex:1 1 90px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.zones button{flex:0 1 auto;padding:0 14px;--c:var(--blue)}
+.sev button[aria-pressed=true]{outline:2px solid var(--c);background:color-mix(in srgb,var(--c) 22%,transparent)}
+.row{display:flex;gap:8px;margin-top:10px}
+.row button{flex:1}
+.primary{background:var(--blue);color:#fff;font-weight:600}
+.ghost{background:transparent;color:var(--sub)}
+.sub{color:var(--sub);font-size:15px;line-height:20px;margin:4px 0 0}
+</style>
+<style>
+.reads{list-style:none;margin:10px 0 0;padding:0}
+.reads li{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.reads li:first-child{border-top:0}
+.reads .k{flex:1}
+.reads .k small{display:block;color:var(--sub);font-size:13px}
+.reads b{font-size:17px;font-weight:600;text-align:right;max-width:50%}
+.st{width:9px;height:9px;border-radius:50%;flex:none;align-self:center}
+.danger{background:color-mix(in srgb,#ff453a 16%,transparent);color:#ff453a;font-weight:600}
+</style>
+<section class="card" id="sheet" aria-live="polite">
+  <h2 id="where">Lower back</h2>
+  <p class="sub" id="part"></p>
+  <ul class="reads" id="reads"></ul>
+  <div id="zoneWrap"><p class="sub">Where in your head?</p><div class="sev zones" id="zones"></div></div>
+  <div id="sevWrap"><p class="sub">How much does it hurt?</p><div class="sev" id="sev"></div></div>
+  <div class="row"><button class="ghost" id="cancel" type="button">Cancel</button><button class="primary" id="save" type="button">Log it</button></div>
+</section>
+
+<style>
+.list{list-style:none;margin:8px 0 0;padding:0}
+.list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.dot.ring{background:transparent!important;border:2.5px solid var(--c)}
+.list li.sel .t{font-weight:600}
+.group{font-size:13px;color:var(--sub);margin:14px 0 2px}
+.list .t{flex:1}
+.list .t small{display:block;color:var(--sub);font-size:13px;line-height:18px}
+.list button{background:transparent;color:var(--sub);padding:0 8px}
+.list .rowb{flex:1;display:flex;align-items:center;gap:12px;text-align:left;color:var(--ink);padding:0;border-radius:12px}
+.list .rowb:active{opacity:.6}
+.empty{color:var(--sub);font-size:15px}
+</style>
+<section class="card">
+  <h2>What hurts</h2>
+  <div id="pains"></div>
+</section>
+
+<section class="card">
+  <h2>From your health data</h2>
+  <ul class="list" id="health"></ul>
+  <p class="note">Last night's readings against your own usual range. Headaches, back pain and other symptoms you log in the Journal show on the figure by themselves for three days.</p>
+</section>
+
+<style>
+.note{font-size:13px;line-height:18px;color:var(--sub);margin:10px 0 0}
+.credit{margin:16px 4px 0}
+[hidden]{display:none!important}
+</style>
+<p class="note credit">Anatomy: skin, muscles, bones and brain from BodyParts3D, © The Database Center for Life Science (CC BY 4.0); joints, nerves and lungs from Z-Anatomy (CC BY-SA 4.0), fitted to the same skeleton. Both simplified for the phone.</p>
+</main>
+
+<script>
+// Everything runs once three.js is loaded (boot, at the end). window.HALO, set by the app before the page loads, holds
+// the files' addresses, the theme and the motion setting.
+function boot() {
+const $ = (i) => document.getElementById(i);
+const SEV = [
+  { n: 1, label: "A little", c: "#ffd60a" },
+  { n: 2, label: "Moderate", c: "#ff9f0a" },
+  { n: 3, label: "A lot", c: "#ff453a" },
+];
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+
+// Marks sit at a spot on the body in metres (x: the body's left is +, y: up from the floor, z: forward). "auto" ones
+// come from the Journal by themselves; the rest are taps, kept by the app on this phone.
+// Where a headache sits, as people describe it, and a spot on the head for each.
+const HEAD = [
+  { k: "Forehead", p: [0, 1.688, 0.084] }, { k: "Left temple", p: [0.068, 1.655, 0.038] }, { k: "Right temple", p: [-0.068, 1.655, 0.038] },
+  { k: "Behind the eyes", p: [0, 1.632, 0.09] }, { k: "Top of the head", p: [0, 1.722, -0.012] }, { k: "Back of the head", p: [0, 1.665, -0.094] },
+  { k: "Base of the skull", p: [0, 1.585, -0.083] }, { k: "Whole head", p: [0, 1.7, 0.05], wide: true },
+];
+// The zone nearest a tap on the head.
+// What the app sends: the readings, the Journal's symptoms, and the marks kept on this phone (state).
+let DATA = { recovery: null, bmi: null, fat: null, organs: {}, skin: null, journal: [] };
+let STATE = { mine: [], hidden: [], where: {} };
+let pains = [];
+const WHOLE = [0, 1.7, 0.05];
+const organ = (k) => DATA.organs[k] || { title: k, rows: [] };
+// An organ's colour: amber when a reading is outside your range, green when all are in it, grey with none.
+const vStatus = (k) => { const r = organ(k).rows; return r.some((x) => x.off) ? "#ffd60a" : r.some((x) => x.v) ? "#30d158" : "#8e8e93"; };
+function rebuild() {
+  const auto = DATA.journal.filter((j) => !STATE.hidden.includes(j.id)).map((j) => {
+    const w = j.head ? STATE.where[j.id] : null, z = w && HEAD.find((x) => x.k === w);
+    return { ...j, auto: true, where: z ? z.k : null, p: z ? z.p : j.p || (j.head ? WHOLE : null) };
+  });
+  pains = [...auto.filter((j) => Array.isArray(j.p)), ...STATE.mine];
+}
+const persist = () => { STATE.mine = pains.filter((p) => !p.auto); post({ type: "state", state: STATE }); };
+window.haloBody = (d) => {
+  DATA = { ...DATA, ...d };
+  if (d.state) STATE = { mine: d.state.mine || [], hidden: d.state.hidden || [], where: d.state.where || {} };
+  rebuild(); applyData();
+};
+const headZone = (p) => { let best = null; for (const z of HEAD) { if (z.wide) continue; const d = Math.hypot(z.p[0] - p[0], z.p[1] - p[1], z.p[2] - p[2]); if (!best || d < best.d) best = { d, z }; } return best.z; };
+// Joints of this body, in metres, read off its bones. "l" is the body's own left (+x).
+const J = {
+  head: [0, 1.62, 0.0], "head-2": [0, 1.73, 0.0], neck: [0, 1.5, -0.01],
+  "spine-1": [0, 1.3, -0.005], "spine-3": [0, 1.1, -0.005], pelvis: [0, 0.93, -0.01],
+};
+for (const [s, k] of [["l", 1], ["r", -1]]) {
+  Object.assign(J, {
+    [`${s}-clavicle`]: [k * 0.03, 1.41, -0.01], [`${s}-shoulder`]: [k * 0.18, 1.39, -0.025],
+    [`${s}-elbow`]: [k * 0.222, 1.12, -0.02], [`${s}-hand`]: [k * 0.255, 0.885, -0.005], [`${s}-hand-2`]: [k * 0.285, 0.7, 0.0],
+    [`${s}-upper-leg`]: [k * 0.09, 0.9, -0.02], [`${s}-knee`]: [k * 0.083, 0.455, -0.015],
+    [`${s}-ankle`]: [k * 0.075, 0.075, -0.03], [`${s}-foot-2`]: [k * 0.085, 0.015, 0.16],
+  });
+}
+// The stretches between joints, what each is called front and back, and how much it fills out with weight.
+// [from, to, front, back, start, end, kind]
+const SEGS = [
+  ["head", "head-2", "Head", "Back of head", null, null, "head"],
+  ["neck", "head", "Neck", "Back of neck", null, null, "neck"],
+  ["neck", "spine-1", "Chest", "Upper back", null, null, "chest"],
+  ["spine-1", "spine-3", "Upper abdomen", "Middle back", null, null, "belly"],
+  ["spine-3", "pelvis", "Lower abdomen", "Lower back", null, null, "belly"],
+];
+for (const [s, side] of [["l", "Left"], ["r", "Right"]]) {
+  SEGS.push(
+    [`${s}-clavicle`, `${s}-shoulder`, `${side} shoulder`, `${side} shoulder blade`, null, null, "chest"],
+    [`${s}-shoulder`, `${s}-elbow`, `${side} upper arm`, `${side} upper arm`, [0.12, `${side} shoulder`], [0.9, `${side} elbow`], "limb"],
+    [`${s}-elbow`, `${s}-hand`, `${side} forearm`, `${side} forearm`, [0.1, `${side} elbow`], [0.9, `${side} wrist`], "limb"],
+    [`${s}-hand`, `${s}-hand-2`, `${side} hand`, `${side} hand`, null, null, "hand"],
+    ["pelvis", `${s}-upper-leg`, `${side} hip`, `${side} glute`, null, null, "hip"],
+    [`${s}-upper-leg`, `${s}-knee`, `${side} thigh`, `${side} hamstring`, null, [0.9, `${side} knee`], "limb"],
+    [`${s}-knee`, `${s}-ankle`, `${side} shin`, `${side} calf`, [0.1, `${side} knee`], [0.9, `${side} ankle`], "limb"],
+    [`${s}-ankle`, `${s}-foot-2`, `${side} foot`, `${side} heel`, null, null, "hand"],
+  );
+}
+
+// Plain names for what you tap, by system. Each rule: [pattern on the anatomical name, what most people call it].
+const MUSCLE_WORDS = [
+  [/biceps femoris|semitendinosus|semimembranosus/, "hamstring"], [/rectus femoris|vastus/, "quad"],
+  [/gastrocnemius|soleus|plantaris/, "calf"], [/gluteus/, "glute"], [/tibialis anterior|extensor (digitorum|hallucis) longus/, "shin muscle"],
+  [/fibularis|peroneus/, "outer shin muscle"], [/adductor (longus|brevis|magnus|minimus)|gracilis|pectineus/, "groin (inner thigh)"],
+  [/iliacus|psoas/, "hip flexor"], [/tensor fasciae latae/, "outer hip muscle"], [/sartorius/, "front thigh muscle"],
+  [/piriformis|gemellus|obturator|quadratus femoris/, "deep hip muscle"], [/popliteus/, "back-of-knee muscle"],
+  [/trapezius/, "trap"], [/latissimus/, "lat"], [/rhomboid/, "muscle between the shoulder blades"],
+  [/levator scapulae/, "neck-to-shoulder muscle"], [/quadratus lumborum/, "low back muscle"],
+  [/iliocostalis|longissimus|spinalis|multifidus|rotatores|semispinalis|interspinal|intertransvers/, "back muscle along the spine"],
+  [/pectoralis/, "chest muscle"], [/deltoid/, "shoulder muscle"], [/supraspinatus|infraspinatus|teres minor|subscapularis/, "rotator cuff"],
+  [/teres major/, "back-of-shoulder muscle"], [/serratus/, "side-of-ribs muscle"], [/intercostal/, "muscle between the ribs"],
+  [/biceps brachii|brachialis|coracobrachialis/, "biceps"], [/triceps|anconeus/, "triceps"],
+  [/brachioradialis|flexor carpi|palmaris|pronator|flexor digitorum (superficialis|profundus)|flexor pollicis longus/, "forearm muscle (inside)"],
+  [/extensor carpi|extensor digitorum|extensor digiti|extensor indicis|supinator|abductor pollicis longus|extensor pollicis/, "forearm muscle (outside)"],
+  [/pollicis|thenar/, "thumb muscle"], [/interosse|lumbrical|digiti minimi|hypothenar/, "hand muscle"],
+  [/tibialis posterior|flexor digitorum longus|flexor hallucis longus/, "deep calf muscle"],
+  [/hallucis|plantar|digitorum brevis|quadratus plantae/, "foot muscle"],
+  [/rectus abdominis|pyramidalis/, "abs"], [/oblique/, "oblique (side of the belly)"], [/transversus abdominis/, "deep core muscle"],
+  [/sternocleidomastoid/, "side-of-neck muscle"], [/scalen/, "neck muscle"], [/splenius|suboccipital|capitis/, "back-of-neck muscle"],
+  [/platysma/, "neck muscle"], [/masseter|temporalis|pterygoid/, "jaw muscle"], [/diaphragm/, "diaphragm"],
+  [/orbicularis|zygomatic|frontal|occipitofrontalis|nasalis|mentalis|buccinator|risorius|depressor|levator labii|procerus|corrugator|auricular/, "face muscle"],
+  [/tongue|glossus|lingual/, "tongue muscle"], [/hyoid|digastric|stylo/, "throat muscle"],
+];
+const BONE_WORDS = [
+  [/femur/, "thigh bone"], [/^tibia/, "shin bone"], [/fibula/, "outer shin bone"], [/patella/, "kneecap"],
+  [/humerus/, "upper arm bone"], [/radius/, "forearm bone (thumb side)"], [/ulna/, "forearm bone (pinky side)"],
+  [/clavicle/, "collarbone"], [/scapula/, "shoulder blade"], [/sternum|xiphoid/, "breastbone"], [/costal cartilage/, "rib cartilage"],
+  [/rib/, "rib"], [/^atlas|^axis|cervical vertebra/, "neck vertebra"], [/thoracic vertebra/, "mid-back vertebra"], [/lumbar vertebra/, "lower back vertebra"], [/manubrium/, "breastbone"],
+  [/sacrum/, "base of the spine"], [/coccyx/, "tailbone"], [/hip bone/, "pelvis"], [/calcaneus/, "heel bone"], [/talus/, "ankle bone"],
+  [/metatarsal|cuboid|navicular|cuneiform/, "foot bone"], [/phalanx.*toe|sesamoid/, "toe bone"],
+  [/scaphoid|lunate|triquetr|pisiform|trapezium|trapezoid|capitate|hamate/, "wrist bone"], [/metacarpal/, "hand bone"],
+  [/phalanx.*(finger|thumb)/, "finger bone"], [/mandible/, "jaw"], [/hyoid/, "throat bone"],
+  [/frontal|parietal|occipital|temporal|sphenoid|ethmoid|nasal|maxilla|zygomatic|palatine|lacrimal|vomer|concha/, "skull"],
+];
+const word = (rules, name) => { const n = name.toLowerCase(); for (const [re, w] of rules) if (re.test(n)) return w; return null; };
+const sideOf = (name) => (/\bleft\b/i.test(name) ? "Left " : /\bright\b/i.test(name) ? "Right " : "");
+const bare = (name) => name.replace(/\b(left|right) /i, "");
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
+// "Fourth lumbar vertebra" is L4; the atlas and axis are C1 and C2.
+const vert = (n) => { const m = n.toLowerCase().match(/^(\w+) (cervical|thoracic|lumbar) vertebra/); if (m) return { cervical: "C", thoracic: "T", lumbar: "L" }[m[2]] + (ORD.indexOf(m[1]) + 1); return /^atlas$/i.test(n) ? "C1" : /^axis$/i.test(n) ? "C2" : null; };
+const JOINT_NAMES = { shoulder: "shoulder", elbow: "elbow", hand: "wrist", "upper-leg": "hip", knee: "knee", ankle: "ankle" };
+const nearestJoint = (p) => {
+  let best = null;
+  for (const s of ["l", "r"]) for (const j of Object.keys(JOINT_NAMES)) {
+    const d = Math.hypot(...J[`${s}-${j}`].map((v, i) => v - p[i]));
+    if (!best || d < best.d) best = { d, side: s === "l" ? "Left " : "Right ", j: JOINT_NAMES[j] };
+  }
+  return best;
+};
+// What a tap names, for the system showing: a title in everyday words, and the anatomical name under it.
+function describe(kind, name, p, area) {
+  const side = sideOf(name), tech = cap(bare(name));
+  if (kind === "muscle") { const w = word(MUSCLE_WORDS, bare(name)); return { title: w ? side + w : cap(name), detail: w ? `${tech} · ${area}` : area }; }
+  if (kind === "bone") { const w = word(BONE_WORDS, bare(name)); const v = vert(name); return { title: v ? `${v} vertebra` : w ? side + w : cap(name), detail: v ? `${cap(w)} · ${area}` : w ? `${tech} · ${area}` : area }; }
+  if (kind === "joint") {
+    const d = name.match(/(?:disc|pulposus) ([CTL]\d+)-([CTL]\d+)/i);
+    if (d) return { title: `Disc between ${d[1]} and ${d[2]}`, detail: tech };
+    if (/sacro-?iliac/i.test(name)) return { title: `${side}SI joint`, detail: tech };
+    if (/costo|rib/i.test(name)) return { title: `${side}rib joint`, detail: tech };
+    if (/longitudinal|supraspinous|interspinous|flava|nuchal|intertransverse|atlanto|alar lig|tectorial/i.test(name)) return { title: "Spine ligament", detail: `${tech} · ${area}` };
+    if (/interosseous membrane/i.test(name)) return { title: `${side}${/leg/i.test(name) ? "shin" : "forearm"} membrane`, detail: tech };
+    const j = nearestJoint(p);
+    if (j.d > 0.09) return { title: cap(tech), detail: area };
+    return { title: `${side || j.side}${j.j} joint`, detail: tech };
+  }
+  if (kind === "brain") return { title: "Brain", detail: tech };
+  if (kind === "cord") return { title: "Spinal cord", detail: area };
+  if (kind === "nerve") {
+    const parent = bare(name).match(/(?:branch(?:es)? of|division of|part of) (?:the )?(.*)/i);
+    const main = parent ? parent[1] : bare(name);
+    return { title: side + main.replace(/^./, (c) => (side ? c.toLowerCase() : c.toUpperCase())), detail: parent ? `${tech} · ${area}` : area };
+  }
+  return { title: area, detail: "" };
+}
+
+const fail = (msg) => { const l = $("load"); if (l) l.textContent = msg; };
+if (!window.THREE) fail("The 3D figure couldn't load here.");
+else {
+const T = THREE;
+const stage = $("stage");
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.prepend(renderer.domElement);
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(28, 1, 0.02, 50);
+scene.add(new T.HemisphereLight(0xffffff, 0x2a3a40, 0.75));
+const key = new T.DirectionalLight(0xffffff, 0.75); key.position.set(1.2, 2.5, 3); scene.add(key);
+const back = new T.DirectionalLight(0x9fd4ff, 0.35); back.position.set(-2, 1, -2.5); scene.add(back);
+const pivot = new T.Group(); scene.add(pivot);
+const rim = { value: new T.Color("#30d158") };
+
+// A material lit as usual, with a glowing outline (a fresnel rim) in the Recovery colour. "ghost" makes it see-through.
+function rimmed(base, { ghost = 0, rimMix = 0.35, power = 2.5 } = {}) {
+  const m = new T.MeshPhongMaterial(base);
+  if (ghost) Object.assign(m, { transparent: true, depthWrite: false, side: T.DoubleSide });
+  m.customProgramCacheKey = () => `rim-${ghost}-${rimMix}-${power}`;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uRim = rim;
+    s.fragmentShader = s.fragmentShader
+      .replace("void main() {", "uniform vec3 uRim;\nvoid main() {")
+      .replace("#include <dithering_fragment>", `
+        float fr = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), ${power.toFixed(1)});
+        ${ghost
+          ? `gl_FragColor = vec4(mix(gl_FragColor.rgb * 0.5, mix(vec3(0.94), uRim, 0.6), fr), mix(${(0.05 * ghost).toFixed(3)}, ${(0.95 * ghost).toFixed(3)}, fr));`
+          : `gl_FragColor.rgb = mix(gl_FragColor.rgb, uRim, fr * ${rimMix.toFixed(2)});`}
+        #include <dithering_fragment>`);
+  };
+  return m;
+}
+
+let L = {}, layer = "skin", ready = false, skinShape = null;
+const meshes = {};
+const fig = new T.Group(); pivot.add(fig);
+
+// What each system looks like.
+const TINT = {
+  skin: () => [0.62, 0.7, 0.73],
+  muscle: (n) => /tendon|aponeuros|retinacul|fascia/i.test(n) ? [0.86, 0.8, 0.74] : [0.66, 0.2, 0.17],
+  bone: (n) => /cartilage/i.test(n) ? [0.62, 0.8, 0.88] : [0.9, 0.86, 0.76],
+  joint: (n) => /disc|pulposus|menisc|labrum|cartilage|symphysis/i.test(n) ? [0.25, 0.62, 0.98] : [0.74, 0.85, 0.9],
+  nerve: () => [1.0, 0.82, 0.3],
+  cord: () => [1.0, 0.86, 0.45],
+  brain: () => [0.93, 0.78, 0.7],
+  eye: () => [0.9, 0.9, 0.9],
+  heart: () => [0.86, 0.18, 0.34],
+  lung: () => [0.95, 0.62, 0.64],
+};
+function hash(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return ((h >>> 0) % 1000) / 1000; }
+
+const progress = (t) => { const l = $("load"); if (l) l.textContent = t; };
+new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
+  .then((text) => { progress("Unpacking the anatomy…"); return JSON.parse(text); })
+  .then((d) => {
+    const lo = d.lo, span = d.hi.map((h, i) => h - d.lo[i]);
+    const bin = (b64) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+    for (const [name, l] of Object.entries(d.layers)) {
+      const q = new Uint16Array(bin(l.p)), pos = new Float32Array(q.length);
+      for (let i = 0; i < q.length; i++) pos[i] = lo[i % 3] + (q[i] / 65535) * span[i % 3];
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.BufferAttribute(pos, 3));
+      g.setIndex(new T.BufferAttribute(l.i32 ? new Uint32Array(bin(l.i)) : new Uint16Array(bin(l.i)), 1));
+      g.computeVertexNormals();
+      // Each part gets its own shade, so neighbouring muscles and bones read apart.
+      const base = new Float32Array(l.v * 3), idx = g.index.array;
+      let start = 0;
+      l.ends.forEach((end, pi) => {
+        const n = l.names[pi], kind = (l.kinds && l.kinds[pi]) || name, c = TINT[kind](n), v = 0.88 + hash(n) * 0.24;
+        for (let t = start * 3; t < end * 3; t++) { const k = idx[t] * 3; base[k] = c[0] * v; base[k + 1] = c[1] * v; base[k + 2] = c[2] * v; }
+        start = end;
+      });
+      g.setAttribute("color", new T.BufferAttribute(base.slice(), 3));
+      // Which part each corner belongs to, for picking thin parts a tap only grazes.
+      const owner = new Int32Array(l.v).fill(-1); start = 0;
+      l.ends.forEach((end, pi) => { for (let t = start * 3; t < end * 3; t++) owner[idx[t]] = pi; start = end; });
+      L[name] = { g, base, owner, names: l.names, kinds: l.kinds || l.names.map(() => name), ends: l.ends };
+    }
+    meshes.skin = new T.Mesh(L.skin.g, rimmed({ vertexColors: true, shininess: 30 }, { ghost: 1 }));
+    meshes.skinGhost = new T.Mesh(L.skin.g, rimmed({ color: 0xffffff, shininess: 30 }, { ghost: 0.4 }));
+    meshes.wire = new T.Mesh(L.skin.g, new T.MeshBasicMaterial({ color: 0xdfeef2, wireframe: true, transparent: true, opacity: 0.05, depthWrite: false }));
+    meshes.xbone = new T.Mesh(L.bone.g, new T.MeshBasicMaterial({ color: 0x9fc6d0, transparent: true, opacity: 0.13, depthWrite: false, blending: T.AdditiveBlending }));
+    meshes.muscle = new T.Mesh(L.muscle.g, rimmed({ vertexColors: true, shininess: 45, specular: 0x553838 }, { rimMix: 0.3 }));
+    meshes.bone = new T.Mesh(L.bone.g, rimmed({ vertexColors: true, shininess: 18, specular: 0x333333 }, { rimMix: 0.3 }));
+    meshes.nerve = new T.Mesh(L.nerve.g, rimmed({ vertexColors: true, shininess: 40, emissive: 0x2a1c00 }, { rimMix: 0.25 }));
+    meshes.eye = new T.Mesh(L.eye.g, new T.MeshPhongMaterial({ color: 0xeeeeee, shininess: 80 }));
+    // Organs inside the x-ray: the heart beats at your resting heart rate, the lungs breathe at your breathing rate,
+    // and each glows in the colour of how its readings look today.
+    const o = L.organ, heartEnd = o.ends[o.kinds.lastIndexOf("heart")] * 3, brainEnd = L.nerve.ends[L.nerve.kinds.lastIndexOf("brain")] * 3;
+    const organ = (geo, from, to, mat, key) => {
+      const m = new T.Mesh(geo, mat); m.userData.key = key;
+      const box = new T.Box3(), v = new T.Vector3(), idx = geo.index.array, pos = geo.attributes.position.array;
+      for (let i = from; i < to; i += 7) box.expandByPoint(v.fromArray(pos, idx[i] * 3));
+      const c = box.getCenter(new T.Vector3()), g = new T.Group();
+      g.position.copy(c); m.position.copy(c).negate(); g.add(m); g.userData = { key, mesh: m, range: [from, to] };
+      return g;
+    };
+    const ranged = (geo, from, to) => { const g = new T.BufferGeometry(); for (const k of ["position", "normal", "color"]) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.setDrawRange(from, to - from); return g; };
+    const glowMat = (key, extra) => { const m = rimmed({ vertexColors: true, shininess: 50, emissive: new T.Color(vStatus(key)).multiplyScalar(0.25), ...extra }, { rimMix: 0.15 }); return m; };
+    meshes.heart = organ(ranged(o.g, 0, heartEnd), 0, heartEnd, glowMat("heart"), "heart");
+    meshes.lung = organ(ranged(o.g, heartEnd, o.g.index.count), heartEnd, o.g.index.count, glowMat("lung", { transparent: true, opacity: 0.5, depthWrite: false }), "lung");
+    meshes.brain = organ(ranged(L.nerve.g, 0, brainEnd), 0, brainEnd, glowMat("brain"), "brain");
+    meshes.lung.userData.mesh.renderOrder = 2;
+    meshes.skin.renderOrder = 3; meshes.skinGhost.renderOrder = 4; meshes.wire.renderOrder = 5; meshes.xbone.renderOrder = 2;
+    fig.add(meshes.xbone, meshes.heart, meshes.lung, meshes.brain, meshes.skin, meshes.wire, meshes.muscle, meshes.bone, meshes.nerve, meshes.eye, meshes.skinGhost);
+    prepShape();
+    const l = $("load"); if (l) l.remove();
+    hint();
+    ready = true; setLayer(layer); applyData();
+  })
+  .catch(() => fail("The figure couldn't load."));
+
+// Which system is showing. The skin stays as a faint outline over the others.
+function setLayer(l) {
+  layer = l;
+  for (const b of $("layers").children) b.setAttribute("aria-pressed", b.dataset.l === l);
+  if (!meshes.skin) return;
+  const on = { skin: l === "skin", wire: l === "skin", xbone: l === "skin", heart: l === "skin", lung: l === "skin", brain: l === "skin", skinGhost: l !== "skin", muscle: l === "muscle", bone: l === "bone", nerve: l === "nerve", eye: l === "nerve" || l === "bone" };
+  for (const [k, v] of Object.entries(on)) meshes[k].visible = v;
+  heat(); hint();
+}
+$("layers").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setLayer(b.dataset.l); });
+
+// Build: the skin fills out around each limb and the trunk as BMI rises; body fat mostly shows at the waist.
+function nearestSeg(p) {
+  let best = null;
+  for (const s of SEGS) {
+    A.fromArray(J[s[0]]); B.fromArray(J[s[1]]);
+    AB.subVectors(B, A); AP.subVectors(p, A);
+    const t = Math.min(1, Math.max(0, AP.dot(AB) / AB.lengthSq()));
+    Q.copy(A).addScaledVector(AB, t);
+    const d = Q.distanceTo(p);
+    if (!best || d < best.d) best = { d, s, t, q: Q.clone() };
+  }
+  return best;
+}
+const A = new T.Vector3(), B = new T.Vector3(), AB = new T.Vector3(), AP = new T.Vector3(), Q = new T.Vector3();
+function prepShape() {
+  const pos = L.skin.g.attributes.position.array, n = pos.length / 3;
+  const axis = new Float32Array(n * 3), kind = new Uint8Array(n), P = new T.Vector3();
+  const KINDS = ["head", "neck", "chest", "belly", "hip", "limb", "hand"];
+  for (let i = 0; i < n; i++) {
+    P.fromArray(pos, i * 3);
+    const b = nearestSeg(P);
+    b.q.toArray(axis, i * 3); kind[i] = KINDS.indexOf(b.s[6]);
+  }
+  skinShape = { rest: pos.slice(), axis, kind };
+}
+let bmi = 25, fat = 21;
+function shape() {
+  if (!skinShape) return;
+  const { rest, axis, kind } = skinShape, pos = L.skin.g.attributes.position.array;
+  const b = bmi - 23, f = fat - 20;
+  //            head   neck   chest  belly  hip    limb   hand
+  const per = [0.004, 0.012, 0.022, 0.03, 0.026, 0.02, 0.006];
+  const fatW = [0, 0, 0.002, 0.008, 0.005, 0.002, 0];
+  for (let i = 0; i < kind.length; i++) {
+    const k = Math.min(1.5, Math.max(0.9, 1 + b * per[kind[i]] + f * fatW[kind[i]]));
+    for (let c = 0; c < 3; c++) { const j = i * 3 + c; pos[j] = axis[j] + (rest[j] - axis[j]) * (c === 1 ? 1 : k); }
+  }
+  L.skin.g.attributes.position.needsUpdate = true;
+  L.skin.g.computeVertexNormals();
+  L.skin.g.computeBoundingSphere();
+}
+
+const recColor = (r) => (r >= 67 ? "#30d158" : r >= 34 ? "#ffd60a" : "#ff453a");
+function wellbeing(r) {
+  const c = r == null ? "#8e8e93" : recColor(r);
+  stage.parentElement.style.setProperty("--glow", c + "30");
+  rim.value.set(c);
+  $("recBox").hidden = r == null;
+  if (r != null) { $("rec").textContent = `${r}%`; $("rec").style.color = c; }
+}
+
+// Where it hurts glows on whichever system is showing, fading out from the spot.
+function heat() {
+  const l = L[layer]; if (!l) return;
+  const col = l.g.attributes.color.array, pos = l.g.attributes.position.array, base = l.base;
+  col.set(base);
+  const spots = pains.filter((p) => Array.isArray(p.p)).map((p) => ({ v: p.p, r: p.head && (!p.where || p.where === "Whole head") ? 0.11 : p.head ? 0.04 + p.sev * 0.008 : 0.045 + p.sev * 0.02, c: new T.Color(SEV[p.sev - 1].c) }));
+  if (spots.length) for (let i = 0; i < pos.length; i += 3) {
+    for (const s of spots) {
+      const dx = pos[i] - s.v[0], dy = pos[i + 1] - s.v[1], dz = pos[i + 2] - s.v[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d >= s.r) continue;
+      const w = Math.pow(1 - d / s.r, 1.5) * 0.85;
+      col[i] += (s.c.r - col[i]) * w; col[i + 1] += (s.c.g - col[i + 1]) * w; col[i + 2] += (s.c.b - col[i + 2]) * w;
+    }
+  }
+  l.g.attributes.color.needsUpdate = true;
+}
+
+// Pain markers: small dots that keep their size as you zoom. A filled dot is one you tapped; a ring came in by itself
+// (from the journal). Only the one you pick gets a label.
+const dotTex = (ring) => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.strokeStyle = "#fff";
+  if (ring) { x.lineWidth = 9; x.beginPath(); x.arc(32, 32, 22, 0, 7); x.stroke(); x.beginPath(); x.arc(32, 32, 7, 0, 7); x.fill(); }
+  else { x.beginPath(); x.arc(32, 32, 24, 0, 7); x.fill(); }
+  return new T.CanvasTexture(c);
+};
+const haloTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 4, 32, 32, 32);
+  g.addColorStop(0, "#ffffffaa"); g.addColorStop(1, "#ffffff00"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return new T.CanvasTexture(c);
+})();
+const TEX = { dot: dotTex(false), ring: dotTex(true) };
+const markers = [];
+let sel = null;
+function drawMarkers() {
+  for (const m of markers.splice(0)) m.parent && m.parent.remove(m);
+  if (!ready) return;
+  for (const p of pains) {
+    if (!Array.isArray(p.p)) continue;
+    const c = SEV[p.sev - 1].c;
+    const m = new T.Sprite(new T.SpriteMaterial({ map: p.auto ? TEX.ring : TEX.dot, color: c, depthTest: false, sizeAttenuation: false }));
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color: c, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true }));
+    m.renderOrder = 10; halo.renderOrder = 9;
+    m.position.fromArray(p.p); halo.position.fromArray(p.p);
+    m.userData = { id: p.id, halo, base: 0.016 + p.sev * 0.003 };
+    fig.add(halo, m); markers.push(m);
+  }
+  heat();
+}
+// Removing a mark: a Journal one is hidden here (the Journal keeps it), a tapped one is gone.
+function forget(id) {
+  const p = pains.find((x) => x.id === id);
+  if (p && p.auto && !STATE.hidden.includes(id)) STATE.hidden.push(id);
+  pains = pains.filter((x) => x.id !== id);
+  if (sel === id) pick(null);
+  persist(); drawMarkers(); list();
+}
+// The one picked: its label, and the body turns to face it.
+function pick(id, turn) {
+  sel = id;
+  const p = pains.find((x) => x.id === id);
+  if (p && turn) {
+    focusOn(p.p, p.head);
+  }
+  list();
+}
+
+// Turn to face a spot and come in close: right up to the head for a headache, nearer for anywhere else.
+function focusOn(at, head) {
+  const a = -Math.atan2(at[0], at[2]);
+  target = a + Math.round((rot - a) / (2 * Math.PI)) * 2 * Math.PI; auto = false;
+  if (head) zoomTo(0.95, 1.645); else zoomTo(Math.min(wantDist, FULL * 0.5), at[1]);
+}
+
+// Camera: a drag spins the figure (and pans up and down once zoomed in); two fingers pinch to zoom; a wheel zooms too.
+const FOV = 28, FULL = 4.0, CLOSE = 0.8, MID = 0.86;
+let rot = 0.4, vel = 0, auto = true, target = null, spun = 0;
+let dist = FULL, aimY = MID, wantDist = FULL, wantY = MID;
+const pts = new Map();
+let drag = null, pinch = null;
+const canvas = renderer.domElement;
+const perPx = (d = dist) => (2 * d * Math.tan((FOV * Math.PI) / 360)) / stage.clientHeight;
+// Zoom about a point on screen: whatever is under the fingers (or the cursor) stays under them.
+const offY = (clientY) => clientY - canvas.getBoundingClientRect().top - stage.clientHeight / 2;
+function zoomAt(d0, y0, clientY0, d1, clientY1) {
+  const world = y0 - offY(clientY0) * perPx(d0);
+  const d = Math.min(FULL, Math.max(CLOSE, d1));
+  zoomTo(d, world + offY(clientY1) * perPx(d));
+}
+const clampY = (y) => Math.min(1.68, Math.max(0.08, y));
+function zoomTo(d, y) { wantDist = Math.min(FULL, Math.max(CLOSE, d)); wantY = clampY(y ?? wantY); if (wantDist >= FULL - 0.01) wantY = MID; $("fit").classList.toggle("on", wantDist < FULL - 0.2); stage.classList.toggle("zoomed", wantDist < FULL * 0.7); }
+
+stage.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("button")) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+  auto = false; vel = 0; target = null;
+  if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, r: rot, ay: wantY, moved: 0 };
+  else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), my: (a.y + b.y) / 2, dist: wantDist, ay: wantY };
+    if (drag) drag.moved = 99;
+  }
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pts.size >= 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), my = (a.y + b.y) / 2;
+    zoomAt(pinch.dist, pinch.ay, pinch.my, pinch.dist * (pinch.d / Math.max(20, d)), my);
+    dist = wantDist; aimY = wantY;
+    return;
+  }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy));
+  const nr = drag.r + dx * 0.011; vel = nr - rot; rot = nr;
+  if (wantDist < FULL - 0.2) { zoomTo(wantDist, drag.ay + dy * perPx()); aimY = wantY; }
+});
+function lift(e) {
+  if (!pts.has(e.pointerId)) return;
+  pts.delete(e.pointerId);
+  if (pinch) { if (pts.size < 2) pinch = null; if (pts.size === 1) { const [p] = [...pts.values()]; drag = { x: p.x, y: p.y, r: rot, ay: wantY, moved: 99 }; } else drag = null; return; }
+  const d = drag; drag = null;
+  if (e.type === "pointerup" && d && d.moved < 10) tap(e.clientX, e.clientY);
+}
+stage.addEventListener("pointerup", lift);
+stage.addEventListener("pointercancel", lift);
+stage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  zoomAt(wantDist, wantY, e.clientY, wantDist * Math.exp(e.deltaY * 0.0015), e.clientY);
+}, { passive: false });
+stage.addEventListener("keydown", (e) => {
+  const k = e.key;
+  if (k === "ArrowLeft" || k === "ArrowRight") { target = (target ?? rot) + (k === "ArrowLeft" ? -0.5 : 0.5); auto = false; }
+  else if (k === "+" || k === "=") zoomTo(wantDist * 0.8);
+  else if (k === "-") zoomTo(wantDist * 1.25);
+  else return;
+  e.preventDefault();
+});
+addEventListener("keydown", (e) => { if (e.key === "Escape" && mode) { closeSheet(); pick(null); } });
+$("flip").addEventListener("click", () => { target = rot + Math.PI; auto = false; });
+$("fit").addEventListener("click", () => zoomTo(FULL));
+
+const ray = new T.Raycaster(), ptr = new T.Vector2();
+let pending = null;
+function tap(cx, cy) {
+  if (!ready) return;
+  const r = canvas.getBoundingClientRect();
+  // A dot first: anything within a fingertip of where you tapped.
+  let near = null, nd = 26;
+  for (const m of markers) {
+    m.getWorldPosition(V).project(camera);
+    const d = Math.hypot((V.x * 0.5 + 0.5) * r.width - (cx - r.left), (-V.y * 0.5 + 0.5) * r.height - (cy - r.top));
+    if (d < nd) { nd = d; near = m.userData.id; }
+  }
+  if (near) { pick(near, true); openPain(near); return; }
+  if (sel) { pick(null); closeSheet(); return; }
+  ptr.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const own = layer === "skin" ? null : meshes[layer];
+  let hit = own ? ray.intersectObject(own, false)[0] : null, pi = -1, at = null;
+  if (hit) pi = L[layer].owner[L[layer].g.index.array[hit.faceIndex * 3]];
+  else if (own) {
+    // Thin things (a nerve, a ligament): take the part nearest the line of the tap, if it's close.
+    const pos = L[layer].g.attributes.position.array, inv = new T.Matrix4().copy(fig.matrixWorld).invert();
+    const r = ray.ray.clone().applyMatrix4(inv), v = new T.Vector3(), tol = 0.004 + 0.012 * (dist / FULL);
+    let best = tol * tol;
+    for (let i = 0; i < pos.length; i += 3) {
+      v.set(pos[i], pos[i + 1], pos[i + 2]);
+      const d = r.distanceSqToPoint(v);
+      if (d < best) { best = d; pi = L[layer].owner[i / 3]; at = v.clone(); }
+    }
+  }
+  const skinHit = ray.intersectObject(layer === "skin" ? meshes.skin : meshes.skinGhost, false)[0];
+  if (layer === "skin") {
+    const org = ray.intersectObjects([meshes.heart, meshes.lung], true)[0];
+    if (org) { openOrgan(org.object.userData.key, skinHit ? fig.worldToLocal(skinHit.point.clone()) : null); return; }
+  }
+  if (!hit && !at && !skinHit) { $("hint").textContent = "Tap on the body to log pain"; clearTimeout(hint.t); hint.t = setTimeout(hint, 2500); return; }
+  const p = hit ? fig.worldToLocal(hit.point.clone()) : at || fig.worldToLocal(skinHit.point.clone());
+  const best = nearestSeg(p);
+  const [, , front, backName, start, endAt, kind] = best.s;
+  const torso = ["chest", "belly", "neck", "head", "hip"].includes(kind);
+  let region = p.z < best.q.z - (torso ? 0.012 : 0) ? backName : front;
+  if (start && best.t < start[0]) region = start[1];
+  if (endAt && best.t > endAt[0]) region = endAt[1];
+  const area = region.charAt(0).toLowerCase() + region.slice(1);
+  if ((layer === "skin" && (kind === "head" || (kind === "neck" && p.y > 1.575))) || (pi >= 0 && L[layer].kinds[pi] === "brain")) { logHead(p.toArray()); return; }
+  const d = pi >= 0 ? describe(L[layer].kinds[pi], L[layer].names[pi], p.toArray(), area) : { title: region, detail: layer === "skin" ? "" : "Nothing from this system right here, so this is the spot on the body." };
+  logAt(p, d.title, d.detail);
+}
+
+// Where a tap on the skin lands, named for the body.
+function regionAt(p) {
+  const best = nearestSeg(p);
+  const [, , front, backName, start, endAt, kind] = best.s;
+  const torso = ["chest", "belly", "neck", "head", "hip"].includes(kind);
+  let region = p.z < best.q.z - (torso ? 0.012 : 0) ? backName : front;
+  if (start && best.t < start[0]) region = start[1];
+  if (endAt && best.t > endAt[0]) region = endAt[1];
+  return region;
+}
+// One sheet, three uses: logging a new pain, looking at one already there, and an organ's readings.
+let mode = null, viewing = null, organSpot = null, showing = null;
+function sheet({ title, detail, reads = "", sev = false, zones = null, cancel, save, saveClass = "primary" }) {
+  $("where").textContent = title;
+  $("part").textContent = detail || ""; $("part").style.display = detail ? "" : "none";
+  $("reads").innerHTML = reads; $("reads").style.display = reads ? "" : "none";
+  $("sevWrap").style.display = sev ? "" : "none";
+  $("zoneWrap").style.display = zones !== null ? "" : "none";
+  if (zones !== null) $("zones").innerHTML = HEAD.map((z) => `<button type="button" data-z="${z.k}" aria-pressed="${z.k === zones}">${z.k}</button>`).join("");
+  $("cancel").textContent = cancel; $("save").textContent = save; $("save").className = saveClass; $("save").style.display = "";
+  $("sheet").classList.add("on");
+  document.body.classList.add("sheeting");
+  stage.parentElement.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+}
+function closeSheet() { document.body.classList.remove("sheeting"); if (ghost) preview(null); mode = null; pending = null; viewing = null; showing = null; $("sheet").classList.remove("on"); }
+function logAt(p, title, detail) {
+  pending = { region: title, detail, layer, p: p.toArray().map((v) => +v.toFixed(3)), sev: 2 }; mode = "log";
+  $("sev").innerHTML = SEV.map((s) => `<button type="button" data-n="${s.n}" style="--c:${s.c}" aria-pressed="${s.n === pending.sev}">${s.label}</button>`).join("");
+  sheet({ title, detail, sev: true, cancel: "Cancel", save: "Log it" });
+}
+// A headache: the head comes up close, and you say where it sits. The tap picks the nearest place to start.
+function logHead(at) {
+  const z = headZone(at);
+  pending = { region: "Headache", where: z.k, head: true, layer, p: z.p, sev: 2 }; mode = "log";
+  $("sev").innerHTML = SEV.map((s) => `<button type="button" data-n="${s.n}" style="--c:${s.c}" aria-pressed="${s.n === pending.sev}">${s.label}</button>`).join("");
+  sheet({ title: "Headache", detail: z.k, zones: z.k, sev: true, cancel: "Cancel", save: "Log it" });
+  preview(z.p); focusOn(z.p, true);
+}
+// A dot for the spot being logged, before it's saved.
+let ghost = null;
+function preview(at) {
+  if (!ghost) { ghost = new T.Sprite(new T.SpriteMaterial({ map: TEX.dot, color: "#ffffff", depthTest: false, sizeAttenuation: false, transparent: true, opacity: 0.9 })); ghost.renderOrder = 11; ghost.scale.setScalar(0.022); fig.add(ghost); }
+  ghost.visible = !!at; if (at) ghost.position.fromArray(at);
+}
+function openPain(id) {
+  const p = pains.find((x) => x.id === id); if (!p) return;
+  mode = "pain"; viewing = id;
+  const where = p.head ? (p.where || "Where was it? Pick a place.") : "";
+  sheet({ title: p.region, detail: p.head ? where : `${SEV[p.sev - 1].label} · ${p.from}`, zones: p.head ? p.where || "" : null, cancel: "Close", save: p.auto ? "Hide it here" : "Clear", saveClass: "danger" });
+  if (p.head) $("part").textContent = `${where} · ${SEV[p.sev - 1].label.toLowerCase()} · ${p.from}`;
+}
+$("zones").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-z]"); if (!b) return;
+  const z = HEAD.find((x) => x.k === b.dataset.z);
+  for (const x of $("zones").children) x.setAttribute("aria-pressed", x === b);
+  if (mode === "log" && pending) { pending.where = z.k; pending.p = z.p; $("part").textContent = z.k; preview(z.p); }
+  else if (mode === "pain") {
+    // Saying where a journal headache was: the dot moves there.
+    pains = pains.map((p) => (p.id === viewing ? { ...p, where: z.k, p: z.p } : p));
+    const p = pains.find((x) => x.id === viewing); if (p && p.auto) STATE.where[p.id] = z.k;
+    persist(); drawMarkers(); openPain(viewing); list();
+  }
+});
+function openOrgan(key, spot) {
+  const o = organ(key); mode = "organ"; organSpot = spot; showing = key;
+  const reads = o.rows.map((r) => `<li><span class="st" style="background:${!r.v ? "#8e8e93" : r.off ? "#ffd60a" : "#30d158"}"></span><span class="k">${esc(r.k)}<small>${esc([r.off, r.usual].filter(Boolean).join(" · "))}</small></span><b>${esc(r.v || "No reading")}</b></li>`).join("");
+  sheet({ title: o.title, detail: o.when || "Last night", reads, cancel: "Close", save: "It hurts here" });
+  if (key === "brain" && !spot) $("save").textContent = "Log a headache";
+  $("save").style.display = spot || key === "brain" ? "" : "none";
+}
+$("sev").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || !pending) return;
+  pending.sev = Number(b.dataset.n);
+  for (const x of $("sev").children) x.setAttribute("aria-pressed", x === b);
+});
+$("cancel").addEventListener("click", () => { closeSheet(); pick(null); });
+$("save").addEventListener("click", () => {
+  if (mode === "pain") { const id = viewing; closeSheet(); forget(id); return; }
+  if (mode === "organ") { if (organSpot) { const r = regionAt(organSpot); logAt(organSpot, r, ""); } else if (showing === "brain") { closeSheet(); setLayer("skin"); logHead([0, 1.7, 0.05]); } else closeSheet(); return; }
+  if (!pending) return;
+  const now = new Date();
+  const { detail, ...keep } = pending;
+  const sys = { skin: "", muscle: "muscle", bone: "bone or joint", nerve: "nerve" }[keep.layer] || "";
+  if (ghost) preview(null);
+  pains = [...pains, { ...keep, id: String(now.getTime()), from: `You, ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${sys ? ` · ${sys}` : ""}` }];
+  const id = pains[pains.length - 1].id;
+  closeSheet(); persist(); drawMarkers(); pick(id);
+});
+$("pains").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-id]");
+  if (b) { forget(b.dataset.id); return; }
+  const row = e.target.closest("button[data-show]"); if (!row) return;
+  if (sel === row.dataset.show) { pick(null); return; }
+  pick(row.dataset.show, true);
+  stage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+function list() {
+  const row = (p) => `<li class="${p.id === sel ? "sel" : ""}"><button type="button" class="rowb" data-show="${esc(p.id)}" aria-pressed="${p.id === sel}"><span class="dot${p.auto ? " ring" : ""}" style="--c:${SEV[p.sev - 1].c};background:${SEV[p.sev - 1].c}"></span><span class="t">${esc(p.region)}${p.where ? ` · ${esc(p.where.toLowerCase())}` : ""} · ${esc(SEV[p.sev - 1].label.toLowerCase())}<small>${esc(p.from)}</small></span></button><button type="button" data-id="${esc(p.id)}" aria-label="Clear ${esc(p.region)}">Clear</button></li>`;
+  const auto = pains.filter((p) => p.auto), mine = pains.filter((p) => !p.auto);
+  $("pains").innerHTML = !pains.length ? `<p class="empty">Nothing logged. Tap the figure where it hurts.</p>`
+    : (auto.length ? `<p class="group">From your journal</p><ul class="list">${auto.map(row).join("")}</ul>` : "")
+    + (mine.length ? `<p class="group">You marked</p><ul class="list">${mine.map(row).join("")}</ul>` : "");
+}
+// Everything that fills in by itself, and where on the figure it shows.
+function health() {
+  const line = (rows) => esc(rows.map((r) => `${r.k.toLowerCase()} ${r.v || "no reading"}`).join(" · "));
+  const vit = ["heart", "lung", "brain"].map((k) => { const o = organ(k); return `<li><button type="button" class="rowb" data-organ="${k}"><span class="dot" style="background:${vStatus(k)}"></span><span class="t">${esc(o.title)}<small>${line(o.rows)}</small></span></button></li>`; }).join("");
+  const build = [DATA.bmi != null && `BMI ${DATA.bmi.toFixed(1)}`, DATA.fat != null && `body fat ${DATA.fat.toFixed(1)}%`].filter(Boolean).join(" · ");
+  const skin = DATA.skin && DATA.skin.rows.length ? `<li><span class="dot" style="background:${DATA.skin.rows.some((r) => r.off) ? "#ffd60a" : DATA.skin.rows.some((r) => r.v) ? "#30d158" : "#8e8e93"}"></span><span class="t">Skin<small>${line(DATA.skin.rows)}</small></span></li>` : "";
+  $("health").innerHTML = `<li><span class="dot" style="background:#a9b7bb"></span><span class="t">Build<small>${build ? `${esc(build)}. The figure fills out or slims down with them.` : "No weight or body fat yet. Log them in the Journal and the figure takes your shape."}</small></span></li>`
+    + `<li><span class="dot" style="background:${DATA.recovery != null ? recColor(DATA.recovery) : "#8e8e93"}"></span><span class="t">Recovery<small>${DATA.recovery != null ? `${DATA.recovery}%, the glow around the figure` : "No Recovery today yet"}</small></span></li>` + vit + skin;
+}
+$("health").addEventListener("click", (e) => {
+  const r = e.target.closest("button[data-organ]"); if (!r) return;
+  setLayer("skin"); pick(null); openOrgan(r.dataset.organ, null);
+});
+function hint() {
+  $("hint").textContent = { skin: "Tap where it hurts, or the heart or lungs", muscle: "Tap the muscle that hurts", bone: "Tap the bone or joint that hurts", nerve: "Tap the nerve that hurts" }[layer];
+}
+
+// The figure's numbers and colours from the data: Recovery's glow, the build from BMI and body fat, the organs' tints.
+let shapeTimer = 0;
+function applyData() {
+  bmi = DATA.bmi != null ? DATA.bmi : 23; fat = DATA.fat != null ? DATA.fat : 20;
+  const show = (id, box, text) => { $(box).hidden = text == null; if (text != null) $(id).textContent = text; };
+  show("bmiTop", "bmiBox", DATA.bmi != null ? DATA.bmi.toFixed(1) : null);
+  show("fatTop", "fatBox", DATA.fat != null ? `${DATA.fat.toFixed(1)}%` : null);
+  wellbeing(DATA.recovery);
+  clearTimeout(shapeTimer); shapeTimer = setTimeout(shape, 30);
+  if (meshes.heart) for (const k of ["heart", "lung", "brain"]) meshes[k].userData.mesh.material.emissive.set(vStatus(k)).multiplyScalar(0.25);
+  health(); list(); drawMarkers();
+}
+
+function size() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(size).observe(stage);
+
+const still = !!(window.HALO && window.HALO.reduceMotion) || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clock = new T.Clock(), V = new T.Vector3();
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta());
+  if (target !== null) { rot += (target - rot) * Math.min(1, dt * 6); if (Math.abs(target - rot) < 0.002) target = null; }
+  else if (!drag && !pinch) { if (auto && !still && spun < 5) { spun = Math.min(5, spun + dt); const t = spun / 5; rot = 0.4 + 2 * Math.PI * (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); } else { rot += vel; vel *= 0.92; } }
+  const ease = still ? 1 : Math.min(1, dt * 10);
+  dist += (wantDist - dist) * ease; aimY += (wantY - aimY) * ease;
+  pivot.rotation.y = rot;
+  camera.position.set(0, aimY + 0.02 * (dist / FULL), dist); camera.lookAt(0, aimY, 0);
+  camera.updateMatrixWorld();
+  const now = performance.now() / 1000, w = stage.clientWidth, h = stage.clientHeight;
+  const glow = 1;
+  for (const m of markers) {
+    const on = m.userData.id === sel, dim = sel && !on;
+    m.scale.setScalar(m.userData.base * (on ? 1.4 : 1));
+    m.material.opacity = dim ? 0.45 : 1; m.material.transparent = true;
+    m.userData.halo.scale.setScalar(m.userData.base * (on ? 3.2 : 2.2) * glow);
+    m.userData.halo.material.opacity = dim ? 0.15 : 0.5;
+  }
+  if (meshes.heart && !still) {
+    // A beat: a quick swell and settle, at the resting heart rate. A breath: a slow rise and fall.
+    const b = (now * (organ("heart").bpm || 60) / 60) % 1, beat = showing === "heart" ? Math.exp(-b * 9) * 0.06 : 0;
+    meshes.heart.scale.setScalar(1 + beat);
+    meshes.lung.scale.setScalar(1 + (showing === "lung" ? (1 - Math.cos((now * (organ("lung").rpm || 14) / 60) * 2 * Math.PI)) * 0.018 : 0));
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+list(); size(); health();
+requestAnimationFrame(frame);
+}
+}
+// The app and the page talk in JSON: the page says it's ready and sends its marks back; the app sends the data.
+const post = (m) => { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m)); } catch (e) {} };
+function readFile(uri, done, failed) {
+  const x = new XMLHttpRequest();
+  x.open("GET", uri); x.responseType = "text";
+  x.onload = () => (x.status === 0 || x.status === 200 ? done(x.responseText) : failed());
+  x.onerror = failed; x.send();
+}
+(function start() {
+  const H = window.HALO || {};
+  const t = H.theme || {};
+  const root = document.documentElement.style;
+  for (const [k, v] of Object.entries({ bg: t.ground, card: t.card, ink: t.ink, sub: t.sub, line: t.line, blue: t.blue })) if (v) root.setProperty(`--${k}`, v);
+  if (H.bottom) root.setProperty("--bottom", `${H.bottom}px`);
+  if (H.fonts) {
+    const css = Object.entries(H.fonts).map(([w, uri]) => `@font-face{font-family:Inter;font-weight:${w};src:url("${uri}")}`).join("");
+    const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+  }
+  const say = (m) => { const l = document.getElementById("load"); if (l) l.textContent = m; };
+  if (!H.three) { say("The figure couldn't load."); return; }
+  readFile(H.three, (src) => {
+    const sc = document.createElement("script"); sc.textContent = src; document.head.appendChild(sc);
+    boot(); post({ type: "ready" });
+  }, () => say("The figure couldn't load."));
+})();
+</script>
+</body>
+</html>
