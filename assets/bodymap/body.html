@@ -58,7 +58,22 @@ body.sheeting #stage{height:min(44vh,380px)}
     <button type="button" data-l="skin" aria-pressed="true">Body</button>
     <button type="button" data-l="xray" aria-pressed="false">X-ray</button>
   </div>
+  <button type="button" class="ghost" id="photoBtn">Shape it from a photo</button>
+  <input type="file" id="photoIn" accept="image/*" hidden>
 </div>
+</section>
+<style>
+#photoBtn{display:block;margin:8px auto 0;min-height:40px;font-size:15px}
+#photoCard{display:none}
+#photoCard.on{display:block}
+#photoCard canvas{display:block;width:100%;height:280px;margin-top:10px;border-radius:12px;background:#0d1412}
+</style>
+<section class="card" id="photoCard" aria-live="polite">
+  <h2 id="photoTitle" style="margin:0;font-size:22px;line-height:28px;font-weight:600">From your photo</h2>
+  <p class="sub" id="photoText"></p>
+  <canvas id="photoCanvas" width="600" height="560"></canvas>
+  <p class="sub">Found on this phone; the photo isn't saved or sent anywhere. Only these proportions are used, until you close the body map.</p>
+  <div class="row"><button class="ghost" id="photoUndo" type="button">Undo</button><button class="primary" id="photoAgain" type="button">Another photo</button></div>
 </section>
 
 <style>
@@ -90,6 +105,7 @@ body.sheeting #stage{height:min(44vh,380px)}
   <p class="sub" id="part"></p>
   <ul class="reads" id="reads"></ul>
   <div id="zoneWrap"><p class="sub">Where in your head?</p><div class="sev zones" id="zones"></div></div>
+  <div id="kindWrap"><p class="sub">What is it?</p><div class="sev zones" id="kinds"></div></div>
   <div id="sevWrap"><p class="sub">How much does it hurt?</p><div class="sev" id="sev"></div></div>
   <div class="row"><button class="ghost" id="cancel" type="button">Cancel</button><button class="primary" id="save" type="button">Log it</button></div>
 </section>
@@ -174,8 +190,23 @@ function fieldAt(x, y, z, gg) {
   }
   return out.map((v) => v / 1000);
 }
-const body = (p) => { if (!curField()) return p; const d = fieldAt(p[0], p[1], p[2]); return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; };
-const canon = (p) => { if (!curField()) return p; let c = p; for (let k = 0; k < 4; k++) { const d = fieldAt(c[0], c[1], c[2]); c = [p[0] - d[0], p[1] - d[1], p[2] - d[2]]; } return c; };
+let photo = null;
+// The reshaping: legs lengthened or shortened below the hips (the rest moves up or down with them), and the body
+// widened or narrowed, by the hips' measure below them, the shoulders' above, blending between, the head kept.
+function photoWarp(p, sx = sex) {
+  if (!photo) return p;
+  const f = photo.per[sx], fac = photo.fac; if (!f) return p;
+  const y = p[1], t = Math.min(1, Math.max(0, (y - f.hipY) / (f.shY - f.hipY)));
+  let k = fac.wh + (fac.ws - fac.wh) * t;
+  if (y > f.shY) { const head = Math.min(1, Math.max(0, (y - f.neckY) / 0.06)); k = 1 + (fac.ws - 1) * (1 - head); }
+  return [p[0] * k, y < f.hipY ? y * fac.fl : y + f.hipY * (fac.fl - 1), p[2]];
+}
+function photoUnwarp(p) {
+  if (!photo) return p;
+  let c = p; for (let i = 0; i < 4; i++) { const w = photoWarp(c); c = [c[0] + (p[0] - w[0]), c[1] + (p[1] - w[1]), c[2]]; } return c;
+}
+const body = (p) => { if (!curField()) return photoWarp(p); const d = fieldAt(p[0], p[1], p[2]); return photoWarp([p[0] + d[0], p[1] + d[1], p[2] + d[2]]); };
+const canon = (q) => { const p = photoUnwarp(q); if (!curField()) return p; let c = p; for (let k = 0; k < 4; k++) { const d = fieldAt(c[0], c[1], c[2]); c = [p[0] - d[0], p[1] - d[1], p[2] - d[2]]; } return c; };
 const organ = (k) => DATA.organs[k] || { title: k, rows: [] };
 // An organ's colour: amber when a reading is outside your range, green when all are in it, grey with none.
 const vStatus = (k) => { const r = organ(k).rows; return r.some((x) => x.off) ? "#ffd60a" : r.some((x) => x.v) ? "#30d158" : "#8e8e93"; };
@@ -539,6 +570,98 @@ function setSex(next) {
   if (ready) setLayer(layer);
 }
 
+// Shape from a photo: the body's joints are found in a full-length photo (MoveNet, run on this phone), and the figure
+// takes its proportions: shoulder and hip width, and leg length, against its height. The photo itself isn't kept.
+let poseReady = null;
+function poseModel() {
+  if (!poseReady) poseReady = (async () => {
+    const H = window.HALO || {};
+    const bin = (uri) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", uri); x.responseType = "arraybuffer"; x.onload = () => (x.status === 0 || x.status === 200 ? ok(x.response) : no(new Error(uri))); x.onerror = () => no(new Error(uri)); x.send(); });
+    await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = H.tf || "tf.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    const j = JSON.parse(await new Promise((ok, no) => readFile(H.movenet || "movenet.json", ok, () => no(new Error("movenet")))));
+    const w = await bin(H.movenetBin || "movenet.bin");
+    return tf.loadGraphModel(tf.io.fromMemory({ modelTopology: j.modelTopology, weightSpecs: j.weightsManifest[0].weights, weightData: w, format: j.format, generatedBy: j.generatedBy, convertedBy: j.convertedBy, signature: j.signature }));
+  })();
+  return poseReady;
+}
+async function findPose(img) {
+  const model = await poseModel();
+  const S = 192, side = Math.max(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d"), w = (img.naturalWidth / side) * S, h = (img.naturalHeight / side) * S, ox = (S - w) / 2, oy = (S - h) / 2;
+  g.fillStyle = "#000"; g.fillRect(0, 0, S, S); g.drawImage(img, ox, oy, w, h);
+  const out = tf.tidy(() => model.predict(tf.browser.fromPixels(c).toInt().expandDims(0)));
+  const k = await out.data(); out.dispose();
+  return Array.from({ length: 17 }, (_, i) => ({ x: ((k[i * 3 + 1] * S - ox) / S) * side, y: ((k[i * 3] * S - oy) / S) * side, s: k[i * 3 + 2] }));
+}
+// The figure's own proportions, read off its joints (before any photo reshaping).
+function figureProps(sx) {
+  const at = (k) => { const p = J0[k], d = fieldAt(p[0], p[1], p[2], FIELDS[sx]); return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; };
+  const sh = [at("l-shoulder"), at("r-shoulder")], hp = [at("l-upper-leg"), at("r-upper-leg")], an = [at("l-ankle"), at("r-ankle")];
+  const shY = (sh[0][1] + sh[1][1]) / 2, hipY = (hp[0][1] + hp[1][1]) / 2, ankY = (an[0][1] + an[1][1]) / 2, span = shY - ankY;
+  return { shY, hipY, neckY: at("neck")[1], sw: Math.abs(sh[0][0] - sh[1][0]) / span, hw: Math.abs(hp[0][0] - hp[1][0]) / span, leg: (hipY - ankY) / span };
+}
+function reshapeAll() {
+  for (const [sx, F] of Object.entries(FIG)) {
+    const geos = [F.skin, F.hair, F.brows, F.lashes, F.eyes];
+    if (F.set) for (const k of ["bone", "organ", "nerve"]) if (F.set.L[k]) geos.push(F.set.L[k].g);
+    for (const g of geos) {
+      const a = g.attributes.position, pos = a.array;
+      if (!g.userData.orig) g.userData.orig = pos.slice();
+      const o = g.userData.orig;
+      for (let i = 0; i < pos.length; i += 3) { const w = photoWarp([o[i], o[i + 1], o[i + 2]], sx); pos[i] = w[0]; pos[i + 1] = w[1]; pos[i + 2] = w[2]; }
+      a.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    }
+    if (!F.L.restOrig) F.L.restOrig = F.L.rest.slice();
+    const r = F.L.rest, o = F.L.restOrig;
+    for (let i = 0; i < r.length; i += 3) { const w = photoWarp([o[i], o[i + 1], o[i + 2]], sx); r[i] = w[0]; r[i + 1] = w[1]; r[i + 2] = w[2]; }
+  }
+  for (const k of Object.keys(J0)) J[k] = body(J0[k]);
+  prepShape(); shape(); drawMarkers();
+}
+function drawPhoto(img, pts) {
+  const c = $("photoCanvas"), g = c.getContext("2d"), W = c.width, Hh = c.height;
+  const s = Math.min(W / img.naturalWidth, Hh / img.naturalHeight), ox = (W - img.naturalWidth * s) / 2, oy = (Hh - img.naturalHeight * s) / 2;
+  g.clearRect(0, 0, W, Hh); g.drawImage(img, ox, oy, img.naturalWidth * s, img.naturalHeight * s);
+  const P = (i) => [ox + pts[i].x * s, oy + pts[i].y * s];
+  g.lineWidth = 4; g.strokeStyle = "rgba(48,209,88,0.9)"; g.fillStyle = "#fff";
+  for (const [a, b] of [[5, 6], [5, 7], [7, 9], [6, 8], [8, 10], [5, 11], [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16]]) {
+    if (pts[a].s < 0.25 || pts[b].s < 0.25) continue;
+    g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke();
+  }
+  for (let i = 0; i < 17; i++) if (pts[i].s >= 0.25) { g.beginPath(); g.arc(...P(i), 5, 0, Math.PI * 2); g.fill(); }
+}
+const pct = (f, more, less) => { const d = Math.round((f - 1) * 100); return d === 0 ? null : `${Math.abs(d)}% ${d > 0 ? more : less}`; };
+$("photoBtn").addEventListener("click", () => $("photoIn").click());
+$("photoAgain").addEventListener("click", () => $("photoIn").click());
+$("photoUndo").addEventListener("click", () => { photo = null; reshapeAll(); $("photoCard").classList.remove("on"); });
+$("photoIn").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
+  const card = $("photoCard"); card.classList.add("on"); $("photoTitle").textContent = "Reading your photo…"; $("photoText").textContent = "";
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    const pts = await findPose(img);
+    drawPhoto(img, pts);
+    const need = [5, 6, 11, 12, 15, 16];
+    if (need.some((i) => pts[i].s < 0.25)) { $("photoTitle").textContent = "Couldn't see a whole body"; $("photoText").textContent = "Try a photo of you standing, head to feet, facing the camera."; return; }
+    const shY = (pts[5].y + pts[6].y) / 2, hipY = (pts[11].y + pts[12].y) / 2, ankY = (pts[15].y + pts[16].y) / 2, span = ankY - shY;
+    const mine = { sw: Math.abs(pts[5].x - pts[6].x) / span, hw: Math.abs(pts[11].x - pts[12].x) / span, leg: (ankY - hipY) / span };
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    // What the body finder reads off each standard figure itself, so a photo of a body shaped like it changes nothing.
+    const BASE = { male: { sw: 0.2484, hw: 0.1425, leg: 0.5793 }, female: { sw: 0.2347, hw: 0.1359, leg: 0.5735 } };
+    const per = { male: figureProps("male"), female: figureProps("female") }, base = BASE[sex];
+    photo = { per, fac: { ws: clamp(mine.sw / base.sw, 0.85, 1.18), wh: clamp(mine.hw / base.hw, 0.85, 1.18), fl: clamp(mine.leg / base.leg, 0.9, 1.1) } };
+    reshapeAll();
+    const bits = [pct(photo.fac.ws, "broader shoulders", "narrower shoulders"), pct(photo.fac.wh, "wider hips", "narrower hips"), pct(photo.fac.fl, "longer legs", "shorter legs")].filter(Boolean);
+    $("photoTitle").textContent = "Shaped from your photo";
+    $("photoText").textContent = bits.length ? `Against the standard figure: ${bits.join(", ")}.` : "Your proportions match the standard figure.";
+  } catch (err) {
+    $("photoTitle").textContent = "Couldn't read that photo";
+    $("photoText").textContent = "The body finder didn't load on this phone.";
+    post({ type: "error", what: "photo", detail: String(err && err.message || err) });
+  } finally { URL.revokeObjectURL(url); }
+});
+
 // Build: the skin fills out around each limb and the trunk as BMI rises; body fat mostly shows at the waist.
 function nearestSeg(p) {
   let best = null;
@@ -793,10 +916,10 @@ function tap(cx, cy) {
   }
   const skinHit = ray.intersectObject(layer === "skin" ? meshes.skin : meshes.xskin, false)[0];
   const isBody = true;
-  // On the skin a tap on the breast (or chest) is that place; elsewhere over the heart or lungs it opens their readings.
+  // In the x-ray a tap on the heart, lungs or brain opens their readings; on the body it is always the place itself.
   const onBreast = layer === "skin" && skinHit && /breast|chest$/.test(regionAt(fig.worldToLocal(skinHit.point.clone())));
-  if (!onBreast) {
-    const org = ray.intersectObjects(layer === "xray" ? [meshes.heart, meshes.lung, meshes.brain] : [meshes.heart, meshes.lung], true)[0];
+  if (layer === "xray") {
+    const org = ray.intersectObjects([meshes.heart, meshes.lung, meshes.brain], true)[0];
     if (org) { openOrgan(org.object.userData.key, skinHit ? fig.worldToLocal(skinHit.point.clone()) : null); return; }
   }
   if (!hit && !at && !skinHit) { $("hint").textContent = "Tap on the body to log pain"; clearTimeout(hint.t); hint.t = setTimeout(hint, 2500); return; }
@@ -824,7 +947,11 @@ function regionAt(p) {
 }
 // One sheet, three uses: logging a new pain, looking at one already there, and an organ's readings.
 let mode = null, viewing = null, organSpot = null, showing = null;
-function sheet({ title, detail, reads = "", sev = false, zones = null, cancel, save, saveClass = "primary" }) {
+// What a pain can be: on the body, the surface (muscles and skin); in the x-ray, what's inside.
+const KINDS = { skin: ["Sore muscle", "Cut or scrape", "Bruise", "Rash or itch"], xray: ["Joint ache", "Cramp", "Nerve pain", "Deep ache"] };
+function sheet({ title, detail, reads = "", sev = false, zones = null, kinds = null, cancel, save, saveClass = "primary" }) {
+  $("kindWrap").style.display = kinds ? "" : "none";
+  if (kinds) $("kinds").innerHTML = kinds.map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === pending.kind}">${k}</button>`).join("");
   $("where").textContent = title;
   $("part").textContent = detail || ""; $("part").style.display = detail ? "" : "none";
   $("reads").innerHTML = reads; $("reads").style.display = reads ? "" : "none";
@@ -838,9 +965,10 @@ function sheet({ title, detail, reads = "", sev = false, zones = null, cancel, s
 }
 function closeSheet() { document.body.classList.remove("sheeting"); if (ghost) preview(null); mode = null; pending = null; viewing = null; showing = null; $("sheet").classList.remove("on"); }
 function logAt(p, title, detail) {
-  pending = { region: title, detail, layer, p: canon(p.toArray()).map((v) => +v.toFixed(3)), sev: 2 }; mode = "log";
+  const kinds = KINDS[layer] || KINDS.skin;
+  pending = { region: title, detail, layer, kind: kinds[0], p: canon(p.toArray()).map((v) => +v.toFixed(3)), sev: 2 }; mode = "log";
   $("sev").innerHTML = SEV.map((s) => `<button type="button" data-n="${s.n}" style="--c:${s.c}" aria-pressed="${s.n === pending.sev}">${s.label}</button>`).join("");
-  sheet({ title, detail, sev: true, cancel: "Cancel", save: "Log it" });
+  sheet({ title, detail, sev: true, kinds, cancel: "Cancel", save: "Log it" });
 }
 // A headache: the head comes up close, and you say where it sits. The tap picks the nearest place to start.
 function logHead(at) {
@@ -883,6 +1011,11 @@ function openOrgan(key, spot) {
   if (key === "brain" && !spot) $("save").textContent = "Log a headache";
   $("save").style.display = spot || key === "brain" ? "" : "none";
 }
+$("kinds").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || !pending) return;
+  pending.kind = b.dataset.k;
+  for (const x of $("kinds").children) x.setAttribute("aria-pressed", x === b);
+});
 $("sev").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || !pending) return;
   pending.sev = Number(b.dataset.n);
@@ -894,7 +1027,8 @@ $("save").addEventListener("click", () => {
   if (mode === "organ") { if (organSpot) { const r = regionAt(organSpot); logAt(organSpot, r, ""); } else if (showing === "brain") { closeSheet(); setLayer("skin"); logHead(body(WHOLE)); } else closeSheet(); return; }
   if (!pending) return;
   const now = new Date();
-  const { detail, ...keep } = pending;
+  const { detail, kind, ...keep } = pending;
+  if (kind) keep.region = `${keep.region} · ${kind.toLowerCase()}`;
   const sys = "";
   if (ghost) preview(null);
   pains = [...pains, { ...keep, id: String(now.getTime()), from: `You, ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${sys ? ` · ${sys}` : ""}` }];
@@ -930,7 +1064,7 @@ $("health").addEventListener("click", (e) => {
   setLayer("skin"); pick(null); openOrgan(r.dataset.organ, null);
 });
 function hint() {
-  $("hint").textContent = layer === "xray" ? "Tap the heart, lungs or brain, or where it hurts" : "Tap where it hurts, or the heart or lungs";
+  $("hint").textContent = layer === "xray" ? "Tap an aching joint, a cramp or nerve pain, or the heart, lungs or brain" : "Tap a sore muscle, a cut or a bruise";
 }
 
 // The figure's numbers and colours from the data: Recovery's glow, the build from BMI and body fat, the organs' tints.
