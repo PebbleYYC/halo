@@ -84,7 +84,7 @@ export default function ActivityScreen() {
         </GlassButton>
       }
       title={vm.name}
-      subtitle={`${dayLabel(vm.day, today)} ${clock(vm.start, timeZone)} to ${clock(vm.end, timeZone)}`}
+      subtitle={`${dayLabel(vm.day, today)} ${clock(vm.start, timeZone)} – ${clock(vm.end, timeZone)}`}
       titleIcon={
         <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: calm.tint.peach, alignItems: "center", justifyContent: "center" }}>
           {React.createElement(Icon, { size: 20, color: calm.tintInk.peach, strokeWidth: 2 })}
