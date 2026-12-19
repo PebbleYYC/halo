@@ -331,12 +331,26 @@ const pivot = new T.Group(); scene.add(pivot);
 const rim = { value: new T.Color("#30d158") };
 
 // A material lit as usual, with a glowing outline (a fresnel rim) in the Recovery colour. "ghost" makes it see-through.
-function rimmed(base, { ghost = 0, rimMix = 0.35, power = 2.5 } = {}) {
+function rimmed(base, { ghost = 0, rimMix = 0.35, power = 2.5, fibres = false } = {}) {
   const m = new T.MeshPhongMaterial(base);
   if (ghost) Object.assign(m, { transparent: true, depthWrite: false, side: T.DoubleSide });
-  m.customProgramCacheKey = () => `rim-${ghost}-${rimMix}-${power}`;
+  m.customProgramCacheKey = () => `rim-${ghost}-${rimMix}-${power}-${fibres}`;
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = rim;
+    // Muscle fibres: fine stripes across the way each muscle runs, fading out where they'd be too fine to see.
+    if (fibres) {
+      s.vertexShader = s.vertexShader.replace("void main() {", "attribute vec3 fib;\nvarying vec3 vFib;\nvarying vec3 vWP;\nvoid main() {")
+        .replace("#include <project_vertex>", "#include <project_vertex>\n  vFib = mat3(modelMatrix) * fib;\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying vec3 vFib;\nvarying vec3 vWP;\nvoid main() {")
+        .replace("#include <color_fragment>", `#include <color_fragment>
+        if (length(vFib) > 0.2) {
+          vec3 fn = normalize(cross(dFdx(vWP), dFdy(vWP)));
+          vec3 across = normalize(cross(normalize(vFib), fn));
+          float st = dot(vWP, across) * 320.0;
+          float fade = clamp(1.0 - fwidth(st) * 1.2, 0.0, 1.0);
+          diffuseColor.rgb *= 1.0 - 0.16 * fade * (0.5 + 0.5 * sin(6.2832 * st));
+        }`);
+    }
     s.fragmentShader = s.fragmentShader
       .replace("void main() {", "uniform vec3 uRim;\nvoid main() {")
       .replace("#include <dithering_fragment>", `
@@ -356,7 +370,7 @@ const fig = new T.Group(); pivot.add(fig);
 // What each system looks like.
 const TINT = {
   skin: () => [0.62, 0.7, 0.73],
-  muscle: (n) => /tendon|aponeuros|retinacul|fascia/i.test(n) ? [0.86, 0.8, 0.74] : [0.66, 0.2, 0.17],
+  muscle: (n) => /tendon|aponeuros|retinacul|fascia/i.test(n) ? [0.86, 0.8, 0.74] : /hand|foot/i.test(n) ? [0.78, 0.5, 0.44] : [0.66, 0.2, 0.17],
   bone: (n) => /cartilage/i.test(n) ? [0.62, 0.8, 0.88] : [0.9, 0.86, 0.76],
   joint: (n) => /disc|pulposus|menisc|labrum|cartilage|symphysis/i.test(n) ? [0.25, 0.62, 0.98] : [0.74, 0.85, 0.9],
   nerve: () => [1.0, 0.82, 0.3],
@@ -372,29 +386,35 @@ const progress = (t) => { const l = $("load"); if (l) l.textContent = t; };
 new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
   .then((text) => { progress("Unpacking the anatomy…"); return JSON.parse(text); })
   .then((d) => {
-    const lo = d.lo, span = d.hi.map((h, i) => h - d.lo[i]);
     const bin = (b64) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
-    for (const [name, l] of Object.entries(d.layers)) {
-      const q = new Uint16Array(bin(l.p)), pos = new Float32Array(q.length);
-      for (let i = 0; i < q.length; i++) pos[i] = lo[i % 3] + (q[i] / 65535) * span[i % 3];
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.BufferAttribute(pos, 3));
-      g.setIndex(new T.BufferAttribute(l.i32 ? new Uint32Array(bin(l.i)) : new Uint16Array(bin(l.i)), 1));
-      g.computeVertexNormals();
-      // Each part gets its own shade, so neighbouring muscles and bones read apart.
-      const base = new Float32Array(l.v * 3), idx = g.index.array;
-      let start = 0;
-      l.ends.forEach((end, pi) => {
-        const n = l.names[pi], kind = (l.kinds && l.kinds[pi]) || name, c = TINT[kind](n), v = 0.88 + hash(n) * 0.24;
-        for (let t = start * 3; t < end * 3; t++) { const k = idx[t] * 3; base[k] = c[0] * v; base[k + 1] = c[1] * v; base[k + 2] = c[2] * v; }
-        start = end;
-      });
-      g.setAttribute("color", new T.BufferAttribute(base.slice(), 3));
-      // Which part each corner belongs to, for picking thin parts a tap only grazes.
-      const owner = new Int32Array(l.v).fill(-1); start = 0;
-      l.ends.forEach((end, pi) => { for (let t = start * 3; t < end * 3; t++) owner[idx[t]] = pi; start = end; });
-      L[name] = { g, base, male: pos.slice(), owner, names: l.names, kinds: l.kinds || l.names.map(() => name), ends: l.ends };
-    }
+    // Each figure has its own inner layers, made for it: muscles, bones, nerves (with the brain), heart and lungs, eyes.
+    const buildLayers = (layers) => {
+      const out = {};
+      for (const [name, l] of Object.entries(layers)) {
+        const lo = l.lo, span = l.hi.map((h, i) => h - lo[i]);
+        const q = new Uint16Array(bin(l.p)), pos = new Float32Array(q.length);
+        for (let i = 0; i < q.length; i++) pos[i] = lo[i % 3] + (q[i] / 65535) * span[i % 3];
+        const g = new T.BufferGeometry();
+        g.setAttribute("position", new T.BufferAttribute(pos, 3));
+        g.setIndex(new T.BufferAttribute(l.i32 ? new Uint32Array(bin(l.i)) : new Uint16Array(bin(l.i)), 1));
+        g.computeVertexNormals();
+        // Each part gets its own shade, so neighbouring muscles and bones read apart.
+        const base = new Float32Array(l.v * 3), idx = g.index.array;
+        let start = 0;
+        l.ends.forEach((end, pi) => {
+          const n = l.names[pi], kind = (l.kinds && l.kinds[pi]) || name, c = TINT[kind](n), v = kind === "muscle" ? 0.97 + hash(n) * 0.06 : 0.88 + hash(n) * 0.24;
+          for (let t = start * 3; t < end * 3; t++) { const k = idx[t] * 3; base[k] = c[0] * v; base[k + 1] = c[1] * v; base[k + 2] = c[2] * v; }
+          start = end;
+        });
+        g.setAttribute("color", new T.BufferAttribute(base.slice(), 3));
+        if (l.f) g.setAttribute("fib", new T.BufferAttribute(new Int8Array(bin(l.f)), 3, true));
+        // Which part each corner belongs to, for picking thin parts a tap only grazes.
+        const owner = new Int32Array(l.v).fill(-1); start = 0;
+        l.ends.forEach((end, pi) => { for (let t = start * 3; t < end * 3; t++) owner[idx[t]] = pi; start = end; });
+        out[name] = { g, base, owner, names: l.names, kinds: l.kinds || l.names.map(() => name), ends: l.ends };
+      }
+      return out;
+    };
     // The figures: skin (tinted by vertex colour where it hurts), hair, eyebrows, eyelashes and eyes.
     const H = window.HALO || {};
     const texture = (file) => { const t = new T.TextureLoader().load(file); t.flipY = false; t.anisotropy = 4; t.colorSpace = T.SRGBColorSpace; return t; };
@@ -431,29 +451,36 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
     meshes.figure = new T.Group(); meshes.figure.add(meshes.skin, meshes.hair, meshes.brows, meshes.lashes, meshes.eyes);
     meshes.skinGhost = new T.Mesh(first.skin, rimmed({ color: 0xffffff, shininess: 30 }, { ghost: 0.4 }));
-    meshes.muscle = new T.Mesh(L.muscle.g, rimmed({ vertexColors: true, shininess: 45, specular: 0x553838 }, { rimMix: 0.3 }));
-    meshes.bone = new T.Mesh(L.bone.g, rimmed({ vertexColors: true, shininess: 18, specular: 0x333333 }, { rimMix: 0.3 }));
-    meshes.nerve = new T.Mesh(L.nerve.g, rimmed({ vertexColors: true, shininess: 40, emissive: 0x2a1c00 }, { rimMix: 0.25 }));
-    meshes.eye = new T.Mesh(L.eye.g, new T.MeshPhongMaterial({ color: 0xeeeeee, shininess: 80 }));
-    // Organs inside the x-ray: the heart beats at your resting heart rate, the lungs breathe at your breathing rate,
-    // and each glows in the colour of how its readings look today.
-    const o = L.organ, heartEnd = o.ends[o.kinds.lastIndexOf("heart")] * 3, brainEnd = L.nerve.ends[L.nerve.kinds.lastIndexOf("brain")] * 3;
-    const organ = (geo, from, to, mat, key) => {
-      const m = new T.Mesh(geo, mat); m.userData.key = key;
-      const box = new T.Box3(), v = new T.Vector3(), idx = geo.index.array, pos = geo.attributes.position.array;
-      for (let i = from; i < to; i += 7) box.expandByPoint(v.fromArray(pos, idx[i] * 3));
-      const c = box.getCenter(new T.Vector3()), g = new T.Group();
-      g.position.copy(c); m.position.copy(c).negate(); g.add(m); g.userData = { key, mesh: m, range: [from, to] };
-      return g;
+    // The inner layers of one figure, as meshes; both figures are built, and only the one showing is in the scene.
+    const buildSet = (Lx) => {
+      const m = {};
+      m.muscle = new T.Mesh(Lx.muscle.g, rimmed({ vertexColors: true, shininess: 22, specular: 0x3a2020 }, { rimMix: 0.25, fibres: !!Lx.muscle.g.attributes.fib }));
+      m.bone = new T.Mesh(Lx.bone.g, rimmed({ vertexColors: true, shininess: 18, specular: 0x333333 }, { rimMix: 0.3 }));
+      m.nerve = new T.Mesh(Lx.nerve.g, rimmed({ vertexColors: true, shininess: 40, emissive: 0x2a1c00 }, { rimMix: 0.25 }));
+      m.eye = new T.Mesh(Lx.eye.g, new T.MeshPhongMaterial({ color: 0xeeeeee, shininess: 80 }));
+      // Organs inside the x-ray: the heart beats at your resting heart rate, the lungs breathe at your breathing rate,
+      // and each glows in the colour of how its readings look today.
+      const o = Lx.organ, heartEnd = o.ends[o.kinds.lastIndexOf("heart")] * 3, brainEnd = Lx.nerve.ends[Lx.nerve.kinds.lastIndexOf("brain")] * 3;
+      const organ = (geo, from, to, mat, key) => {
+        const mm = new T.Mesh(geo, mat); mm.userData.key = key;
+        const box = new T.Box3(), v = new T.Vector3(), idx = geo.index.array, pos = geo.attributes.position.array;
+        for (let i = from; i < to; i += 7) box.expandByPoint(v.fromArray(pos, idx[i] * 3));
+        const c = box.getCenter(new T.Vector3()), g = new T.Group();
+        g.position.copy(c); mm.position.copy(c).negate(); g.add(mm); g.userData = { key, mesh: mm, range: [from, to] };
+        return g;
+      };
+      const ranged = (geo, from, to) => { const g = new T.BufferGeometry(); for (const k of ["position", "normal", "color"]) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.setDrawRange(from, to - from); return g; };
+      const glowMat = (key, extra) => rimmed({ vertexColors: true, shininess: 50, emissive: new T.Color(vStatus(key)).multiplyScalar(0.25), ...extra }, { rimMix: 0.15 });
+      m.heart = organ(ranged(o.g, 0, heartEnd), 0, heartEnd, glowMat("heart"), "heart");
+      m.lung = organ(ranged(o.g, heartEnd, o.g.index.count), heartEnd, o.g.index.count, glowMat("lung", { transparent: true, opacity: 0.5, depthWrite: false }), "lung");
+      m.brain = organ(ranged(Lx.nerve.g, 0, brainEnd), 0, brainEnd, glowMat("brain"), "brain");
+      m.lung.userData.mesh.renderOrder = 2;
+      m.root = new T.Group(); m.root.add(m.heart, m.lung, m.brain, m.muscle, m.bone, m.nerve, m.eye);
+      return m;
     };
-    const ranged = (geo, from, to) => { const g = new T.BufferGeometry(); for (const k of ["position", "normal", "color"]) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.setDrawRange(from, to - from); return g; };
-    const glowMat = (key, extra) => { const m = rimmed({ vertexColors: true, shininess: 50, emissive: new T.Color(vStatus(key)).multiplyScalar(0.25), ...extra }, { rimMix: 0.15 }); return m; };
-    meshes.heart = organ(ranged(o.g, 0, heartEnd), 0, heartEnd, glowMat("heart"), "heart");
-    meshes.lung = organ(ranged(o.g, heartEnd, o.g.index.count), heartEnd, o.g.index.count, glowMat("lung", { transparent: true, opacity: 0.5, depthWrite: false }), "lung");
-    meshes.brain = organ(ranged(L.nerve.g, 0, brainEnd), 0, brainEnd, glowMat("brain"), "brain");
-    meshes.lung.userData.mesh.renderOrder = 2;
     meshes.skin.renderOrder = 3; meshes.skinGhost.renderOrder = 4;
-    fig.add(meshes.heart, meshes.lung, meshes.brain, meshes.figure, meshes.muscle, meshes.bone, meshes.nerve, meshes.eye, meshes.skinGhost);
+    for (const [sx, f] of Object.entries(d.figures || {})) { FIG[sx].L2 = buildLayers(f.layers); FIG[sx].set = buildSet(FIG[sx].L2); FIG[sx].set.root.visible = false; fig.add(FIG[sx].set.root); }
+    fig.add(meshes.figure, meshes.skinGhost);
     const l = $("load"); if (l) l.remove();
     hint();
     ready = true; setSex(DATA.sex === "female" && FIG.female ? "female" : "male"); setLayer(layer); applyData();
@@ -499,15 +526,11 @@ function setSex(next) {
   if (!FIG[next] || next === sex) return;
   sex = next;
   for (const k of Object.keys(J0)) J[k] = body(J0[k]);
-  for (const [name, l] of Object.entries(L)) {
-    if (name === "skin") continue;
-    const pos = l.g.attributes.position.array, dv = FIG[sex].disp[name];
-    // each corner's own move into this figure (bones and organs as solid pieces), or the field where there's none
-    if (dv) for (let i = 0; i < pos.length; i++) pos[i] = l.male[i] + dv[i] / 1000;
-    else for (let i = 0; i < pos.length; i += 3) { const d = fieldAt(l.male[i], l.male[i + 1], l.male[i + 2]); pos[i] = l.male[i] + d[0]; pos[i + 1] = l.male[i + 1] + d[1]; pos[i + 2] = l.male[i + 2] + d[2]; }
-    l.g.attributes.position.needsUpdate = true; l.g.computeVertexNormals(); l.g.computeBoundingSphere();
-  }
-  for (const k of ["heart", "lung", "brain"]) meshes[k].userData.mesh.geometry.computeBoundingSphere();
+  const prev = meshes.muscle && Object.values(FIG).find((f) => f.set && f.set.muscle === meshes.muscle);
+  if (prev) prev.set.root.visible = false;
+  const set = FIG[sex].set; set.root.visible = true;
+  for (const k of ["muscle", "bone", "nerve", "eye", "heart", "lung", "brain"]) meshes[k] = set[k];
+  L = { ...FIG[sex].L2 };
   const F = FIG[sex];
   L.skin = F.L;
   meshes.skin.geometry = meshes.skinGhost.geometry = F.skin;
