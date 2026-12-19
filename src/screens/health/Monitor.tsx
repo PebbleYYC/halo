@@ -5,7 +5,7 @@
 // body measurements. Everything below the hero rises into place once the push lands.
 import * as React from "react";
 import { View } from "react-native";
-import { CircleAlert, ShieldCheck } from "@/ui/icons";
+import { CircleAlert, PersonStanding, ShieldCheck } from "@/ui/icons";
 import { dayHref, useDay } from "@/lib/day";
 import { reasonCopy } from "@/lib/reasons";
 import { getMonitor, metricHref, type MonitorVM } from "@/queries";
@@ -23,7 +23,7 @@ import { CalmCard, Sentence } from "@/screens/detail/calmKit";
 import { HeartRhythm, HeartRhythmSkeleton } from "./HeartRhythm";
 import { MONITOR_INFO } from "./info";
 import { monitorTitles } from "./format";
-import { CardHead } from "./kit";
+import { CardHead, HealthCard } from "./kit";
 import { DetailScreen, ErrorState, useDaySwitcher, usePush } from "./shells";
 import { Rows, statIcon } from "./view";
 import { VitalTiles, VitalTilesSkeleton } from "./VitalTiles";
@@ -152,6 +152,12 @@ function Measurements({ rows, open }: { rows: MonitorVM["measurements"] | undefi
   );
 }
 
+/** The way into the Body map: the body in 3D, where it hurts, and these vitals on the heart, lungs and brain. */
+function BodyMapCard({ onPress }: { onPress: () => void }) {
+  const context = "See where it hurts in 3D, with last night’s vitals on your heart, lungs and brain";
+  return <HealthCard tint="sand" icon={PersonStanding} title="Body map" context={context} onPress={onPress} accessibilityLabel={`Body map. ${context}`} />;
+}
+
 export default function MonitorScreen() {
   const { d, today } = useDay();
   const { data, error } = useQuery((ctx) => getMonitor(d, ctx), [d], `monitor:${d}`);
@@ -181,6 +187,7 @@ export default function MonitorScreen() {
         <View style={{ gap: 20, marginTop: 6 }}>
           {vm ? <HeartRhythm rhythm={vm.heartRhythm} /> : <HeartRhythmSkeleton />}
           <Measurements rows={vm?.measurements} open={(key) => push(dayHref(metricHref(key), d, today))} />
+          <BodyMapCard onPress={() => push(dayHref("/health/body", d, today))} />
         </View>
       }
     />
