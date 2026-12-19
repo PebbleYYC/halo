@@ -416,7 +416,8 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
       skin.setAttribute("color", new T.BufferAttribute(white.slice(), 3));
       const t = (k) => texture((H.textures || {})[`${k}-${sx}`] || `${k}-${sx}.${k === "skin" ? "jpg" : "png"}`);
       FIG[sx] = { skin, hair: part(f.hair), brows: part(f.brows), lashes: part(f.lashes), eyes: part(f.eyes), tex: { skin: t("skin"), hair: t("hair"), brows: t("brows"), lashes: t("lashes") },
-        L: { g: skin, base: white, rest: skin.attributes.position.array.slice() } };
+        L: { g: skin, base: white, rest: skin.attributes.position.array.slice() },
+        disp: Object.fromEntries(Object.entries(f.disp || {}).map(([k, v]) => [k, new Int16Array(bin(v))])) };
     }
     for (const [sx, f] of Object.entries(d.fields || {})) FIELDS[sx] = { ...f, d: new Int16Array(bin(f.d)) };
     const first = FIG.male || Object.values(FIG)[0];
@@ -493,25 +494,6 @@ function xray(on) {
   for (const k of ["heart", "lung", "brain"]) meshes[k].visible = on;
 }
 
-// The reference muscles are a man's: on the female figure each is drawn in toward its limb's (or the trunk's) axis.
-const SLIM = { head: 1, neck: 0.93, chest: 0.94, belly: 0.97, hip: 0.95, limb: 0.86, hand: 0.95 };
-function slimMuscles(pos) {
-  const segs = SEGS.map((sg) => ({ a: J[sg[0]], b: J[sg[1]], f: SLIM[sg[6]] }));
-  for (let i = 0; i < pos.length; i += 3) {
-    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
-    let best = 1e9, qx = 0, qy = 0, qz = 0, f = 1;
-    for (const sg of segs) {
-      const ax = sg.b[0] - sg.a[0], ay = sg.b[1] - sg.a[1], az = sg.b[2] - sg.a[2];
-      let t = ((x - sg.a[0]) * ax + (y - sg.a[1]) * ay + (z - sg.a[2]) * az) / (ax * ax + ay * ay + az * az);
-      t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const px = sg.a[0] + ax * t, py = sg.a[1] + ay * t, pz = sg.a[2] + az * t;
-      const d = (x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2;
-      if (d < best) { best = d; qx = px; qy = py; qz = pz; f = sg.f; }
-    }
-    pos[i] = qx + (x - qx) * f; pos[i + 1] = qy + (y - qy) * f; pos[i + 2] = qz + (z - qz) * f;
-  }
-}
-
 // Switching figure: each layer's corners moved by the field (the skin has its own shape), the joints with them.
 function setSex(next) {
   if (!FIG[next] || next === sex) return;
@@ -519,9 +501,10 @@ function setSex(next) {
   for (const k of Object.keys(J0)) J[k] = body(J0[k]);
   for (const [name, l] of Object.entries(L)) {
     if (name === "skin") continue;
-    const pos = l.g.attributes.position.array;
-    for (let i = 0; i < pos.length; i += 3) { const d = fieldAt(l.male[i], l.male[i + 1], l.male[i + 2]); pos[i] = l.male[i] + d[0]; pos[i + 1] = l.male[i + 1] + d[1]; pos[i + 2] = l.male[i + 2] + d[2]; }
-    if (sex === "female" && name === "muscle") slimMuscles(pos);
+    const pos = l.g.attributes.position.array, dv = FIG[sex].disp[name];
+    // each corner's own move into this figure (bones and organs as solid pieces), or the field where there's none
+    if (dv) for (let i = 0; i < pos.length; i++) pos[i] = l.male[i] + dv[i] / 1000;
+    else for (let i = 0; i < pos.length; i += 3) { const d = fieldAt(l.male[i], l.male[i + 1], l.male[i + 2]); pos[i] = l.male[i] + d[0]; pos[i + 1] = l.male[i + 1] + d[1]; pos[i + 2] = l.male[i + 2] + d[2]; }
     l.g.attributes.position.needsUpdate = true; l.g.computeVertexNormals(); l.g.computeBoundingSphere();
   }
   for (const k of ["heart", "lung", "brain"]) meshes[k].userData.mesh.geometry.computeBoundingSphere();
@@ -550,21 +533,36 @@ function nearestSeg(p) {
 }
 const A = new T.Vector3(), B = new T.Vector3(), AB = new T.Vector3(), AP = new T.Vector3(), Q = new T.Vector3();
 function prepShape() {
+  // Each skin point fills out from the axis of the segments it sits by, blended softly between neighbours (a hard
+  // nearest-segment choice leaves a saw-tooth where two meet, like between the thighs).
   const pos = L.skin.rest, n = pos.length / 3;
-  const axis = new Float32Array(n * 3), kind = new Uint8Array(n), P = new T.Vector3();
   const KINDS = ["head", "neck", "chest", "belly", "hip", "limb", "hand"];
+  const axis = new Float32Array(n * 3), kw = new Float32Array(n * 7), P = new T.Vector3();
+  const segs = SEGS.map((s) => ({ a: new T.Vector3().fromArray(J[s[0]]), b: new T.Vector3().fromArray(J[s[1]]), k: KINDS.indexOf(s[6]) }));
+  const ds = new Float32Array(segs.length), qs = segs.map(() => new T.Vector3());
   for (let i = 0; i < n; i++) {
     P.fromArray(pos, i * 3);
-    const b = nearestSeg(P);
-    b.q.toArray(axis, i * 3); kind[i] = KINDS.indexOf(b.s[6]);
+    let dmin = 1e9;
+    segs.forEach((sg, j) => {
+      AB.subVectors(sg.b, sg.a); AP.subVectors(P, sg.a);
+      const t = Math.min(1, Math.max(0, AP.dot(AB) / AB.lengthSq()));
+      qs[j].copy(sg.a).addScaledVector(AB, t); ds[j] = qs[j].distanceTo(P); dmin = Math.min(dmin, ds[j]);
+    });
+    let wsum = 0, ax = 0, ay = 0, az = 0;
+    segs.forEach((sg, j) => {
+      const w = Math.exp(-(ds[j] - dmin) / 0.025); if (w < 1e-3) return;
+      wsum += w; ax += qs[j].x * w; ay += qs[j].y * w; az += qs[j].z * w; kw[i * 7 + sg.k] += w;
+    });
+    axis[i * 3] = ax / wsum; axis[i * 3 + 1] = ay / wsum; axis[i * 3 + 2] = az / wsum;
+    for (let k = 0; k < 7; k++) kw[i * 7 + k] /= wsum;
   }
-  skinShape = { rest: pos.slice(), axis, kind };
+  skinShape = { rest: pos.slice(), axis, kw };
 }
 let bmi = 23, fat = 20;
 const FAT0 = () => (sex === "female" ? 28 : 20);
 function shape() {
   if (!skinShape) return;
-  const { rest, axis, kind } = skinShape, pos = L.skin.g.attributes.position.array;
+  const { rest, axis, kw } = skinShape, pos = L.skin.g.attributes.position.array;
   // Body fat is read against a typical level for the figure: about 20% for a man, 28% for a woman.
   const b = bmi - 23, f = fat - FAT0();
   // The female figure keeps her waist (an hourglass) until BMI reaches 28 or body fat 32%; past that it fills out.
@@ -572,8 +570,10 @@ function shape() {
   //            head   neck   chest  belly  hip    limb   hand
   const per = [0.004, 0.012, 0.022, 0.03, 0.026, 0.02, 0.006];
   const fatW = [0, 0, 0.002, 0.008, 0.005, 0.002, 0];
-  for (let i = 0; i < kind.length; i++) {
-    const k = Math.min(1.5, Math.max(0.9, 1 + (kind[i] === 3 ? bw : b) * per[kind[i]] + (kind[i] === 3 ? fw : f) * fatW[kind[i]]));
+  const grow = per.map((p, k) => (k === 3 ? bw : b) * p + (k === 3 ? fw : f) * fatW[k]);
+  for (let i = 0; i < rest.length / 3; i++) {
+    let g = 0; for (let k = 0; k < 7; k++) g += kw[i * 7 + k] * grow[k];
+    const k = Math.min(1.5, Math.max(0.9, 1 + g));
     for (let c = 0; c < 3; c++) { const j = i * 3 + c; pos[j] = axis[j] + (rest[j] - axis[j]) * (c === 1 ? 1 : k); }
   }
   L.skin.g.attributes.position.needsUpdate = true;
