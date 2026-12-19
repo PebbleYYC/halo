@@ -437,19 +437,39 @@ function setLayer(l) {
 }
 $("layers").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setLayer(b.dataset.l); });
 
+// The reference muscles are a man's: on the female figure each is drawn in toward its limb's (or the trunk's) axis.
+const SLIM = { head: 1, neck: 0.93, chest: 0.94, belly: 0.97, hip: 0.95, limb: 0.86, hand: 0.95 };
+function slimMuscles(pos) {
+  const segs = SEGS.map((sg) => ({ a: J[sg[0]], b: J[sg[1]], f: SLIM[sg[6]] }));
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    let best = 1e9, qx = 0, qy = 0, qz = 0, f = 1;
+    for (const sg of segs) {
+      const ax = sg.b[0] - sg.a[0], ay = sg.b[1] - sg.a[1], az = sg.b[2] - sg.a[2];
+      let t = ((x - sg.a[0]) * ax + (y - sg.a[1]) * ay + (z - sg.a[2]) * az) / (ax * ax + ay * ay + az * az);
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = sg.a[0] + ax * t, py = sg.a[1] + ay * t, pz = sg.a[2] + az * t;
+      const d = (x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2;
+      if (d < best) { best = d; qx = px; qy = py; qz = pz; f = sg.f; }
+    }
+    pos[i] = qx + (x - qx) * f; pos[i + 1] = qy + (y - qy) * f; pos[i + 2] = qz + (z - qz) * f;
+  }
+}
+
 // Switching figure: each layer's corners moved by the field (the skin has its own shape), the joints with them.
 function setSex(next) {
   if (next === "female" && (!FIELD || !L.skin.female)) return;
   sex = next;
+  for (const k of Object.keys(J0)) J[k] = body(J0[k]);
   for (const [name, l] of Object.entries(L)) {
     const pos = l.g.attributes.position.array;
     if (sex === "female" && name === "skin") pos.set(l.female);
     else if (sex === "female") for (let i = 0; i < pos.length; i += 3) { const d = fieldAt(l.male[i], l.male[i + 1], l.male[i + 2]); pos[i] = l.male[i] + d[0]; pos[i + 1] = l.male[i + 1] + d[1]; pos[i + 2] = l.male[i + 2] + d[2]; }
     else pos.set(l.male);
+    if (sex === "female" && name === "muscle") slimMuscles(pos);
     l.g.attributes.position.needsUpdate = true; l.g.computeVertexNormals(); l.g.computeBoundingSphere();
   }
   for (const k of ["heart", "lung", "brain"]) meshes[k].userData.mesh.geometry.computeBoundingSphere();
-  for (const k of Object.keys(J0)) J[k] = body(J0[k]);
   MID = sex === "female" ? 0.79 : 0.86;
   if (wantDist >= FULL - 0.01) zoomTo(FULL);
   prepShape(); shape(); drawMarkers();
