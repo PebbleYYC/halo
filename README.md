@@ -53,7 +53,7 @@ In the light and dark themes. Names, photos and personal details are removed.
 - **Coach patterns and memory**: the AI finds correlations in your nights, workouts and journal on its own, and remembers what you tell it, on the phone.
 - **Energy balance**: whether today is heading for a deficit, maintenance or a surplus.
 - **Headache risk**: weather pressure, humidity and temperature swings alongside your sleep, Recovery, stress and alcohol.
-- **Body map**: your body in 3D under Health Monitor. Switch between skin, muscles, bones and joints, and nerves; tap where it hurts (a headache by where it sits); Journal symptoms appear on their own; last night's vitals sit on the heart, lungs and brain. Marks stay on the phone.
+- **Body map**: your body in 3D under Health Monitor. Switch between skin, muscles, bones and joints, and nerves; tap where it hurts (a headache by where it sits); Journal symptoms appear on their own; last night's vitals sit on the heart, lungs and brain. A male or female figure, from your profile. Marks stay on the phone.
 - **Google Health supplement**: blood oxygen and second-by-second heart rate from Google where Health Connect misses them.
 - **Today follows waking**: after midnight, Today stays on the day you're still up in until your night's sleep syncs or 05:00, whichever comes first.
 - **Background sync** that keeps up with Health Connect, and recorded workouts that count without journaling.
@@ -141,6 +141,7 @@ Halo stands on the work of others.
 - **[BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html)**, © The Database Center for Life Science, under CC BY 4.0, by way of [ashemag/human-atlas](https://github.com/ashemag/human-atlas). The Body map's skin, muscles, bones, heart and brain, simplified.
 - **[Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy)**, under CC BY-SA 4.0. The Body map's joints, nerves and lungs, fitted to the BodyParts3D skeleton; `assets/bodymap/anatomy.bmd` is shared under the same license.
 - **[three.js](https://threejs.org/)**, under the MIT license. Draws the Body map.
+- **[MakeHuman](https://github.com/makehumancommunity/makehuman)**, whose base body and targets are CC0. The female Body map: its proportions and skin come from MakeHuman's male-to-female shape.
 
 - **[Pulse](https://github.com/adityaongit/pulse)** by **Aditya Jindal** ([@adityaongit](https://github.com/adityaongit)). Halo began as an Android port of Pulse, a personal recovery, strain and sleep web app for the Fitbit Air. Its screens, daily pipeline, view models, many of its scores (stress, Health Monitor, baselines, the recovery forecast, journal impact, reports) and much of its explanatory text come from Pulse.
 - **[noop](https://github.com/ryanbr/noop)** by **NoopApp**. Pulse's recovery, strain, sleep and readiness scoring, which Halo kept in large part (`src/core/scoring/`), is ported from noop's analytics engine.

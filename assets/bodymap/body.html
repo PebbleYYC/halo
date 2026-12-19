@@ -156,6 +156,24 @@ let DATA = { recovery: null, bmi: null, fat: null, organs: {}, skin: null, journ
 let STATE = { mine: [], hidden: [], where: {} };
 let pains = [];
 const WHOLE = [0, 1.7, 0.05];
+// Which figure: the reference body is male; the female one is the same anatomy moved by a smooth field (from
+// MakeHuman's male-to-female shape), with its own skin. Marks, joints and places are kept on the reference body and
+// carried onto whichever figure shows (body), and a tap on the figure is carried back (canon).
+let sex = "male", FIELD = null;
+function fieldAt(x, y, z) {
+  const g = FIELD; if (!g) return [0, 0, 0];
+  const f = [(x - g.lo[0]) / g.step, (y - g.lo[1]) / g.step, (z - g.lo[2]) / g.step];
+  const i = f.map((v, k) => Math.min(g.n[k] - 2, Math.max(0, Math.floor(v)))), t = f.map((v, k) => Math.min(1, Math.max(0, v - i[k])));
+  const out = [0, 0, 0];
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) {
+    const w = (a ? t[0] : 1 - t[0]) * (b ? t[1] : 1 - t[1]) * (c ? t[2] : 1 - t[2]);
+    const o = (((i[0] + a) * g.n[1] + i[1] + b) * g.n[2] + i[2] + c) * 3;
+    out[0] += g.d[o] * w; out[1] += g.d[o + 1] * w; out[2] += g.d[o + 2] * w;
+  }
+  return out.map((v) => v / 1000);
+}
+const body = (p) => { if (sex !== "female") return p; const d = fieldAt(p[0], p[1], p[2]); return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; };
+const canon = (p) => { if (sex !== "female") return p; let c = p; for (let k = 0; k < 4; k++) { const d = fieldAt(c[0], c[1], c[2]); c = [p[0] - d[0], p[1] - d[1], p[2] - d[2]]; } return c; };
 const organ = (k) => DATA.organs[k] || { title: k, rows: [] };
 // An organ's colour: amber when a reading is outside your range, green when all are in it, grey with none.
 const vStatus = (k) => { const r = organ(k).rows; return r.some((x) => x.off) ? "#ffd60a" : r.some((x) => x.v) ? "#30d158" : "#8e8e93"; };
@@ -186,6 +204,7 @@ for (const [s, k] of [["l", 1], ["r", -1]]) {
     [`${s}-ankle`]: [k * 0.075, 0.075, -0.03], [`${s}-foot-2`]: [k * 0.085, 0.015, 0.16],
   });
 }
+const J0 = JSON.parse(JSON.stringify(J));
 // The stretches between joints, what each is called front and back, and how much it fills out with weight.
 // [from, to, front, back, start, end, kind]
 const SEGS = [
@@ -364,7 +383,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
       // Which part each corner belongs to, for picking thin parts a tap only grazes.
       const owner = new Int32Array(l.v).fill(-1); start = 0;
       l.ends.forEach((end, pi) => { for (let t = start * 3; t < end * 3; t++) owner[idx[t]] = pi; start = end; });
-      L[name] = { g, base, owner, names: l.names, kinds: l.kinds || l.names.map(() => name), ends: l.ends };
+      L[name] = { g, base, male: pos.slice(), owner, names: l.names, kinds: l.kinds || l.names.map(() => name), ends: l.ends };
     }
     meshes.skin = new T.Mesh(L.skin.g, rimmed({ vertexColors: true, shininess: 30 }, { ghost: 1 }));
     meshes.skinGhost = new T.Mesh(L.skin.g, rimmed({ color: 0xffffff, shininess: 30 }, { ghost: 0.4 }));
@@ -393,6 +412,12 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     meshes.lung.userData.mesh.renderOrder = 2;
     meshes.skin.renderOrder = 3; meshes.skinGhost.renderOrder = 4; meshes.wire.renderOrder = 5; meshes.xbone.renderOrder = 2;
     fig.add(meshes.xbone, meshes.heart, meshes.lung, meshes.brain, meshes.skin, meshes.wire, meshes.muscle, meshes.bone, meshes.nerve, meshes.eye, meshes.skinGhost);
+    if (d.female) {
+      const q = new Uint16Array(bin(d.female.skin)), fs = new Float32Array(q.length);
+      for (let i = 0; i < q.length; i++) fs[i] = lo[i % 3] + (q[i] / 65535) * span[i % 3];
+      L.skin.female = fs;
+      FIELD = { ...d.female.grid, d: new Int16Array(bin(d.female.grid.d)) };
+    }
     prepShape();
     const l = $("load"); if (l) l.remove();
     hint();
@@ -410,6 +435,24 @@ function setLayer(l) {
   heat(); hint();
 }
 $("layers").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setLayer(b.dataset.l); });
+
+// Switching figure: each layer's corners moved by the field (the skin has its own shape), the joints with them.
+function setSex(next) {
+  if (next === "female" && (!FIELD || !L.skin.female)) return;
+  sex = next;
+  for (const [name, l] of Object.entries(L)) {
+    const pos = l.g.attributes.position.array;
+    if (sex === "female" && name === "skin") pos.set(l.female);
+    else if (sex === "female") for (let i = 0; i < pos.length; i += 3) { const d = fieldAt(l.male[i], l.male[i + 1], l.male[i + 2]); pos[i] = l.male[i] + d[0]; pos[i + 1] = l.male[i + 1] + d[1]; pos[i + 2] = l.male[i + 2] + d[2]; }
+    else pos.set(l.male);
+    l.g.attributes.position.needsUpdate = true; l.g.computeVertexNormals(); l.g.computeBoundingSphere();
+  }
+  for (const k of ["heart", "lung", "brain"]) meshes[k].userData.mesh.geometry.computeBoundingSphere();
+  for (const k of Object.keys(J0)) J[k] = body(J0[k]);
+  MID = sex === "female" ? 0.79 : 0.86;
+  if (wantDist >= FULL - 0.01) zoomTo(FULL);
+  prepShape(); shape(); drawMarkers();
+}
 
 // Build: the skin fills out around each limb and the trunk as BMI rises; body fat mostly shows at the waist.
 function nearestSeg(p) {
@@ -467,7 +510,7 @@ function heat() {
   const l = L[layer]; if (!l) return;
   const col = l.g.attributes.color.array, pos = l.g.attributes.position.array, base = l.base;
   col.set(base);
-  const spots = pains.filter((p) => Array.isArray(p.p)).map((p) => ({ v: p.p, r: p.head && (!p.where || p.where === "Whole head") ? 0.11 : p.head ? 0.04 + p.sev * 0.008 : 0.045 + p.sev * 0.02, c: new T.Color(SEV[p.sev - 1].c) }));
+  const spots = pains.filter((p) => Array.isArray(p.p)).map((p) => ({ v: body(p.p), r: p.head && (!p.where || p.where === "Whole head") ? 0.11 : p.head ? 0.04 + p.sev * 0.008 : 0.045 + p.sev * 0.02, c: new T.Color(SEV[p.sev - 1].c) }));
   if (spots.length) for (let i = 0; i < pos.length; i += 3) {
     for (const s of spots) {
       const dx = pos[i] - s.v[0], dy = pos[i + 1] - s.v[1], dz = pos[i + 2] - s.v[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -499,7 +542,8 @@ const TEX = { dot: dotTex(false), ring: dotTex(true) };
 const markers = [];
 let sel = null;
 function drawMarkers() {
-  for (const m of markers.splice(0)) m.parent && m.parent.remove(m);
+  // Each dot has its halo beside it in the figure: both go.
+  for (const m of markers.splice(0)) { if (m.parent) m.parent.remove(m); const h = m.userData.halo; if (h && h.parent) h.parent.remove(h); }
   if (!ready) return;
   for (const p of pains) {
     if (!Array.isArray(p.p)) continue;
@@ -507,7 +551,7 @@ function drawMarkers() {
     const m = new T.Sprite(new T.SpriteMaterial({ map: p.auto ? TEX.ring : TEX.dot, color: c, depthTest: false, sizeAttenuation: false }));
     const halo = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color: c, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true }));
     m.renderOrder = 10; halo.renderOrder = 9;
-    m.position.fromArray(p.p); halo.position.fromArray(p.p);
+    const at = body(p.p); m.position.fromArray(at); halo.position.fromArray(at);
     m.userData = { id: p.id, halo, base: 0.016 + p.sev * 0.003 };
     fig.add(halo, m); markers.push(m);
   }
@@ -532,14 +576,16 @@ function pick(id, turn) {
 }
 
 // Turn to face a spot and come in close: right up to the head for a headache, nearer for anywhere else.
-function focusOn(at, head) {
+function focusOn(spot, head) {
+  const at = body(spot);
   const a = -Math.atan2(at[0], at[2]);
   target = a + Math.round((rot - a) / (2 * Math.PI)) * 2 * Math.PI; auto = false;
-  if (head) zoomTo(0.95, 1.645); else zoomTo(Math.min(wantDist, FULL * 0.5), at[1]);
+  if (head) zoomTo(0.95, body([0, 1.645, 0])[1]); else zoomTo(Math.min(wantDist, FULL * 0.5), at[1]);
 }
 
 // Camera: a drag spins the figure (and pans up and down once zoomed in); two fingers pinch to zoom; a wheel zooms too.
-const FOV = 28, FULL = 4.0, CLOSE = 0.8, MID = 0.86;
+const FOV = 28, FULL = 4.0, CLOSE = 0.8;
+let MID = 0.86;
 let rot = 0.4, vel = 0, auto = true, target = null, spun = 0;
 let dist = FULL, aimY = MID, wantDist = FULL, wantY = MID;
 const pts = new Map();
@@ -653,7 +699,7 @@ function tap(cx, cy) {
   if (start && best.t < start[0]) region = start[1];
   if (endAt && best.t > endAt[0]) region = endAt[1];
   const area = region.charAt(0).toLowerCase() + region.slice(1);
-  if ((layer === "skin" && (kind === "head" || (kind === "neck" && p.y > 1.575))) || (pi >= 0 && L[layer].kinds[pi] === "brain")) { logHead(p.toArray()); return; }
+  if ((layer === "skin" && (kind === "head" || (kind === "neck" && p.y > (J.neck[1] + J.head[1]) / 2 + 0.015))) || (pi >= 0 && L[layer].kinds[pi] === "brain")) { logHead(p.toArray()); return; }
   const d = pi >= 0 ? describe(L[layer].kinds[pi], L[layer].names[pi], p.toArray(), area) : { title: region, detail: layer === "skin" ? "" : "Nothing from this system right here, so this is the spot on the body." };
   logAt(p, d.title, d.detail);
 }
@@ -684,13 +730,13 @@ function sheet({ title, detail, reads = "", sev = false, zones = null, cancel, s
 }
 function closeSheet() { document.body.classList.remove("sheeting"); if (ghost) preview(null); mode = null; pending = null; viewing = null; showing = null; $("sheet").classList.remove("on"); }
 function logAt(p, title, detail) {
-  pending = { region: title, detail, layer, p: p.toArray().map((v) => +v.toFixed(3)), sev: 2 }; mode = "log";
+  pending = { region: title, detail, layer, p: canon(p.toArray()).map((v) => +v.toFixed(3)), sev: 2 }; mode = "log";
   $("sev").innerHTML = SEV.map((s) => `<button type="button" data-n="${s.n}" style="--c:${s.c}" aria-pressed="${s.n === pending.sev}">${s.label}</button>`).join("");
   sheet({ title, detail, sev: true, cancel: "Cancel", save: "Log it" });
 }
 // A headache: the head comes up close, and you say where it sits. The tap picks the nearest place to start.
 function logHead(at) {
-  const z = headZone(at);
+  const z = headZone(canon(at));
   pending = { region: "Headache", where: z.k, head: true, layer, p: z.p, sev: 2 }; mode = "log";
   $("sev").innerHTML = SEV.map((s) => `<button type="button" data-n="${s.n}" style="--c:${s.c}" aria-pressed="${s.n === pending.sev}">${s.label}</button>`).join("");
   sheet({ title: "Headache", detail: z.k, zones: z.k, sev: true, cancel: "Cancel", save: "Log it" });
@@ -700,7 +746,7 @@ function logHead(at) {
 let ghost = null;
 function preview(at) {
   if (!ghost) { ghost = new T.Sprite(new T.SpriteMaterial({ map: TEX.dot, color: "#ffffff", depthTest: false, sizeAttenuation: false, transparent: true, opacity: 0.9 })); ghost.renderOrder = 11; ghost.scale.setScalar(0.022); fig.add(ghost); }
-  ghost.visible = !!at; if (at) ghost.position.fromArray(at);
+  ghost.visible = !!at; if (at) ghost.position.fromArray(body(at));
 }
 function openPain(id) {
   const p = pains.find((x) => x.id === id); if (!p) return;
@@ -736,7 +782,7 @@ $("sev").addEventListener("click", (e) => {
 $("cancel").addEventListener("click", () => { closeSheet(); pick(null); });
 $("save").addEventListener("click", () => {
   if (mode === "pain") { const id = viewing; closeSheet(); forget(id); return; }
-  if (mode === "organ") { if (organSpot) { const r = regionAt(organSpot); logAt(organSpot, r, ""); } else if (showing === "brain") { closeSheet(); setLayer("skin"); logHead([0, 1.7, 0.05]); } else closeSheet(); return; }
+  if (mode === "organ") { if (organSpot) { const r = regionAt(organSpot); logAt(organSpot, r, ""); } else if (showing === "brain") { closeSheet(); setLayer("skin"); logHead(body(WHOLE)); } else closeSheet(); return; }
   if (!pending) return;
   const now = new Date();
   const { detail, ...keep } = pending;
@@ -781,6 +827,7 @@ function hint() {
 // The figure's numbers and colours from the data: Recovery's glow, the build from BMI and body fat, the organs' tints.
 let shapeTimer = 0;
 function applyData() {
+  if (ready && DATA.sex && DATA.sex !== sex) setSex(DATA.sex);
   bmi = DATA.bmi != null ? DATA.bmi : 23; fat = DATA.fat != null ? DATA.fat : 20;
   const show = (id, box, text) => { $(box).hidden = text == null; if (text != null) $(id).textContent = text; };
   show("bmiTop", "bmiBox", DATA.bmi != null ? DATA.bmi.toFixed(1) : null);

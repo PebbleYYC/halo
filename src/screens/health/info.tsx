@@ -67,7 +67,7 @@ export const BODY_MAP_INFO: InfoContent = {
   title: "About the Body map",
   body: (
     <Body>
-      The Body map shows your body in 3D. Switch between skin, muscles, bones and joints, and nerves, and tap where it hurts to mark it; your marks stay on this phone. Headaches, back pain and other symptoms you log in the Journal show on the figure for three days. The heart, lungs and brain carry last night’s readings against your own range, the glow is today’s Recovery, and the figure’s build follows your BMI and body fat. Anatomy from BodyParts3D, © The Database Center for Life Science (CC BY 4.0), and Z-Anatomy (CC BY-SA 4.0). The figure is an adult male reference body. Halo is not a medical device; if something hurts badly or doesn’t go away, see a doctor.
+      The Body map shows your body in 3D. Switch between skin, muscles, bones and joints, and nerves, and tap where it hurts to mark it; your marks stay on this phone. Headaches, back pain and other symptoms you log in the Journal show on the figure for three days. The heart, lungs and brain carry last night’s readings against your own range, the glow is today’s Recovery, and the figure’s build follows your BMI and body fat. Anatomy from BodyParts3D, © The Database Center for Life Science (CC BY 4.0), and Z-Anatomy (CC BY-SA 4.0). The figure follows the sex in your profile: the anatomy is an adult male reference body, and the female figure is the same anatomy reshaped to a woman’s proportions (from MakeHuman, CC0), with a female skin. Halo is not a medical device; if something hurts badly or doesn’t go away, see a doctor.
     </Body>
   ),
 };
