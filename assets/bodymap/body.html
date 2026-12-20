@@ -174,7 +174,7 @@ const WHOLE = [0, 1.7, 0.05];
 // Z-Anatomy's, built on BodyParts3D's male body (the reference) and carried into each figure by a smooth field.
 // Marks, joints and places are kept on the reference body and carried onto the figure showing (body); a tap on the
 // figure is carried back (canon).
-let ready = false, sex = "", FIELDS = {}, XFIELDS = {}, FIG = {}, layer = "skin";
+let ready = false, lookNow = null, sex = "", FIELDS = {}, XFIELDS = {}, FIG = {}, layer = "skin";
 // The x-ray is the original reference body (and, for a woman, that body reshaped by its own field); the body view is
 // the realistic figure. Marks and joints are carried onto whichever is showing.
 const curField = () => FIELDS[sex];
@@ -191,42 +191,18 @@ function fieldAt(x, y, z, gg) {
   return out.map((v) => v / 1000);
 }
 let photo = null;
-// Your look, from a photo: each part of the body widened or narrowed by its own measure (shoulders, chest, waist,
-// hips, thighs, knees, calves), the legs lengthened or shortened, and the arms carried with the shoulders. Limbs
-// thicken round their own axis; the head keeps its size. Points are split softly between arms, trunk and legs.
-const lerpK = (pts, y) => { if (y <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]) { const [y0, k0] = pts[i - 1], [y1, k1] = pts[i]; const t = (y - y0) / (y1 - y0); return k0 + (k1 - k0) * t * t * (3 - 2 * t); } return pts[pts.length - 1][1]; };
-function segDist(p, a, b) { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]]; const t = Math.min(1, Math.max(0, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2))); const q = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]; return { d: Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), q }; }
+// Your look, from a photo: MakeHuman's own body measurements (shoulders, bust, waist, hips, thighs, calves, upper
+// arms, leg length, weight and muscle) mixed in, so the figure stays a plausible human body. The skin, hair, brows,
+// lashes and eyes move by those shapes exactly; everything inside (bones, organs, marks) follows a smoothed field of the
+// skin's movement, so it stays inside. photo = { per: { [sex]: { field, dy } } }.
 function photoWarp(p, sx = sex) {
-  if (!photo) return p;
-  const r = photo.per[sx], k = photo.fac; if (!r) return p;
-  const [x, y, z] = p, fl = k.fl || 1, vy = (yy) => (yy < r.hipY ? yy * fl : yy + r.hipY * (fl - 1));
-  // Trunk: widths by height, from the hips up to the shoulders, easing back to the head's own size above the neck.
-  const kt = lerpK([[r.hipY, k.hip], [r.waistY, k.waist], [r.chestY, k.chest], [r.shY, k.sh], [r.neckY, (k.sh + 1) / 2], [r.neckY + 0.05, 1]], y);
-  const zt = 1 + (kt - 1) * 0.7;
-  const trunk = [x * kt, vy(y), r.zc + (z - r.zc) * zt];
-  // Legs: each round its own axis, which moves out or in with the hips.
-  const sd = x >= 0 ? r.l : r.r, lt = Math.min(1, Math.max(0, (sd.hip[1] - y) / (sd.hip[1] - sd.knee[1])));
-  const lb = Math.min(1, Math.max(0, (sd.knee[1] - y) / (sd.knee[1] - sd.ank[1])));
-  const ax = y > sd.knee[1] ? sd.hip.map((v, i) => v + (sd.knee[i] - v) * lt) : sd.knee.map((v, i) => v + (sd.ank[i] - v) * lb);
-  const kl = lerpK([[sd.ank[1], (k.calf + 1) / 2], [sd.knee[1] - (sd.knee[1] - sd.ank[1]) * 0.3, k.calf], [sd.knee[1], k.knee], [sd.hip[1] - (sd.hip[1] - sd.knee[1]) * 0.45, k.thigh], [r.crotchY, k.thigh]], y);
-  const leg = [ax[0] * k.hip + (x - ax[0]) * kl, vy(y), ax[2] + (z - ax[2]) * kl];
-  const tl = Math.min(1, Math.max(0, (y - r.crotchY) / (r.hipY + 0.02 - r.crotchY))), lower = y < r.hipY + 0.02 ? leg.map((v, i) => v + (trunk[i] - v) * tl * tl * (3 - 2 * tl)) : trunk;
-  // Arms: carried with their shoulder, thickened round their own bones.
-  const ad = x >= 0 ? r.la : r.ra; let best = null;
-  for (let i = 0; i < ad.length - 1; i++) { const h = segDist(p, ad[i], ad[i + 1]); if (!best || h.d < best.d) best = h; }
-  let other = 1e9; for (const [a, b2] of r.body) other = Math.min(other, segDist(p, a, b2).d);
-  const wa = 1 / (1 + Math.exp(-(other - best.d) / 0.012));
-  if (wa < 0.01) return lower;
-  // The arm moves out with its shoulder, and further where the trunk beside it has widened more (it hangs against it).
-  const sh = x >= 0 ? r.lsh : r.rsh, ka = k.arm || 1, dir = Math.sign(sh[0]) || 1;
-  const kq = lerpK([[r.hipY - 0.12, k.hip], [r.hipY, k.hip], [r.waistY, k.waist], [r.chestY, k.chest], [r.shY, k.sh]], best.q[1]);
-  const side = Math.max(0, Math.abs(best.q[0]) - 0.045), move = dir * Math.max(Math.abs(sh[0]) * (k.sh - 1) * dir * dir, side * (kq - 1));
-  const arm = [best.q[0] + (x - best.q[0]) * ka + move, vy(best.q[1]) + (y - best.q[1]) * ka + (vy(sh[1]) - sh[1]) - (vy(best.q[1]) - best.q[1]), best.q[2] + (z - best.q[2]) * ka];
-  return lower.map((v, i) => v + (arm[i] - v) * wa);
+  const f = photo && photo.per[sx]; if (!f) return p;
+  const d = fieldAt(p[0], p[1], p[2], f.field);
+  return [p[0] + d[0], p[1] + d[1] + f.dy, p[2] + d[2]];
 }
 function photoUnwarp(p) {
-  if (!photo) return p;
-  let c = p; for (let i = 0; i < 5; i++) { const w = photoWarp(c); c = [c[0] + (p[0] - w[0]), c[1] + (p[1] - w[1]), c[2] + (p[2] - w[2])]; } return c;
+  if (!photo || !photo.per[sex]) return p;
+  let c = p; for (let i = 0; i < 4; i++) { const w = photoWarp(c); c = [c[0] + (p[0] - w[0]), c[1] + (p[1] - w[1]), c[2] + (p[2] - w[2])]; } return c;
 }
 const body = (p) => { if (!curField()) return photoWarp(p); const d = fieldAt(p[0], p[1], p[2]); return photoWarp([p[0] + d[0], p[1] + d[1], p[2] + d[2]]); };
 const canon = (q) => { const p = photoUnwarp(q); if (!curField()) return p; let c = p; for (let k = 0; k < 4; k++) { const d = fieldAt(c[0], c[1], c[2]); c = [p[0] - d[0], p[1] - d[1], p[2] - d[2]]; } return c; };
@@ -243,7 +219,7 @@ function rebuild() {
 const persist = () => { STATE.mine = pains.filter((p) => !p.auto); post({ type: "state", state: STATE }); };
 window.haloBody = (d) => {
   DATA = { ...DATA, ...d };
-  if (d.state) { const had = JSON.stringify(STATE.look || null); STATE = { mine: d.state.mine || [], hidden: d.state.hidden || [], where: d.state.where || {}, look: d.state.look }; if (ready && JSON.stringify(STATE.look || null) !== had) applyLook(); }
+  if (d.state) { const had = JSON.stringify(STATE.look || null); STATE = { mine: d.state.mine || [], hidden: d.state.hidden || [], where: d.state.where || {}, look: d.state.look }; if (ready && lookNow && JSON.stringify(STATE.look || null) !== had) lookNow(); }
   rebuild(); applyData();
 };
 const headZone = (p) => { let best = null; for (const z of HEAD) { if (z.wide) continue; const d = Math.hypot(z.p[0] - p[0], z.p[1] - p[1], z.p[2] - p[2]); if (!best || d < best.d) best = { d, z }; } return best.z; };
@@ -653,70 +629,89 @@ async function findOutline(px, box) {
   };
   return { at, step: box.side / N / 2 };
 }
-// The run of body across a row, walking out from x until the outline ends (or a limit is reached).
+// Where the photo's background is plain (most body photos), a pixel close to its colour is background even where the
+// outline model blurs over it, like the gap between an arm and the waist. Read from the photo's border.
+function backdrop(px) {
+  const cs = [], at = (x, y) => { const i = (y * px.w + x) * 4; return [px.d[i], px.d[i + 1], px.d[i + 2]]; };
+  const m = Math.max(2, Math.round(Math.min(px.w, px.h) * 0.015));
+  for (let x = 0; x < px.w; x += 3) cs.push(at(x, m), at(x, px.h - 1 - m));
+  for (let y = 0; y < px.h; y += 3) cs.push(at(m, y), at(px.w - 1 - m, y));
+  const med = [0, 1, 2].map((k) => cs.map((c) => c[k]).sort((a, b) => a - b)[cs.length >> 1]);
+  const dist = (c) => Math.hypot(c[0] - med[0], c[1] - med[1], c[2] - med[2]);
+  const mad = cs.map(dist).sort((a, b) => a - b)[Math.floor(cs.length * 0.8)];
+  if (mad > 22) return null;
+  const lim = Math.max(26, mad * 2.5);
+  return (x, y) => { const xi = Math.round(x * px.s), yi = Math.round(y * px.s); if (xi < 0 || yi < 0 || xi >= px.w || yi >= px.h) return true; return dist(at(xi, yi)) < lim; };
+}
+// The run of body across a row, walking out from x until the body ends. With a limit (where an arm hangs), a walk
+// that reaches it found no gap: the edge is hidden, so there's no reading.
 function runAt(o, y, x, lo = -1e9, hi = 1e9) {
-  if (o.at(x, y) < 0.5) return null;
+  if (!o.inside(x, y)) return null;
   const edge = (dir, lim) => {
-    let a = x; for (;;) { const b = a + dir * o.step; if ((dir < 0 ? b < lim : b > lim)) return lim; const v = o.at(b, y); if (v < 0.5) { const va = o.at(a, y); return a + (dir * o.step * (va - 0.5)) / Math.max(1e-6, va - v); } a = b; if (Math.abs(a - x) > 4000) return a; }
+    for (let a = x; ; a += dir * o.step) { const b = a + dir * o.step; if (dir < 0 ? b < lim : b > lim) return null; if (!o.inside(b, y)) return a + (dir * o.step) / 2; }
   };
-  return [edge(-1, lo), edge(1, hi)];
+  const l = edge(-1, lo), r = edge(1, hi);
+  return l == null || r == null ? null : [l, r];
 }
 const band = (f, y0, y1, n = 5) => { const v = []; for (let i = 0; i < n; i++) { const r = f(y0 + ((y1 - y0) * i) / (n - 1)); if (r != null) v.push(r); } return v; };
 const mean = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+const median = (v) => (v.length ? [...v].sort((a, b) => a - b)[v.length >> 1] : null);
 const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-// The middle colour of the photo's pixels in a box (inside the outline only, when there is one), as linear RGB.
+// The middle colour of the photo's pixels in a box (inside the outline), as linear RGB.
 function colourIn(px, o, x0, y0, x1, y1, skip) {
   const s = px.s, rs = [], gs = [], bs = [];
   for (let y = Math.max(0, Math.round(y0 * s)); y <= Math.min(px.h - 1, Math.round(y1 * s)); y++)
     for (let x = Math.max(0, Math.round(x0 * s)); x <= Math.min(px.w - 1, Math.round(x1 * s)); x++) {
-      if (o && o.at(x / s, y / s) < 0.6) continue;
+      if (!o.inside(x / s, y / s)) continue;
       const i = (y * px.w + x) * 4, c = [lin(px.d[i]), lin(px.d[i + 1]), lin(px.d[i + 2])];
       if (skip && skip(c)) continue;
       rs.push(c[0]); gs.push(c[1]); bs.push(c[2]);
     }
   if (rs.length < 12) return null;
-  const med = (v) => v.sort((a, b) => a - b)[v.length >> 1];
-  return [med(rs), med(gs), med(bs)];
+  return [median(rs), median(gs), median(bs)];
 }
-// Everything read off one photo: widths as a share of the shoulder-to-ankle height, and skin and hair colour.
+// Everything read off one photo: widths as a share of the shoulder-to-ankle height, and skin and hair colour. A width
+// whose edge is hidden (an arm against the side) stays unread rather than guessed.
 function measure(px, pts, o) {
   const P = (i) => pts[i], my = (a, b) => (P(a).y + P(b).y) / 2, mx = (a, b) => (P(a).x + P(b).x) / 2;
   const shY = my(5, 6), hipY = my(11, 12), ankY = my(15, 16), span = ankY - shY, cx = mx(11, 12);
-  const m = { leg: (ankY - hipY) / span };
-  // The trunk's run across a row, stopping short of each arm (an arm hanging against the side would otherwise count).
-  const armX = (y, side) => { const [a1, e1, w1] = side ? [5, 7, 9] : [6, 8, 10]; const seg = y < P(e1).y ? [P(a1), P(e1)] : [P(e1), P(w1)]; const t = (y - seg[0].y) / (seg[1].y - seg[0].y || 1); return seg[0].x + (seg[1].x - seg[0].x) * Math.min(1.3, Math.max(0, t)); };
-  const half = 0.034 * span;
+  const m = { leg: (ankY - hipY) / span, sh: Math.abs(P(5).x - P(6).x) / span };
+  const armX = (y, side) => { const [a1, e1, w1] = side ? [5, 7, 9] : [6, 8, 10]; const seg = y < P(e1).y ? [P(a1), P(e1)] : [P(e1), P(w1)]; const t = (y - seg[0].y) / (seg[1].y - seg[0].y || 1); return seg[0].x + (seg[1].x - seg[0].x) * Math.min(1.4, Math.max(0, t)); };
+  // An arm's width, where it hangs free of the body (from the elbow down); a common width if it never does.
+  const armW = median([0, 1].flatMap((sd) => band((y) => { const x = armX(y, sd), r = runAt(o, y, x, x - 0.08 * span, x + 0.08 * span); return r ? r[1] - r[0] : null; }, P(sd ? 7 : 8).y, P(sd ? 9 : 10).y - 0.02 * span, 9))) || 0.07 * span;
+  // The trunk's edge on each side: where the body ends, or, where an arm lies against it, the arm's inner edge.
   const torso = (y) => {
-    const a = armX(y, 1), b = armX(y, 0), r = runAt(o, y, cx, Math.min(a, b) + half, Math.max(a, b) - half);
-    return r ? r[1] - r[0] : null;
+    const c = cx + ((mx(5, 6) - cx) * (hipY - y)) / (hipY - shY), a = Math.min(armX(y, 1), armX(y, 0)), b = Math.max(armX(y, 1), armX(y, 0));
+    if (!o.inside(c, y)) return null;
+    const edge = (dir, lim) => { for (let x = c; ; x += dir * o.step) { const nx = x + dir * o.step; if (dir < 0 ? nx < lim : nx > lim) return lim - dir * armW / 2; if (!o.inside(nx, y)) return x; } };
+    return edge(1, b) - edge(-1, a);
   };
-  // Shoulders from the joints themselves: an outline there takes in long hair.
-  m.sh = Math.abs(P(5).x - P(6).x) / span;
-  m.chest = mean(band(torso, shY + 0.12 * span, shY + 0.14 * span));
-  const waist = band(torso, shY + 0.55 * (hipY - shY), hipY, 9);
-  m.waist = waist.length > 4 ? Math.min(...waist) : null;
-  const hips = band(torso, hipY, hipY + 0.08 * span, 7);
-  m.hip = hips.length > 3 ? Math.max(...hips) : null;
+  const need = (v, n) => (v.length >= n ? v : null);
+  const ch = need(band(torso, shY + 0.12 * span, shY + 0.14 * span), 3), wa = need(band(torso, shY + 0.55 * (hipY - shY), hipY, 9), 5), hp = need(band(torso, hipY, hipY + 0.08 * span, 7), 4);
+  m.chest = ch && median(ch); m.waist = wa && Math.min(...wa); m.hip = hp && Math.max(...hp);
   // Legs, each measured from its own axis outwards and no further in than the middle, so touching thighs still count.
   const legAt = (y, side) => {
     const [h, kn, an] = side ? [11, 13, 15] : [12, 14, 16];
-    const t = y < P(kn).y ? (y - P(h).y) / (P(kn).y - P(h).y) : (y - P(kn).y) / (P(an).y - P(kn).y);
-    const x = y < P(kn).y ? P(h).x + (P(kn).x - P(h).x) * t : P(kn).x + (P(an).x - P(kn).x) * t;
-    const mid = y < P(kn).y ? cx + ((mx(13, 14) - cx) * t) : mx(13, 14) + (mx(15, 16) - mx(13, 14)) * t;
-    const r = x < mid ? runAt(o, y, x, -1e9, mid) : runAt(o, y, x, mid, 1e9);
-    return r ? r[1] - r[0] : null;
+    const up = y < P(kn).y, t = up ? (y - P(h).y) / (P(kn).y - P(h).y) : (y - P(kn).y) / (P(an).y - P(kn).y);
+    const x = up ? P(h).x + (P(kn).x - P(h).x) * t : P(kn).x + (P(an).x - P(kn).x) * t;
+    const mid = up ? cx + (mx(13, 14) - cx) * t : mx(13, 14) + (mx(15, 16) - mx(13, 14)) * t;
+    const out = x < mid ? -1 : 1, wide = 0.15 * span, r = out < 0 ? runAt(o, y, x, x - wide, mid + 1e-6) : runAt(o, y, x, mid - 1e-6, x + wide);
+    if (r) return r[1] - r[0];
+    // reaching the middle is fine (the thighs touch); only the outer side must end
+    const e = out < 0 ? runAt(o, y, x, x - wide, 1e9) : runAt(o, y, x, -1e9, x + wide);
+    return e ? (out < 0 ? mid - e[0] : e[1] - mid) : null;
   };
   const legs = (f0, f1, top, bot, n = 5) => { const v = [0, 1].flatMap((sd) => band((y) => legAt(y, sd), top + (bot - top) * f0, top + (bot - top) * f1, n)); return v.length > 3 ? v : null; };
   const kneeY = my(13, 14);
   const th = legs(0.4, 0.5, hipY, kneeY), kn = legs(-0.02, 0.02, kneeY, ankY, 3), ca = legs(0.15, 0.45, kneeY, ankY, 7);
-  m.thigh = th && mean(th); m.knee = kn && mean(kn); m.calf = ca && Math.max(...ca);
+  m.thigh = th && median(th); m.knee = kn && median(kn); m.calf = ca && Math.max(...ca);
   for (const k of ["chest", "waist", "hip", "thigh", "knee", "calf"]) if (m[k] != null) m[k] /= span;
   // Skin from the cheeks; hair from the top of the head, unless it's the same colour as the skin (very short hair).
   const ed = Math.abs(P(1).x - P(2).x) || span * 0.05, nose = P(0), r = ed * 0.2;
   const cheeks = [-1, 1].map((d) => colourIn(px, o, nose.x + d * 0.6 * ed - r, nose.y + 0.1 * ed - r, nose.x + d * 0.6 * ed + r, nose.y + 0.1 * ed + r)).filter(Boolean);
   m.skin = cheeks.length ? [0, 1, 2].map((i) => mean(cheeks.map((c) => c[i]))) : null;
-  const eyeY = (P(1).y + P(2).y) / 2, col = (y) => Math.max(...[-0.3, 0, 0.3].map((d) => o.at(nose.x + d * ed, y)));
-  let top = eyeY; while (top > eyeY - span * 0.4 && col(top - o.step) >= 0.5) top -= o.step;
+  const eyeY = (P(1).y + P(2).y) / 2, col = (y) => [-0.3, 0, 0.3].some((d) => o.inside(nose.x + d * ed, y));
+  let top = eyeY; while (top > eyeY - span * 0.4 && col(top - o.step)) top -= o.step;
   const hh = eyeY - top;
   if (hh > ed * 0.5) {
     const like = (c) => m.skin && Math.hypot(...c.map((v, i) => Math.log((v + 0.01) / (m.skin[i] + 0.01)))) < 0.35;
@@ -724,62 +719,128 @@ function measure(px, pts, o) {
   }
   return m;
 }
-// What the finder reads off each standard figure itself (rendered in this page), so a photo of a body shaped like it
-// changes nothing. The colours are the middle colour of each figure's skin and hair textures (linear RGB): a photo's
-// colours are matched against those, not the lit render, so a pale render doesn't exaggerate the tint.
+// What the finder reads off each standard figure (rendered in this page), so a photo of a body shaped like it changes
+// nothing. The colours are each figure's skin and hair as
+// they render, under the page's light.
 const BASE = {
-  female: { sh: 0.2528, chest: 0.2105, waist: 0.1811, hip: 0.28, thigh: 0.1332, knee: 0.0812, calf: 0.0848, leg: 0.6154, skinCol: [0.6172, 0.3515, 0.227], hairCol: [0.0908, 0.0395, 0.0203] },
-  male: { sh: 0.2687, chest: 0.2274, waist: 0.1988, hip: 0.2836, thigh: 0.1244, knee: 0.0803, calf: 0.0892, leg: 0.6166, skinCol: [0.7758, 0.4287, 0.2747], hairCol: [0.0704, 0.0452, 0.0307] },
+  female: { sh: 0.2528, chest: 0.2279, waist: 0.1793, hip: 0.2975, thigh: 0.132, knee: 0.0815, calf: 0.0848, leg: 0.6154, skinCol: [0.9956, 0.8469, 0.6204], hairCol: [0.1946, 0.1022, 0.0648] },
+  male: { sh: 0.2687, chest: 0.226, waist: 0.1974, hip: 0.2817, thigh: 0.1235, knee: 0.0814, calf: 0.0889, leg: 0.6166, skinCol: [0.8956, 0.6667, 0.4326], hairCol: [0.2502, 0.159, 0.0953] },
 };
-const LIMITS = { sh: [0.85, 1.18], chest: [0.8, 1.25], waist: [0.72, 1.45], hip: [0.8, 1.3], thigh: [0.72, 1.45], knee: [0.8, 1.25], calf: [0.75, 1.35], leg: [0.9, 1.1] };
-function lookFrom(m, sx) {
-  const b = BASE[sx], k = {};
-  if (!b) return null;
-  for (const [key, [lo, hi]] of Object.entries(LIMITS)) if (m[key] != null && b[key]) k[key === "leg" ? "fl" : key] = Math.min(hi, Math.max(lo, m[key] / b[key]));
-  const g = (key) => k[key] || 1;
-  k.arm = Math.min(1.25, Math.max(0.85, 1 + ((g("thigh") - 1) + (g("waist") - 1) + (g("calf") - 1)) * 0.25));
-  const tint = (c, base, lo, hi) => (c && base ? c.map((v, i) => Math.min(hi, Math.max(lo, v / base[i]))) : undefined);
-  const look = { k, skin: tint(m.skin, b.skinCol, 0.1, 1.6), hair: tint(m.hair, b.hairCol, 0.04, 4) };
-  for (const key of ["skin", "hair"]) if (!look[key]) delete look[key];
-  return look;
+const MEAS = ["sh", "chest", "waist", "hip", "thigh", "knee", "calf", "leg"];
+// MakeHuman's shapes (built with the figures): per figure, per shape and direction, the vertices it moves, and how
+// much it changes each width above.
+let shapesReady = null;
+const shapes = () => (shapesReady ||= new Promise((ok, no) => readFile((window.HALO || {}).shapes || "shapes.json", (t) => ok(JSON.parse(t)), () => no(new Error("shapes")))));
+const SHAPE_KEYS = ["sh", "bust", "waist", "hip", "thigh", "calf", "arm", "leg", "weight", "muscle"];
+// The mix of shapes whose widths best match the photo's, each between -1 and 1, kept small where the photo can't tell.
+function fitShapes(m, sx, S) {
+  // (The bust can't be read from the front, so it keeps the figure's own.) A photo's widths are only roughly the
+  // body's, so differences under 4% count as none and the rest count at 70%.
+  const b = BASE[sx], t = S[sx].t, keys = SHAPE_KEYS.filter((k) => t[`${k}+`] && k !== "arm" && k !== "bust");
+  const goal = MEAS.map((k) => { if (m[k] == null || !b[k]) return null; const d = m[k] / b[k] - 1, small = k === "leg" ? 0.015 : 0.04; return Math.abs(d) < small ? 0 : Math.min(0.35, Math.max(-0.3, (d - Math.sign(d) * small) * 0.7)); });
+  const wt = MEAS.map((k) => (k === "leg" ? 4 : k === "sh" ? 2 : 1));
+  const eff = (k, w) => (w >= 0 ? t[`${k}+`].s.map((v) => v * w) : t[`${k}-`] ? t[`${k}-`].s.map((v) => v * -w) : MEAS.map(() => 0));
+  const w = Object.fromEntries(keys.map((k) => [k, 0]));
+  const cost = () => { const e = MEAS.map(() => 0); for (const k of keys) eff(k, w[k]).forEach((v, j) => (e[j] += v)); let c = 0; goal.forEach((g, j) => { if (g != null) c += wt[j] * (e[j] - g) ** 2; }); for (const k of keys) c += (k === "weight" || k === "muscle" ? 0.03 : 0.004) * w[k] ** 2; return c; };
+  for (let it = 0; it < 60; it++) for (const k of keys) {
+    const lo = t[`${k}-`] ? -0.7 : 0; let best = w[k], bc = Infinity;
+    for (let v = lo; v <= 0.7001; v += 0.05) { w[k] = v; const c = cost(); if (c < bc) { bc = c; best = v; } }
+    for (let v = best - 0.05; v <= best + 0.05; v += 0.005) { w[k] = Math.min(0.7, Math.max(lo, v)); const c = cost(); if (c < bc) { bc = c; best = w[k]; } }
+    w[k] = best;
+  }
+  // The upper arms follow the build.
+  w.arm = Math.max(-1, Math.min(1, (w.weight || 0) * 0.8 + (w.muscle || 0) * 0.5));
+  for (const k of Object.keys(w)) { w[k] = Math.round(w[k] * 1000) / 1000; if (!w[k]) delete w[k]; }
+  return w;
 }
-// The figure's own joints, before any reshaping, for fitting a look to it.
-function rig(sx) {
-  const at = (k) => { const p = J0[k], d = FIELDS[sx] ? fieldAt(p[0], p[1], p[2], FIELDS[sx]) : [0, 0, 0]; return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; };
-  const side = (s) => ({ hip: at(`${s}-upper-leg`), knee: at(`${s}-knee`), ank: at(`${s}-ankle`) });
-  const l = side("l"), r = side("r"), lsh = at("l-shoulder"), rsh = at("r-shoulder");
-  const shY = (lsh[1] + rsh[1]) / 2, hipY = (l.hip[1] + r.hip[1]) / 2, ankY = (l.ank[1] + r.ank[1]) / 2, span = shY - ankY;
-  const arm = (s) => [at(`${s}-shoulder`), at(`${s}-elbow`), at(`${s}-hand`), at(`${s}-hand-2`)];
-  const body = [["neck", "head"], ["neck", "spine-1"], ["spine-1", "spine-3"], ["spine-3", "pelvis"], ["pelvis", "l-upper-leg"], ["pelvis", "r-upper-leg"], ["l-upper-leg", "l-knee"], ["r-upper-leg", "r-knee"], ["l-knee", "l-ankle"], ["r-knee", "r-ankle"]].map(([a, b]) => [at(a), at(b)]);
-  return { l, r, lsh, rsh, la: arm("l"), ra: arm("r"), body, shY, hipY, neckY: at("neck")[1], chestY: shY - 0.13 * span, waistY: shY - 0.75 * (shY - hipY), crotchY: hipY - 0.09, zc: (at("spine-3")[2] + at("pelvis")[2]) / 2 };
+const unpack = (b64s, Type) => new Type(Uint8Array.from(atob(b64s), (c) => c.charCodeAt(0)).buffer);
+// The summed movement of one part of a figure under a mix of shapes, as a flat array (x, y, z per vertex).
+function mixed(S, sx, part, n, w) {
+  const out = new Float32Array(n * 3);
+  for (const [k, v] of Object.entries(w)) {
+    const t = S[sx].t[`${k}${v >= 0 ? "+" : "-"}`], d = t && t[part]; if (!d) continue;
+    const idx = d._i || (d._i = unpack(d.i, Uint16Array)), dd = d._d || (d._d = unpack(d.d, Int8Array)), f = Math.abs(v) * d.s;
+    for (let j = 0; j < idx.length; j++) { const o = idx[j] * 3; out[o] += dd[j * 3] * f; out[o + 1] += dd[j * 3 + 1] * f; out[o + 2] += dd[j * 3 + 2] * f; }
+  }
+  return out;
 }
-function reshapeAll() {
+// A smooth field of the skin's movement on a 3 cm grid, for everything inside: each cell takes the movement of the skin
+// around it, weighted by distance, so the middle of the body moves with the average of its surface.
+function skinField(pos, D) {
+  const step = 0.03, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], pos[i + k]); hi[k] = Math.max(hi[k], pos[i + k]); }
+  for (let k = 0; k < 3; k++) { lo[k] -= 0.09; hi[k] += 0.09; }
+  const n = [0, 1, 2].map((k) => Math.ceil((hi[k] - lo[k]) / step) + 1), N = n[0] * n[1] * n[2];
+  const acc = new Float32Array(N * 3), ws = new Float32Array(N), R = 3, s2 = 2 * 0.05 ** 2;
+  for (let i = 0; i < pos.length; i += 3) {
+    const c = [0, 1, 2].map((k) => Math.round((pos[i + k] - lo[k]) / step));
+    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let e = -R; e <= R; e++) {
+      const g = [c[0] + a, c[1] + b, c[2] + e]; if (g.some((v, k) => v < 0 || v >= n[k])) continue;
+      const dx = lo[0] + g[0] * step - pos[i], dy = lo[1] + g[1] * step - pos[i + 1], dz = lo[2] + g[2] * step - pos[i + 2];
+      const w = Math.exp(-(dx * dx + dy * dy + dz * dz) / s2), o = (g[0] * n[1] + g[1]) * n[2] + g[2];
+      ws[o] += w; acc[o * 3] += D[i] * w; acc[o * 3 + 1] += D[i + 1] * w; acc[o * 3 + 2] += D[i + 2] * w;
+    }
+  }
+  const d = new Float32Array(N * 3);
+  for (let o = 0; o < N; o++) if (ws[o] > 1e-6) for (let k = 0; k < 3; k++) d[o * 3 + k] = (acc[o * 3 + k] / ws[o]) * 1000;
+  return { lo, step, n, d };
+}
+// The figure's look: shapes mixed into the skin, hair, brows, lashes and eyes, the inside carried along, the feet kept
+// on the ground.
+function reshapeAll(S, w) {
+  photo = w && S ? { per: {} } : null;
   for (const [sx, F] of Object.entries(FIG)) {
-    const geos = [F.skin, F.hair, F.brows, F.lashes, F.eyes];
-    if (F.set) for (const k of ["bone", "organ", "nerve"]) if (F.set.L[k]) geos.push(F.set.L[k].g);
-    for (const g of geos) {
-      const a = g.attributes.position, pos = a.array;
-      if (!g.userData.orig) g.userData.orig = pos.slice();
-      const o = g.userData.orig;
-      for (let i = 0; i < pos.length; i += 3) { const w = photoWarp([o[i], o[i + 1], o[i + 2]], sx); pos[i] = w[0]; pos[i + 1] = w[1]; pos[i + 2] = w[2]; }
+    const parts = { skin: F.skin, hair: F.hair, brows: F.brows, lashes: F.lashes, eyes: F.eyes };
+    if (!F.L.restOrig) F.L.restOrig = F.L.rest.slice();
+    F.skin.userData.orig = F.L.restOrig;
+    for (const g of Object.values(parts)) if (!g.userData.orig) g.userData.orig = g.attributes.position.array.slice();
+    let dy = 0, Ds = null;
+    if (photo && S[sx]) {
+      const o = F.skin.userData.orig; Ds = mixed(S, sx, "skin", o.length / 3, w);
+      let y0 = Infinity, y1 = Infinity; for (let i = 1; i < o.length; i += 3) { y0 = Math.min(y0, o[i]); y1 = Math.min(y1, o[i] + Ds[i]); }
+      dy = y0 - y1; photo.per[sx] = { field: skinField(o, Ds), dy };
+    }
+    for (const [part, g] of Object.entries(parts)) {
+      const a = g.attributes.position, pos = a.array, o = g.userData.orig;
+      const D = !Ds ? null : part === "skin" ? Ds : mixed(S, sx, part, o.length / 3, w);
+      for (let i = 0; i < pos.length; i += 3) { pos[i] = o[i] + (D ? D[i] : 0); pos[i + 1] = o[i + 1] + (D ? D[i + 1] + dy : 0); pos[i + 2] = o[i + 2] + (D ? D[i + 2] : 0); }
       a.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
     }
-    if (!F.L.restOrig) F.L.restOrig = F.L.rest.slice();
-    const r = F.L.rest, o = F.L.restOrig;
-    for (let i = 0; i < r.length; i += 3) { const w = photoWarp([o[i], o[i + 1], o[i + 2]], sx); r[i] = w[0]; r[i + 1] = w[1]; r[i + 2] = w[2]; }
+    if (F.set) for (const k of ["bone", "organ", "nerve"]) {
+      const g = F.set.L[k] && F.set.L[k].g; if (!g) continue;
+      const a = g.attributes.position, pos = a.array; if (!g.userData.orig) g.userData.orig = pos.slice();
+      const o = g.userData.orig;
+      for (let i = 0; i < pos.length; i += 3) { const q = photoWarp([o[i], o[i + 1], o[i + 2]], sx); pos[i] = q[0]; pos[i + 1] = q[1]; pos[i + 2] = q[2]; }
+      a.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    }
+    F.L.rest.set(F.skin.attributes.position.array);
   }
   for (const k of Object.keys(J0)) J[k] = body(J0[k]);
   prepShape(); shape(); drawMarkers();
 }
 // Puts the saved look (or the standard figure) on both figures: shape, skin tone and hair colour.
-function applyLook() {
-  const look = STATE.look;
-  photo = look ? { per: Object.fromEntries(Object.keys(FIG).map((sx) => [sx, rig(sx)])), fac: { sh: 1, chest: 1, waist: 1, hip: 1, thigh: 1, knee: 1, calf: 1, fl: 1, arm: 1, ...look.k } } : null;
-  reshapeAll();
+// (Set for the app's updates, which arrive outside this block.)
+lookNow = () => applyLook();
+async function applyLook() {
+  const look = STATE.look, w = look && look.w;
+  let S = null;
+  if (w) try { S = await shapes(); } catch (e) { post({ type: "error", what: "shapes", detail: String(e && e.message || e) }); }
+  if (STATE.look !== look) return;
+  reshapeAll(S, w);
   const set = (mesh, c) => { if (mesh) { mesh.material.color.setRGB(...(c || [1, 1, 1])); mesh.material.needsUpdate = true; } };
   set(meshes.skin, look && look.skin); set(meshes.hair, look && look.hair); set(meshes.brows, look && look.hair);
+  // (Against darker skin the eyes' whites would glare.)
+  if (meshes.eyes) { const l = look && look.skin ? Math.min(1, 0.55 + 0.45 * (0.2126 * look.skin[0] + 0.7152 * look.skin[1] + 0.0722 * look.skin[2])) : 1; meshes.eyes.material.color.setRGB(l, l, l); }
   $("photoReset").hidden = !look;
   $("photoBtn").textContent = look ? "Change from a photo" : "Make it look like you";
+}
+// Skin and hair colour as a change on the figure's own, softened: half the change in hue and saturation, and the
+// lightness part way (a photo's light and exposure vary more than skin does).
+function tintFrom(c, base, lo, hi) {
+  if (!c || !base) return undefined;
+  const L = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2], t = c.map((v, i) => v / base[i]), l = L(t);
+  const k = Math.pow(l, 0.7);
+  return t.map((v) => Math.min(hi, Math.max(lo, (1 + (v / l - 1) * 0.5) * k)));
 }
 function drawPhoto(px, pts) {
   const c = $("photoCanvas"), g = c.getContext("2d"), W = c.width, Hh = c.height;
@@ -792,7 +853,6 @@ function drawPhoto(px, pts) {
     g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke();
   }
 }
-const pct = (f, more, less) => { const d = Math.round((f - 1) * 100); return Math.abs(d) < 3 ? null : `${Math.abs(d)}% ${d > 0 ? more : less}`; };
 let lookBefore;
 $("photoBtn").addEventListener("click", () => $("photoIn").click());
 $("photoReset").addEventListener("click", () => { STATE.look = undefined; applyLook(); persist(); $("photoCard").classList.remove("on"); });
@@ -800,7 +860,7 @@ $("photoDone").addEventListener("click", () => $("photoCard").classList.remove("
 $("photoUndo").addEventListener("click", () => { STATE.look = lookBefore; applyLook(); persist(); $("photoCard").classList.remove("on"); });
 $("photoIn").addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
-  const card = $("photoCard"); card.classList.add("on"); $("photoTitle").textContent = "Reading your photo…"; $("photoText").textContent = "";
+  const card = $("photoCard"); card.classList.add("on"); $("photoTitle").textContent = "Reading your photo…"; $("photoText").textContent = "Works best standing head to feet, facing the camera, arms a little away from your sides.";
   $("photoUndo").hidden = $("photoDone").hidden = true;
   const url = URL.createObjectURL(file), img = new Image();
   try {
@@ -811,15 +871,18 @@ $("photoIn").addEventListener("change", async (e) => {
     // The outline, over a square around the whole body.
     const shY = (pts[5].y + pts[6].y) / 2, ankY = (pts[15].y + pts[16].y) / 2, span = ankY - shY, cx = (pts[11].x + pts[12].x) / 2;
     const top = pts[0].y - 0.35 * span, bot = ankY + 0.08 * span, side = (bot - top) * 1.06;
-    const o = await findOutline(px, { x0: cx - side / 2, y0: top - (side - (bot - top)) / 2, side });
+    const o = await findOutline(px, { x0: cx - side / 2, y0: top - (side - (bot - top)) / 2, side }), bg = backdrop(px);
+    o.inside = (x, y) => o.at(x, y) >= 0.5 && !(bg && bg(x, y)); o.step = 1 / px.s;
     const m = measure(px, pts, o);
-    const look = lookFrom(m, sex);
-    if (!look) throw new Error("no base");
-    lookBefore = STATE.look; STATE.look = look; applyLook(); persist();
-    const k = look.k;
-    const bits = [pct(k.sh || 1, "broader shoulders", "narrower shoulders"), pct(k.waist || 1, "wider waist", "narrower waist"), pct(k.hip || 1, "wider hips", "narrower hips"), pct(k.thigh || 1, "fuller thighs", "slimmer thighs"), pct(k.calf || 1, "fuller calves", "slimmer calves"), pct(k.fl || 1, "longer legs", "shorter legs")].filter(Boolean);
+    const S = await shapes(), b = BASE[sex];
+    const look = { w: fitShapes(m, sex, S), skin: tintFrom(m.skin, b.skinCol, 0.2, 1.6), hair: tintFrom(m.hair, b.hairCol, 0.05, 3) };
+    for (const k of ["skin", "hair"]) if (!look[k]) delete look[k];
+    lookBefore = STATE.look; STATE.look = look; await applyLook(); persist();
+    // What changed, in words: the clear parts of the mix.
+    const say = { sh: ["broader shoulders", "narrower shoulders"], waist: ["a fuller waist", "a slimmer waist"], hip: ["wider hips", "narrower hips"], thigh: ["fuller thighs", "slimmer thighs"], calf: ["fuller calves", "slimmer calves"], leg: ["longer legs", "shorter legs"], weight: ["a heavier build", "a lighter build"], muscle: ["more muscle", "less muscle"] };
+    const bits = Object.entries(say).filter(([k]) => Math.abs(look.w[k] || 0) >= 0.15).map(([k, [more, less]]) => (look.w[k] > 0 ? more : less));
     $("photoTitle").textContent = "Now it looks like you";
-    $("photoText").textContent = (bits.length ? `Against the standard figure: ${bits.join(", ")}.` : "Your proportions are close to the standard figure.") + (look.skin ? " Skin tone" + (look.hair ? " and hair colour" : "") + " from your photo." : "");
+    $("photoText").textContent = (bits.length ? `Compared with the standard figure: ${bits.join(", ")}.` : "Your build is close to the standard figure.") + (look.skin ? ` Skin tone${look.hair ? " and hair colour" : ""} from your photo.` : "");
     $("photoUndo").hidden = $("photoDone").hidden = false;
   } catch (err) {
     $("photoTitle").textContent = "Couldn't read that photo";
