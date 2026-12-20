@@ -539,7 +539,8 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     // Over each eye a clear, glossy cornea, which catches the studio's lights.
     meshes.cornea = [0, 1].map(() => { const m = new T.Mesh(new T.SphereGeometry(1, 32, 20), studio(new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0, ior: 1.38, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 2.2, depthWrite: false }), { exposure: 1.2 })); m.renderOrder = 7; return m; });
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
-    meshes.figure = new T.Group(); meshes.figure.add(meshes.skin, meshes.hair, meshes.hairSoft, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
+    meshes.beard = FIG.male ? makeBeard(FIG.male) : null;
+    meshes.figure = new T.Group(); if (meshes.beard) meshes.figure.add(meshes.beard); meshes.figure.add(meshes.skin, meshes.hair, meshes.hairSoft, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
 
     // The inner layers of one figure, as meshes; both figures are built, and only the one showing is in the scene.
     // The x-ray of the same person: this figure's skin as glass with a faint wireframe, its skeleton glowing faintly
@@ -622,6 +623,9 @@ function setSex(next) {
   meshes.skin.geometry = F.skin;
   for (const k of ["hair", "brows", "lashes", "eyes"]) meshes[k].geometry = F[k];
   meshes.hairSoft.geometry = F.hair; meshes.hairSoft.material.map = F.tex.hair; meshes.hairSoft.material.needsUpdate = true;
+  // (the man's hair a shade darker than its texture: a deep brown)
+  for (const k of ["hair", "hairSoft"]) meshes[k].material.color.setRGB(...(sex === "male" ? [0.5, 0.44, 0.4] : [1, 1, 1]));
+  if (meshes.beard) meshes.beard.visible = sex === "male";
   for (const k of ["skin", "hair", "brows", "lashes", "eyes"]) { meshes[k].material.map = F.tex[k]; meshes[k].material.needsUpdate = true; }
   MID = sex === "female" ? 0.79 : 0.86;
   if (wantDist >= FULL - 0.01) zoomTo(FULL);
@@ -673,6 +677,73 @@ function eyeUV(g) {
   }
   g.setAttribute("uv", new T.BufferAttribute(uv, 2));
   return g;
+}
+// The man's beard: a short, full beard, as a shell of fine strands a few millimetres off the skin over the jaw, chin,
+// upper lip and cheeks (up to the sideburns), with the skin under it shaded darker so it reads dense. Found from the
+// face's own shape: the nose's tip, the mouth and the chin along the middle of the face, and the ears at the sides.
+function beardMask(g) {
+  const p = g.attributes.position.array, n = p.length / 3, w = new Float32Array(n);
+  let N = null; for (let i = 0; i < n; i++) if (p[i * 3 + 1] > 1.35 && Math.abs(p[i * 3]) < 0.02 && (!N || p[i * 3 + 2] > p[N * 3 + 2])) N = i;
+  const nx = p[N * 3], ny = p[N * 3 + 1], nz = p[N * 3 + 2];
+  // the chin: the lowest point of the face's front down the middle, before it turns back into the neck
+  let cy = ny; for (let i = 0; i < n; i++) { const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2]; if (Math.abs(x - nx) < 0.006 && y < ny && y > ny - 0.14 && z > nz - 0.035) cy = Math.min(cy, y); }
+  // the mouth: between the lips, a third of the way from the nose's tip to the chin
+  const my = ny - 0.42 * (ny - cy);
+  let ear = 0; for (let i = 0; i < n; i++) if (Math.abs(p[i * 3 + 1] - ny) < 0.02 && p[i * 3 + 2] > nz - 0.15) ear = Math.max(ear, Math.abs(p[i * 3] - nx));
+  const smooth = (e, d) => Math.min(1, Math.max(0, e / d));
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3] - nx, y = p[i * 3 + 1], z = p[i * 3 + 2], ax = Math.abs(x);
+    if (y > ny + 0.02 || y < cy - 0.05 || z < nz - 0.13 || ax > ear * 0.97) continue;
+    const top = ny - 0.016 + 0.42 * Math.max(0, ax - 0.022);           // under the nose, rising along the cheeks to the sideburns
+    const bottom = cy - 0.01 + 0.2 * Math.max(0, nz - 0.07 - z);        // just under the jaw
+    const back = nz - 0.105 - 0.4 * Math.max(0, y - (ny - 0.02));        // in front of the ears (sideburns narrow as they rise)
+    let wt = smooth(top - y, 0.006) * smooth(y - bottom, 0.012) * smooth(z - back, 0.008) * smooth(ear * 0.95 - ax, 0.006);
+    // the lips stay bare
+    const lip = (x / 0.027) ** 2 + ((y - my) / 0.0115) ** 2; if (lip < 1.5) wt *= Math.min(1, Math.max(0, (lip - 1) / 0.5));
+    w[i] = wt;
+  }
+  return w;
+}
+let beardSkin = null;
+function makeBeard(F) {
+  const g = F.skin, w = beardMask(g), idx = g.index.array, keep = [], map = new Map(), src = [];
+  for (let t = 0; t < idx.length; t += 3) if (w[idx[t]] > 0.02 || w[idx[t + 1]] > 0.02 || w[idx[t + 2]] > 0.02) for (let j = 0; j < 3; j++) { const v = idx[t + j]; if (!map.has(v)) { map.set(v, src.length); src.push(v); } keep.push(map.get(v)); }
+  // strands: short, dense, a little curled, each its own shade; planar from the front, so they run down the face
+  const N = 512, c = document.createElement("canvas"); c.width = c.height = N; const cg = c.getContext("2d");
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  cg.clearRect(0, 0, N, N); cg.lineCap = "round";
+  for (let i = 0; i < 26000; i++) {
+    const x = rnd() * N, y = rnd() * N, l = 3 + rnd() * 6, a = Math.PI / 2 + (rnd() - 0.5) * 1.1, sh = 22 + rnd() * 34;
+    cg.strokeStyle = `rgba(${sh + 16},${sh + 8},${sh},${0.6 + rnd() * 0.4})`; cg.lineWidth = 0.7 + rnd() * 0.7;
+    const bx = x + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * 3, by = y + Math.sin(a) * l * 0.5;
+    // (strands near an edge are drawn again across it, so the tiles meet without a seam)
+    for (const ox of x < 16 ? [0, N] : x > N - 16 ? [0, -N] : [0]) for (const oy of y < 16 ? [0, N] : y > N - 16 ? [0, -N] : [0]) {
+      cg.beginPath(); cg.moveTo(x + ox, y + oy); cg.quadraticCurveTo(bx + ox, by + oy, x + Math.cos(a) * l + ox, y + Math.sin(a) * l + oy); cg.stroke();
+    }
+  }
+  const tex = new T.CanvasTexture(c); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+  const pos = new Float32Array(src.length * 3), uv = new Float32Array(src.length * 2), alpha = new Float32Array(src.length);
+  src.forEach((v, k) => { alpha[k] = w[v]; });
+  const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3)); geo.setAttribute("uv", new T.BufferAttribute(uv, 2)); geo.setAttribute("fade", new T.BufferAttribute(alpha, 1)); geo.setIndex(keep);
+  const mat = studio(strands(new T.MeshStandardMaterial({ map: tex, color: new T.Color(0.75, 0.66, 0.6), transparent: true, alphaTest: 0.12, depthWrite: false, side: T.DoubleSide, roughness: 0.7 }), [0.3, 0.22, 0.17]));
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => { before(sh, r); sh.vertexShader = sh.vertexShader.replace("void main() {", "attribute float fade;\nvarying float vFade;\nvoid main() {\n  vFade = fade;"); sh.fragmentShader = sh.fragmentShader.replace("void main() {", "varying float vFade;\nvoid main() {").replace("#include <alphatest_fragment>", "diffuseColor.a *= smoothstep(0.0, 0.7, vFade);\n#include <alphatest_fragment>"); };
+  const mesh = new T.Mesh(geo, mat); mesh.renderOrder = 3;
+  // the skin under it, shaded where the beard is thick
+  for (let i = 0; i < w.length; i++) if (w[i] > 0) for (let k = 0; k < 3; k++) F.L.base[i * 3 + k] *= 1 - 0.62 * w[i] * [1, 1.06, 1.12][k];
+  F.beard = { mesh, src, w };
+  return mesh;
+}
+// Keeps the beard on the skin (it moves with the build), 2.5 mm out along the skin's normals, thicker where it's full.
+function beardFollow() {
+  const F = FIG[sex], b = F && F.beard; if (!b) return;
+  const p = F.skin.attributes.position.array, nr = F.skin.attributes.normal.array, g = b.mesh.geometry, pos = g.attributes.position.array, uv = g.attributes.uv.array;
+  b.src.forEach((v, k) => {
+    const o = 0.0012 + 0.0022 * b.w[v];
+    for (let c = 0; c < 3; c++) pos[k * 3 + c] = p[v * 3 + c] + nr[v * 3 + c] * o;
+    uv[k * 2] = p[v * 3] * 9; uv[k * 2 + 1] = -p[v * 3 + 1] * 9;
+  });
+  g.attributes.position.needsUpdate = true; g.attributes.uv.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
 }
 // Each cornea sits on its eye: the eyes' two balls, found by side, each a sphere a touch larger.
 function corneas() {
@@ -745,6 +816,7 @@ function shape() {
   }
   L.skin.g.attributes.position.needsUpdate = true;
   smoothNormals(L.skin.g);
+  beardFollow();
   L.skin.g.computeBoundingSphere();
 }
 
