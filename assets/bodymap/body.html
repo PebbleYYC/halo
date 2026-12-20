@@ -519,7 +519,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
       const t = (k) => texture((H.textures || {})[`${k}-${sx}`] || `${k}-${sx}.${k === "skin" || k === "eyes" ? "jpg" : "png"}`);
       const hairG = part(f.hair);
       FIG[sx] = { skin, hair: hairG, brows: part(f.brows), lashes: part(f.lashes), eyes: eyeUV(part(f.eyes)), tex: { skin: t("skin"), hair: t("hair"), brows: t("brows"), lashes: t("lashes"), eyes: t("eyes") },
-        L: { g: skin, base: scalp(skin, hairG, white, sx), rest: skin.attributes.position.array.slice() },
+        L: { g: skin, base: white.slice(), rest: skin.attributes.position.array.slice() },
         disp: Object.fromEntries(Object.entries(f.disp || {}).map(([k, v]) => [k, new Int16Array(bin(v))])) };
     }
     for (const [sx, f] of Object.entries(d.fields || {})) FIELDS[sx] = { ...f, d: new Int16Array(bin(f.d)) };
@@ -632,33 +632,6 @@ function setSex(next) {
   corneas();
   prepShape(); shape(); drawMarkers();
   if (ready) setLayer(layer);
-}
-// The scalp under the hair takes the hair's colour, fading out over a centimetre or so past the hairline, so the hair
-// grows out of the skin instead of sitting on it like a cap. (As the skin's base tint, which multiplies its texture.)
-function scalp(skin, hairG, white, sx) {
-  const base = white.slice(), sp = skin.attributes.position.array, hp = hairG.attributes.position.array, hi = hairG.index ? hairG.index.array : null;
-  // the head's centre: a little below the crown, midway front to back
-  let top = -Infinity; for (let i = 1; i < sp.length; i += 3) top = Math.max(top, sp[i]);
-  let zs = 0, zn = 0; for (let i = 0; i < sp.length; i += 3) if (sp[i + 1] > top - 0.15 && sp[i + 1] < top - 0.05) { zs += sp[i + 2]; zn++; }
-  const cx = 0, cy = top - 0.11, cz = zs / Math.max(1, zn);
-  // where the hair covers the head, seen from its centre: each hair triangle filled into a grid of directions
-  const W = 160, H = 80, cover = new Float32Array(W * H);
-  const cellOf = (x, y, z) => { const dx = x - cx, dy = y - cy, dz = z - cz, r = Math.hypot(dx, dy, dz); if (r > 0.2) return -1;
-    const u = Math.floor(((Math.atan2(dx, dz) / Math.PI + 1) / 2) * W) % W, v = Math.min(H - 1, Math.floor((Math.acos(dy / r) / Math.PI) * H)); return v * W + u; };
-  const tri = (i0, i1, i2) => { for (let s1 = 0; s1 <= 6; s1++) for (let s2 = 0; s2 <= 6 - s1; s2++) { const s0 = 6 - s1 - s2, f = (k) => (hp[i0 * 3 + k] * s0 + hp[i1 * 3 + k] * s1 + hp[i2 * 3 + k] * s2) / 6; const c = cellOf(f(0), f(1), f(2)); if (c >= 0) cover[c] = 1; } };
-  if (hi) for (let t = 0; t < hi.length; t += 3) tri(hi[t], hi[t + 1], hi[t + 2]); else for (let t = 0; t < hp.length / 3; t += 3) tri(t, t + 1, t + 2);
-  // over the forehead the hair's cards reach below where their strands end, so the cover there stops a little higher
-  { const o = cover.slice(); for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { const az = ((u + 0.5) / W) * 2 - 1; if (Math.abs(az) > 0.3) continue; let m = 1; for (let dv = 0; dv <= 4; dv++) m = Math.min(m, o[Math.min(H - 1, v + dv) * W + u]); cover[v * W + u] = m; } }
-  // a soft edge: two passes of a small blur
-  for (let pass = 0; pass < 2; pass++) { const o = cover.slice(); for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { let s0 = 0, n0 = 0; for (let dv = -1; dv <= 1; dv++) for (let du = -1; du <= 1; du++) { const vv = v + dv; if (vv < 0 || vv >= H) continue; s0 += o[vv * W + ((u + du + W) % W)]; n0++; } cover[v * W + u] = s0 / n0; } }
-  const tint = sx === "female" ? [0.2, 0.12, 0.08] : [0.09, 0.075, 0.065];
-  for (let i = 0; i < sp.length; i += 3) {
-    if (sp[i + 1] < cy - 0.05) continue;                        // the head only, not the neck under a ponytail
-    const c = cellOf(sp[i], sp[i + 1], sp[i + 2]); if (c < 0) continue;
-    const w = 0.92 * Math.min(1, cover[c] * 1.25); if (w <= 0) continue;
-    for (let k = 0; k < 3; k++) base[i + k] = 1 - w + w * tint[k];
-  }
-  return base;
 }
 // The eyes' texture coordinates, made afresh: each eyeball seen from straight in front, as the eye picture in the
 // texture is (an iris with its pupil in the middle of a white with its veins), so each point takes the colour the
