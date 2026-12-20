@@ -58,12 +58,12 @@ body.sheeting #stage{height:min(44vh,380px)}
     <button type="button" data-l="skin" aria-pressed="true">Body</button>
     <button type="button" data-l="xray" aria-pressed="false">X-ray</button>
   </div>
-  <button type="button" class="ghost" id="photoBtn">Shape it from a photo</button>
+  <div class="row" id="photoRow"><button type="button" class="ghost" id="photoBtn">Make it look like you</button><button type="button" class="ghost" id="photoReset" hidden>Standard figure</button></div>
   <input type="file" id="photoIn" accept="image/*" hidden>
 </div>
 </section>
 <style>
-#photoBtn{display:block;margin:8px auto 0;min-height:40px;font-size:15px}
+#photoRow{justify-content:center;margin-top:8px}#photoRow button{min-height:40px;font-size:15px;flex:0 1 auto}
 #photoCard{display:none}
 #photoCard.on{display:block}
 #photoCard canvas{display:block;width:100%;height:280px;margin-top:10px;border-radius:12px;background:#0d1412}
@@ -72,8 +72,8 @@ body.sheeting #stage{height:min(44vh,380px)}
   <h2 id="photoTitle" style="margin:0;font-size:22px;line-height:28px;font-weight:600">From your photo</h2>
   <p class="sub" id="photoText"></p>
   <canvas id="photoCanvas" width="600" height="560"></canvas>
-  <p class="sub">Found on this phone; the photo isn't saved or sent anywhere. Only these proportions are used, until you close the body map.</p>
-  <div class="row"><button class="ghost" id="photoUndo" type="button">Undo</button><button class="primary" id="photoAgain" type="button">Another photo</button></div>
+  <p class="sub">Read on this phone. The photo isn’t kept or sent anywhere; only the measurements and colours are saved, here.</p>
+  <div class="row"><button class="ghost" id="photoUndo" type="button">Undo</button><button class="primary" id="photoDone" type="button">Done</button></div>
 </section>
 
 <style>
@@ -174,7 +174,7 @@ const WHOLE = [0, 1.7, 0.05];
 // Z-Anatomy's, built on BodyParts3D's male body (the reference) and carried into each figure by a smooth field.
 // Marks, joints and places are kept on the reference body and carried onto the figure showing (body); a tap on the
 // figure is carried back (canon).
-let sex = "", FIELDS = {}, XFIELDS = {}, FIG = {}, layer = "skin";
+let ready = false, sex = "", FIELDS = {}, XFIELDS = {}, FIG = {}, layer = "skin";
 // The x-ray is the original reference body (and, for a woman, that body reshaped by its own field); the body view is
 // the realistic figure. Marks and joints are carried onto whichever is showing.
 const curField = () => FIELDS[sex];
@@ -191,19 +191,42 @@ function fieldAt(x, y, z, gg) {
   return out.map((v) => v / 1000);
 }
 let photo = null;
-// The reshaping: legs lengthened or shortened below the hips (the rest moves up or down with them), and the body
-// widened or narrowed, by the hips' measure below them, the shoulders' above, blending between, the head kept.
+// Your look, from a photo: each part of the body widened or narrowed by its own measure (shoulders, chest, waist,
+// hips, thighs, knees, calves), the legs lengthened or shortened, and the arms carried with the shoulders. Limbs
+// thicken round their own axis; the head keeps its size. Points are split softly between arms, trunk and legs.
+const lerpK = (pts, y) => { if (y <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]) { const [y0, k0] = pts[i - 1], [y1, k1] = pts[i]; const t = (y - y0) / (y1 - y0); return k0 + (k1 - k0) * t * t * (3 - 2 * t); } return pts[pts.length - 1][1]; };
+function segDist(p, a, b) { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]]; const t = Math.min(1, Math.max(0, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2))); const q = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]; return { d: Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), q }; }
 function photoWarp(p, sx = sex) {
   if (!photo) return p;
-  const f = photo.per[sx], fac = photo.fac; if (!f) return p;
-  const y = p[1], t = Math.min(1, Math.max(0, (y - f.hipY) / (f.shY - f.hipY)));
-  let k = fac.wh + (fac.ws - fac.wh) * t;
-  if (y > f.shY) { const head = Math.min(1, Math.max(0, (y - f.neckY) / 0.06)); k = 1 + (fac.ws - 1) * (1 - head); }
-  return [p[0] * k, y < f.hipY ? y * fac.fl : y + f.hipY * (fac.fl - 1), p[2]];
+  const r = photo.per[sx], k = photo.fac; if (!r) return p;
+  const [x, y, z] = p, fl = k.fl || 1, vy = (yy) => (yy < r.hipY ? yy * fl : yy + r.hipY * (fl - 1));
+  // Trunk: widths by height, from the hips up to the shoulders, easing back to the head's own size above the neck.
+  const kt = lerpK([[r.hipY, k.hip], [r.waistY, k.waist], [r.chestY, k.chest], [r.shY, k.sh], [r.neckY, (k.sh + 1) / 2], [r.neckY + 0.05, 1]], y);
+  const zt = 1 + (kt - 1) * 0.7;
+  const trunk = [x * kt, vy(y), r.zc + (z - r.zc) * zt];
+  // Legs: each round its own axis, which moves out or in with the hips.
+  const sd = x >= 0 ? r.l : r.r, lt = Math.min(1, Math.max(0, (sd.hip[1] - y) / (sd.hip[1] - sd.knee[1])));
+  const lb = Math.min(1, Math.max(0, (sd.knee[1] - y) / (sd.knee[1] - sd.ank[1])));
+  const ax = y > sd.knee[1] ? sd.hip.map((v, i) => v + (sd.knee[i] - v) * lt) : sd.knee.map((v, i) => v + (sd.ank[i] - v) * lb);
+  const kl = lerpK([[sd.ank[1], (k.calf + 1) / 2], [sd.knee[1] - (sd.knee[1] - sd.ank[1]) * 0.3, k.calf], [sd.knee[1], k.knee], [sd.hip[1] - (sd.hip[1] - sd.knee[1]) * 0.45, k.thigh], [r.crotchY, k.thigh]], y);
+  const leg = [ax[0] * k.hip + (x - ax[0]) * kl, vy(y), ax[2] + (z - ax[2]) * kl];
+  const tl = Math.min(1, Math.max(0, (y - r.crotchY) / (r.hipY + 0.02 - r.crotchY))), lower = y < r.hipY + 0.02 ? leg.map((v, i) => v + (trunk[i] - v) * tl * tl * (3 - 2 * tl)) : trunk;
+  // Arms: carried with their shoulder, thickened round their own bones.
+  const ad = x >= 0 ? r.la : r.ra; let best = null;
+  for (let i = 0; i < ad.length - 1; i++) { const h = segDist(p, ad[i], ad[i + 1]); if (!best || h.d < best.d) best = h; }
+  let other = 1e9; for (const [a, b2] of r.body) other = Math.min(other, segDist(p, a, b2).d);
+  const wa = 1 / (1 + Math.exp(-(other - best.d) / 0.012));
+  if (wa < 0.01) return lower;
+  // The arm moves out with its shoulder, and further where the trunk beside it has widened more (it hangs against it).
+  const sh = x >= 0 ? r.lsh : r.rsh, ka = k.arm || 1, dir = Math.sign(sh[0]) || 1;
+  const kq = lerpK([[r.hipY - 0.12, k.hip], [r.hipY, k.hip], [r.waistY, k.waist], [r.chestY, k.chest], [r.shY, k.sh]], best.q[1]);
+  const side = Math.max(0, Math.abs(best.q[0]) - 0.045), move = dir * Math.max(Math.abs(sh[0]) * (k.sh - 1) * dir * dir, side * (kq - 1));
+  const arm = [best.q[0] + (x - best.q[0]) * ka + move, vy(best.q[1]) + (y - best.q[1]) * ka + (vy(sh[1]) - sh[1]) - (vy(best.q[1]) - best.q[1]), best.q[2] + (z - best.q[2]) * ka];
+  return lower.map((v, i) => v + (arm[i] - v) * wa);
 }
 function photoUnwarp(p) {
   if (!photo) return p;
-  let c = p; for (let i = 0; i < 4; i++) { const w = photoWarp(c); c = [c[0] + (p[0] - w[0]), c[1] + (p[1] - w[1]), c[2]]; } return c;
+  let c = p; for (let i = 0; i < 5; i++) { const w = photoWarp(c); c = [c[0] + (p[0] - w[0]), c[1] + (p[1] - w[1]), c[2] + (p[2] - w[2])]; } return c;
 }
 const body = (p) => { if (!curField()) return photoWarp(p); const d = fieldAt(p[0], p[1], p[2]); return photoWarp([p[0] + d[0], p[1] + d[1], p[2] + d[2]]); };
 const canon = (q) => { const p = photoUnwarp(q); if (!curField()) return p; let c = p; for (let k = 0; k < 4; k++) { const d = fieldAt(c[0], c[1], c[2]); c = [p[0] - d[0], p[1] - d[1], p[2] - d[2]]; } return c; };
@@ -220,7 +243,7 @@ function rebuild() {
 const persist = () => { STATE.mine = pains.filter((p) => !p.auto); post({ type: "state", state: STATE }); };
 window.haloBody = (d) => {
   DATA = { ...DATA, ...d };
-  if (d.state) STATE = { mine: d.state.mine || [], hidden: d.state.hidden || [], where: d.state.where || {} };
+  if (d.state) { const had = JSON.stringify(STATE.look || null); STATE = { mine: d.state.mine || [], hidden: d.state.hidden || [], where: d.state.where || {}, look: d.state.look }; if (ready && JSON.stringify(STATE.look || null) !== had) applyLook(); }
   rebuild(); applyData();
 };
 const headZone = (p) => { let best = null; for (const z of HEAD) { if (z.wide) continue; const d = Math.hypot(z.p[0] - p[0], z.p[1] - p[1], z.p[2] - p[2]); if (!best || d < best.d) best = { d, z }; } return best.z; };
@@ -395,7 +418,7 @@ function rimmed(base, { ghost = 0, rimMix = 0.35, power = 2.5, fibres = false } 
   return m;
 }
 
-let L = {}, ready = false, skinShape = null;
+let L = {}, skinShape = null;
 const meshes = {};
 const fig = new T.Group(); pivot.add(fig);
 
@@ -519,7 +542,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     fig.add(meshes.figure);
     const l = $("load"); if (l) l.remove();
     hint();
-    ready = true; setSex(DATA.sex === "female" && FIG.female ? "female" : "male"); setLayer(layer); applyData();
+    ready = true; setSex(DATA.sex === "female" && FIG.female ? "female" : "male"); setLayer(layer); if (STATE.look) applyLook(); applyData();
   })
   .catch((e) => { fail("The figure couldn't load."); post({ type: "error", what: "anatomy", detail: String(e && e.message || e) }); });
 
@@ -570,36 +593,165 @@ function setSex(next) {
   if (ready) setLayer(layer);
 }
 
-// Shape from a photo: the body's joints are found in a full-length photo (MoveNet, run on this phone), and the figure
-// takes its proportions: shoulder and hip width, and leg length, against its height. The photo itself isn't kept.
-let poseReady = null;
-function poseModel() {
-  if (!poseReady) poseReady = (async () => {
-    const H = window.HALO || {};
-    const bin = (uri) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", uri); x.responseType = "arraybuffer"; x.onload = () => (x.status === 0 || x.status === 200 ? ok(x.response) : no(new Error(uri))); x.onerror = () => no(new Error(uri)); x.send(); });
-    await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = H.tf || "tf.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-    const j = JSON.parse(await new Promise((ok, no) => readFile(H.movenet || "movenet.json", ok, () => no(new Error("movenet")))));
-    // (A preview outside the app can't serve a .bin file, so it may hand over the weights as base64 in JSON instead.)
-    const w = H.movenetB64 ? Uint8Array.from(atob(JSON.parse(await new Promise((ok, no) => readFile(H.movenetB64, ok, () => no(new Error("weights")))))), (c) => c.charCodeAt(0)).buffer : await bin(H.movenetBin || "movenet.bin");
-    return tf.loadGraphModel(tf.io.fromMemory({ modelTopology: j.modelTopology, weightSpecs: j.weightsManifest[0].weights, weightData: w, format: j.format, generatedBy: j.generatedBy, convertedBy: j.convertedBy, signature: j.signature }));
-  })();
-  return poseReady;
+// Make it look like you: from one full-length photo, read on this phone, the figure takes your proportions (shoulders,
+// chest, waist, hips, thighs, knees, calves, leg length) and your skin and hair colour. The body's joints come from
+// MoveNet and its outline from BlazePose; only the measurements and colours are kept, never the photo.
+let tfReady = null;
+const binFile = (uri) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", uri); x.responseType = "arraybuffer"; x.onload = () => (x.status === 0 || x.status === 200 ? ok(x.response) : no(new Error(uri))); x.onerror = () => no(new Error(uri)); x.send(); });
+const textFile = (uri) => new Promise((ok, no) => readFile(uri, ok, () => no(new Error(uri))));
+function tfLib() {
+  if (!tfReady) tfReady = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = (window.HALO || {}).tf || "tf.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  return tfReady;
 }
-async function findPose(img) {
-  const model = await poseModel();
-  const S = 192, side = Math.max(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas"); c.width = c.height = S;
-  const g = c.getContext("2d"), w = (img.naturalWidth / side) * S, h = (img.naturalHeight / side) * S, ox = (S - w) / 2, oy = (S - h) / 2;
-  g.fillStyle = "#000"; g.fillRect(0, 0, S, S); g.drawImage(img, ox, oy, w, h);
+// A graph model from its JSON and weights. (A preview outside the app can't serve a .bin file, so it may hand over
+// the weights as base64 in JSON instead.)
+async function graphModel(json, binUri, b64Uri) {
+  await tfLib();
+  const j = JSON.parse(await textFile(json));
+  const w = b64Uri ? Uint8Array.from(atob(JSON.parse(await textFile(b64Uri))), (c) => c.charCodeAt(0)).buffer : await binFile(binUri);
+  return tf.loadGraphModel(tf.io.fromMemory({ modelTopology: j.modelTopology, weightSpecs: j.weightsManifest[0].weights, weightData: w, format: j.format, generatedBy: j.generatedBy, convertedBy: j.convertedBy, signature: j.signature }));
+}
+let poseReady = null, segReady = null;
+const poseModel = () => (poseReady ||= graphModel((window.HALO || {}).movenet || "movenet.json", (window.HALO || {}).movenetBin || "movenet.bin", (window.HALO || {}).movenetB64));
+const segModel = () => (segReady ||= graphModel((window.HALO || {}).blazepose || "blazepose.json", (window.HALO || {}).blazeposeBin || "blazepose.bin", (window.HALO || {}).blazeposeB64));
+
+// The photo, drawn no bigger than 1024 px, so its pixels can be read.
+function photoPixels(img) {
+  const s = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height);
+  return { c, s, d: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+}
+// A square part of the photo, letterboxed into an n×n canvas.
+function crop(src, x0, y0, side, n, fill) {
+  const c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d"); g.fillStyle = fill; g.fillRect(0, 0, n, n);
+  g.drawImage(src, x0, y0, side, side, 0, 0, n, n);
+  return c;
+}
+async function findPose(px) {
+  const model = await poseModel(), side = Math.max(px.w, px.h), x0 = (px.w - side) / 2, y0 = (px.h - side) / 2;
+  const c = crop(px.c, x0, y0, side, 192, "#000");
   const out = tf.tidy(() => model.predict(tf.browser.fromPixels(c).toInt().expandDims(0)));
   const k = await out.data(); out.dispose();
-  return Array.from({ length: 17 }, (_, i) => ({ x: ((k[i * 3 + 1] * S - ox) / S) * side, y: ((k[i * 3] * S - oy) / S) * side, s: k[i * 3 + 2] }));
+  return Array.from({ length: 17 }, (_, i) => ({ x: x0 + k[i * 3 + 1] * side, y: y0 + k[i * 3] * side, s: k[i * 3 + 2] }));
 }
-// The figure's own proportions, read off its joints (before any photo reshaping).
-function figureProps(sx) {
-  const at = (k) => { const p = J0[k], d = fieldAt(p[0], p[1], p[2], FIELDS[sx]); return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; };
-  const sh = [at("l-shoulder"), at("r-shoulder")], hp = [at("l-upper-leg"), at("r-upper-leg")], an = [at("l-ankle"), at("r-ankle")];
-  const shY = (sh[0][1] + sh[1][1]) / 2, hipY = (hp[0][1] + hp[1][1]) / 2, ankY = (an[0][1] + an[1][1]) / 2, span = shY - ankY;
-  return { shY, hipY, neckY: at("neck")[1], sw: Math.abs(sh[0][0] - sh[1][0]) / span, hw: Math.abs(hp[0][0] - hp[1][0]) / span, leg: (hipY - ankY) / span };
+// The body's outline: a 256×256 mask over a square around the body.
+async function findOutline(px, box) {
+  const model = await segModel(), N = 256;
+  const c = crop(px.c, box.x0 * px.s, box.y0 * px.s, box.side * px.s, N, "#808080");
+  const outs = model.execute(tf.tidy(() => tf.browser.fromPixels(c).toFloat().div(255).expandDims(0)), ["Identity_1:0"]);
+  const seg = Array.isArray(outs) ? outs[0] : outs, m = await seg.data(); tf.dispose(outs);
+  // (Some builds give the mask as logits rather than 0 to 1.)
+  let lo = Infinity, hi = -Infinity; for (const v of m) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (lo < -0.01 || hi > 1.01) for (let i = 0; i < m.length; i++) m[i] = 1 / (1 + Math.exp(-m[i]));
+  const at = (x, y) => {
+    const u = ((x - box.x0) / box.side) * N - 0.5, v = ((y - box.y0) / box.side) * N - 0.5;
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const g = (a, b) => (a < 0 || b < 0 || a >= N || b >= N ? 0 : m[b * N + a]);
+    return (g(i, j) * (1 - fu) + g(i + 1, j) * fu) * (1 - fv) + (g(i, j + 1) * (1 - fu) + g(i + 1, j + 1) * fu) * fv;
+  };
+  return { at, step: box.side / N / 2 };
+}
+// The run of body across a row, walking out from x until the outline ends (or a limit is reached).
+function runAt(o, y, x, lo = -1e9, hi = 1e9) {
+  if (o.at(x, y) < 0.5) return null;
+  const edge = (dir, lim) => {
+    let a = x; for (;;) { const b = a + dir * o.step; if ((dir < 0 ? b < lim : b > lim)) return lim; const v = o.at(b, y); if (v < 0.5) { const va = o.at(a, y); return a + (dir * o.step * (va - 0.5)) / Math.max(1e-6, va - v); } a = b; if (Math.abs(a - x) > 4000) return a; }
+  };
+  return [edge(-1, lo), edge(1, hi)];
+}
+const band = (f, y0, y1, n = 5) => { const v = []; for (let i = 0; i < n; i++) { const r = f(y0 + ((y1 - y0) * i) / (n - 1)); if (r != null) v.push(r); } return v; };
+const mean = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+// The middle colour of the photo's pixels in a box (inside the outline only, when there is one), as linear RGB.
+function colourIn(px, o, x0, y0, x1, y1, skip) {
+  const s = px.s, rs = [], gs = [], bs = [];
+  for (let y = Math.max(0, Math.round(y0 * s)); y <= Math.min(px.h - 1, Math.round(y1 * s)); y++)
+    for (let x = Math.max(0, Math.round(x0 * s)); x <= Math.min(px.w - 1, Math.round(x1 * s)); x++) {
+      if (o && o.at(x / s, y / s) < 0.6) continue;
+      const i = (y * px.w + x) * 4, c = [lin(px.d[i]), lin(px.d[i + 1]), lin(px.d[i + 2])];
+      if (skip && skip(c)) continue;
+      rs.push(c[0]); gs.push(c[1]); bs.push(c[2]);
+    }
+  if (rs.length < 12) return null;
+  const med = (v) => v.sort((a, b) => a - b)[v.length >> 1];
+  return [med(rs), med(gs), med(bs)];
+}
+// Everything read off one photo: widths as a share of the shoulder-to-ankle height, and skin and hair colour.
+function measure(px, pts, o) {
+  const P = (i) => pts[i], my = (a, b) => (P(a).y + P(b).y) / 2, mx = (a, b) => (P(a).x + P(b).x) / 2;
+  const shY = my(5, 6), hipY = my(11, 12), ankY = my(15, 16), span = ankY - shY, cx = mx(11, 12);
+  const m = { leg: (ankY - hipY) / span };
+  // The trunk's run across a row, stopping short of each arm (an arm hanging against the side would otherwise count).
+  const armX = (y, side) => { const [a1, e1, w1] = side ? [5, 7, 9] : [6, 8, 10]; const seg = y < P(e1).y ? [P(a1), P(e1)] : [P(e1), P(w1)]; const t = (y - seg[0].y) / (seg[1].y - seg[0].y || 1); return seg[0].x + (seg[1].x - seg[0].x) * Math.min(1.3, Math.max(0, t)); };
+  const half = 0.034 * span;
+  const torso = (y) => {
+    const a = armX(y, 1), b = armX(y, 0), r = runAt(o, y, cx, Math.min(a, b) + half, Math.max(a, b) - half);
+    return r ? r[1] - r[0] : null;
+  };
+  // Shoulders from the joints themselves: an outline there takes in long hair.
+  m.sh = Math.abs(P(5).x - P(6).x) / span;
+  m.chest = mean(band(torso, shY + 0.12 * span, shY + 0.14 * span));
+  const waist = band(torso, shY + 0.55 * (hipY - shY), hipY, 9);
+  m.waist = waist.length > 4 ? Math.min(...waist) : null;
+  const hips = band(torso, hipY, hipY + 0.08 * span, 7);
+  m.hip = hips.length > 3 ? Math.max(...hips) : null;
+  // Legs, each measured from its own axis outwards and no further in than the middle, so touching thighs still count.
+  const legAt = (y, side) => {
+    const [h, kn, an] = side ? [11, 13, 15] : [12, 14, 16];
+    const t = y < P(kn).y ? (y - P(h).y) / (P(kn).y - P(h).y) : (y - P(kn).y) / (P(an).y - P(kn).y);
+    const x = y < P(kn).y ? P(h).x + (P(kn).x - P(h).x) * t : P(kn).x + (P(an).x - P(kn).x) * t;
+    const mid = y < P(kn).y ? cx + ((mx(13, 14) - cx) * t) : mx(13, 14) + (mx(15, 16) - mx(13, 14)) * t;
+    const r = x < mid ? runAt(o, y, x, -1e9, mid) : runAt(o, y, x, mid, 1e9);
+    return r ? r[1] - r[0] : null;
+  };
+  const legs = (f0, f1, top, bot, n = 5) => { const v = [0, 1].flatMap((sd) => band((y) => legAt(y, sd), top + (bot - top) * f0, top + (bot - top) * f1, n)); return v.length > 3 ? v : null; };
+  const kneeY = my(13, 14);
+  const th = legs(0.4, 0.5, hipY, kneeY), kn = legs(-0.02, 0.02, kneeY, ankY, 3), ca = legs(0.15, 0.45, kneeY, ankY, 7);
+  m.thigh = th && mean(th); m.knee = kn && mean(kn); m.calf = ca && Math.max(...ca);
+  for (const k of ["chest", "waist", "hip", "thigh", "knee", "calf"]) if (m[k] != null) m[k] /= span;
+  // Skin from the cheeks; hair from the top of the head, unless it's the same colour as the skin (very short hair).
+  const ed = Math.abs(P(1).x - P(2).x) || span * 0.05, nose = P(0), r = ed * 0.2;
+  const cheeks = [-1, 1].map((d) => colourIn(px, o, nose.x + d * 0.6 * ed - r, nose.y + 0.1 * ed - r, nose.x + d * 0.6 * ed + r, nose.y + 0.1 * ed + r)).filter(Boolean);
+  m.skin = cheeks.length ? [0, 1, 2].map((i) => mean(cheeks.map((c) => c[i]))) : null;
+  const eyeY = (P(1).y + P(2).y) / 2, col = (y) => Math.max(...[-0.3, 0, 0.3].map((d) => o.at(nose.x + d * ed, y)));
+  let top = eyeY; while (top > eyeY - span * 0.4 && col(top - o.step) >= 0.5) top -= o.step;
+  const hh = eyeY - top;
+  if (hh > ed * 0.5) {
+    const like = (c) => m.skin && Math.hypot(...c.map((v, i) => Math.log((v + 0.01) / (m.skin[i] + 0.01)))) < 0.35;
+    m.hair = colourIn(px, o, nose.x - ed * 0.6, top + hh * 0.08, nose.x + ed * 0.6, top + hh * 0.4, like);
+  }
+  return m;
+}
+// What the finder reads off each standard figure itself (rendered in this page), so a photo of a body shaped like it
+// changes nothing. The colours are the middle colour of each figure's skin and hair textures (linear RGB): a photo's
+// colours are matched against those, not the lit render, so a pale render doesn't exaggerate the tint.
+const BASE = {
+  female: { sh: 0.2528, chest: 0.2105, waist: 0.1811, hip: 0.28, thigh: 0.1332, knee: 0.0812, calf: 0.0848, leg: 0.6154, skinCol: [0.6172, 0.3515, 0.227], hairCol: [0.0908, 0.0395, 0.0203] },
+  male: { sh: 0.2687, chest: 0.2274, waist: 0.1988, hip: 0.2836, thigh: 0.1244, knee: 0.0803, calf: 0.0892, leg: 0.6166, skinCol: [0.7758, 0.4287, 0.2747], hairCol: [0.0704, 0.0452, 0.0307] },
+};
+const LIMITS = { sh: [0.85, 1.18], chest: [0.8, 1.25], waist: [0.72, 1.45], hip: [0.8, 1.3], thigh: [0.72, 1.45], knee: [0.8, 1.25], calf: [0.75, 1.35], leg: [0.9, 1.1] };
+function lookFrom(m, sx) {
+  const b = BASE[sx], k = {};
+  if (!b) return null;
+  for (const [key, [lo, hi]] of Object.entries(LIMITS)) if (m[key] != null && b[key]) k[key === "leg" ? "fl" : key] = Math.min(hi, Math.max(lo, m[key] / b[key]));
+  const g = (key) => k[key] || 1;
+  k.arm = Math.min(1.25, Math.max(0.85, 1 + ((g("thigh") - 1) + (g("waist") - 1) + (g("calf") - 1)) * 0.25));
+  const tint = (c, base, lo, hi) => (c && base ? c.map((v, i) => Math.min(hi, Math.max(lo, v / base[i]))) : undefined);
+  const look = { k, skin: tint(m.skin, b.skinCol, 0.1, 1.6), hair: tint(m.hair, b.hairCol, 0.04, 4) };
+  for (const key of ["skin", "hair"]) if (!look[key]) delete look[key];
+  return look;
+}
+// The figure's own joints, before any reshaping, for fitting a look to it.
+function rig(sx) {
+  const at = (k) => { const p = J0[k], d = FIELDS[sx] ? fieldAt(p[0], p[1], p[2], FIELDS[sx]) : [0, 0, 0]; return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; };
+  const side = (s) => ({ hip: at(`${s}-upper-leg`), knee: at(`${s}-knee`), ank: at(`${s}-ankle`) });
+  const l = side("l"), r = side("r"), lsh = at("l-shoulder"), rsh = at("r-shoulder");
+  const shY = (lsh[1] + rsh[1]) / 2, hipY = (l.hip[1] + r.hip[1]) / 2, ankY = (l.ank[1] + r.ank[1]) / 2, span = shY - ankY;
+  const arm = (s) => [at(`${s}-shoulder`), at(`${s}-elbow`), at(`${s}-hand`), at(`${s}-hand-2`)];
+  const body = [["neck", "head"], ["neck", "spine-1"], ["spine-1", "spine-3"], ["spine-3", "pelvis"], ["pelvis", "l-upper-leg"], ["pelvis", "r-upper-leg"], ["l-upper-leg", "l-knee"], ["r-upper-leg", "r-knee"], ["l-knee", "l-ankle"], ["r-knee", "r-ankle"]].map(([a, b]) => [at(a), at(b)]);
+  return { l, r, lsh, rsh, la: arm("l"), ra: arm("r"), body, shY, hipY, neckY: at("neck")[1], chestY: shY - 0.13 * span, waistY: shY - 0.75 * (shY - hipY), crotchY: hipY - 0.09, zc: (at("spine-3")[2] + at("pelvis")[2]) / 2 };
 }
 function reshapeAll() {
   for (const [sx, F] of Object.entries(FIG)) {
@@ -619,46 +771,60 @@ function reshapeAll() {
   for (const k of Object.keys(J0)) J[k] = body(J0[k]);
   prepShape(); shape(); drawMarkers();
 }
-function drawPhoto(img, pts) {
+// Puts the saved look (or the standard figure) on both figures: shape, skin tone and hair colour.
+function applyLook() {
+  const look = STATE.look;
+  photo = look ? { per: Object.fromEntries(Object.keys(FIG).map((sx) => [sx, rig(sx)])), fac: { sh: 1, chest: 1, waist: 1, hip: 1, thigh: 1, knee: 1, calf: 1, fl: 1, arm: 1, ...look.k } } : null;
+  reshapeAll();
+  const set = (mesh, c) => { if (mesh) { mesh.material.color.setRGB(...(c || [1, 1, 1])); mesh.material.needsUpdate = true; } };
+  set(meshes.skin, look && look.skin); set(meshes.hair, look && look.hair); set(meshes.brows, look && look.hair);
+  $("photoReset").hidden = !look;
+  $("photoBtn").textContent = look ? "Change from a photo" : "Make it look like you";
+}
+function drawPhoto(px, pts) {
   const c = $("photoCanvas"), g = c.getContext("2d"), W = c.width, Hh = c.height;
-  const s = Math.min(W / img.naturalWidth, Hh / img.naturalHeight), ox = (W - img.naturalWidth * s) / 2, oy = (Hh - img.naturalHeight * s) / 2;
-  g.clearRect(0, 0, W, Hh); g.drawImage(img, ox, oy, img.naturalWidth * s, img.naturalHeight * s);
-  const P = (i) => [ox + pts[i].x * s, oy + pts[i].y * s];
+  const s = Math.min(W / px.w, Hh / px.h), ox = (W - px.w * s) / 2, oy = (Hh - px.h * s) / 2;
+  g.clearRect(0, 0, W, Hh); g.drawImage(px.c, ox, oy, px.w * s, px.h * s);
+  const P = (i) => [ox + pts[i].x * px.s * s, oy + pts[i].y * px.s * s];
   g.lineWidth = 4; g.strokeStyle = "rgba(48,209,88,0.9)"; g.fillStyle = "#fff";
   for (const [a, b] of [[5, 6], [5, 7], [7, 9], [6, 8], [8, 10], [5, 11], [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16]]) {
     if (pts[a].s < 0.25 || pts[b].s < 0.25) continue;
     g.beginPath(); g.moveTo(...P(a)); g.lineTo(...P(b)); g.stroke();
   }
-  for (let i = 0; i < 17; i++) if (pts[i].s >= 0.25) { g.beginPath(); g.arc(...P(i), 5, 0, Math.PI * 2); g.fill(); }
 }
-const pct = (f, more, less) => { const d = Math.round((f - 1) * 100); return d === 0 ? null : `${Math.abs(d)}% ${d > 0 ? more : less}`; };
+const pct = (f, more, less) => { const d = Math.round((f - 1) * 100); return Math.abs(d) < 3 ? null : `${Math.abs(d)}% ${d > 0 ? more : less}`; };
+let lookBefore;
 $("photoBtn").addEventListener("click", () => $("photoIn").click());
-$("photoAgain").addEventListener("click", () => $("photoIn").click());
-$("photoUndo").addEventListener("click", () => { photo = null; reshapeAll(); $("photoCard").classList.remove("on"); });
+$("photoReset").addEventListener("click", () => { STATE.look = undefined; applyLook(); persist(); $("photoCard").classList.remove("on"); });
+$("photoDone").addEventListener("click", () => $("photoCard").classList.remove("on"));
+$("photoUndo").addEventListener("click", () => { STATE.look = lookBefore; applyLook(); persist(); $("photoCard").classList.remove("on"); });
 $("photoIn").addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
   const card = $("photoCard"); card.classList.add("on"); $("photoTitle").textContent = "Reading your photo…"; $("photoText").textContent = "";
+  $("photoUndo").hidden = $("photoDone").hidden = true;
   const url = URL.createObjectURL(file), img = new Image();
   try {
     await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
-    const pts = await findPose(img);
-    drawPhoto(img, pts);
-    const need = [5, 6, 11, 12, 15, 16];
-    if (need.some((i) => pts[i].s < 0.25)) { $("photoTitle").textContent = "Couldn't see a whole body"; $("photoText").textContent = "Try a photo of you standing, head to feet, facing the camera."; return; }
-    const shY = (pts[5].y + pts[6].y) / 2, hipY = (pts[11].y + pts[12].y) / 2, ankY = (pts[15].y + pts[16].y) / 2, span = ankY - shY;
-    const mine = { sw: Math.abs(pts[5].x - pts[6].x) / span, hw: Math.abs(pts[11].x - pts[12].x) / span, leg: (ankY - hipY) / span };
-    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-    // What the body finder reads off each standard figure itself, so a photo of a body shaped like it changes nothing.
-    const BASE = { male: { sw: 0.2484, hw: 0.1425, leg: 0.5793 }, female: { sw: 0.2347, hw: 0.1359, leg: 0.5735 } };
-    const per = { male: figureProps("male"), female: figureProps("female") }, base = BASE[sex];
-    photo = { per, fac: { ws: clamp(mine.sw / base.sw, 0.85, 1.18), wh: clamp(mine.hw / base.hw, 0.85, 1.18), fl: clamp(mine.leg / base.leg, 0.9, 1.1) } };
-    reshapeAll();
-    const bits = [pct(photo.fac.ws, "broader shoulders", "narrower shoulders"), pct(photo.fac.wh, "wider hips", "narrower hips"), pct(photo.fac.fl, "longer legs", "shorter legs")].filter(Boolean);
-    $("photoTitle").textContent = "Shaped from your photo";
-    $("photoText").textContent = bits.length ? `Against the standard figure: ${bits.join(", ")}.` : "Your proportions match the standard figure.";
+    const px = photoPixels(img), raw = await findPose(px), pts = raw.map((q) => ({ x: q.x / px.s, y: q.y / px.s, s: q.s }));
+    drawPhoto(px, pts);
+    if ([0, 1, 2, 5, 6, 11, 12, 13, 14, 15, 16].some((i) => pts[i].s < 0.25)) { $("photoTitle").textContent = "Couldn't see a whole body"; $("photoText").textContent = "Try a photo of you standing head to feet, facing the camera, arms a little away from your sides."; $("photoDone").hidden = false; return; }
+    // The outline, over a square around the whole body.
+    const shY = (pts[5].y + pts[6].y) / 2, ankY = (pts[15].y + pts[16].y) / 2, span = ankY - shY, cx = (pts[11].x + pts[12].x) / 2;
+    const top = pts[0].y - 0.35 * span, bot = ankY + 0.08 * span, side = (bot - top) * 1.06;
+    const o = await findOutline(px, { x0: cx - side / 2, y0: top - (side - (bot - top)) / 2, side });
+    const m = measure(px, pts, o);
+    const look = lookFrom(m, sex);
+    if (!look) throw new Error("no base");
+    lookBefore = STATE.look; STATE.look = look; applyLook(); persist();
+    const k = look.k;
+    const bits = [pct(k.sh || 1, "broader shoulders", "narrower shoulders"), pct(k.waist || 1, "wider waist", "narrower waist"), pct(k.hip || 1, "wider hips", "narrower hips"), pct(k.thigh || 1, "fuller thighs", "slimmer thighs"), pct(k.calf || 1, "fuller calves", "slimmer calves"), pct(k.fl || 1, "longer legs", "shorter legs")].filter(Boolean);
+    $("photoTitle").textContent = "Now it looks like you";
+    $("photoText").textContent = (bits.length ? `Against the standard figure: ${bits.join(", ")}.` : "Your proportions are close to the standard figure.") + (look.skin ? " Skin tone" + (look.hair ? " and hair colour" : "") + " from your photo." : "");
+    $("photoUndo").hidden = $("photoDone").hidden = false;
   } catch (err) {
     $("photoTitle").textContent = "Couldn't read that photo";
     $("photoText").textContent = "The body finder didn't load on this phone.";
+    $("photoDone").hidden = false;
     post({ type: "error", what: "photo", detail: String(err && err.message || err) });
   } finally { URL.revokeObjectURL(url); }
 });

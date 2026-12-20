@@ -67,6 +67,9 @@ describe("parseBodyMap", () => {
   });
   it("starts empty from nothing or junk", () => {
     expect(parseBodyMap(null)).toEqual({ mine: [], hidden: [], where: {} });
+    const looked = parseBodyMap(JSON.stringify({ look: { k: { ws: 1.08, wh: "x", fl: 9 }, skin: [1, 0.9, 0.8], hair: [5, 0, 0] } }));
+    expect(looked.look).toEqual({ k: { ws: 1.08 }, skin: [1, 0.9, 0.8] });
+    expect(parseBodyMap(JSON.stringify({ look: { k: {} } })).look).toBeUndefined();
     expect(parseBodyMap("{")).toEqual({ mine: [], hidden: [], where: {} });
   });
 });

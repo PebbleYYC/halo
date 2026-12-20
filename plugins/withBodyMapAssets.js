@@ -1,7 +1,7 @@
 // Puts the Body map's page and files in the APK's assets (android/app/src/main/assets/bodymap), where its WebView
 // opens them as file:///android_asset/bodymap/… : the page, three.js, the anatomy, the figures' textures (skin, hair,
-// eyebrows, eyelashes), TensorFlow.js and MoveNet
-// (for shaping the figure from a photo, on the phone) and Inter for its text. Opening them straight from the APK
+// eyebrows, eyelashes), TensorFlow.js, MoveNet and
+// BlazePose (for the body's outline) (for shaping the figure from a photo, on the phone) and Inter for its text. Opening them straight from the APK
 // needs nothing unpacked first. Survives `expo prebuild --clean`.
 const fs = require("fs");
 const path = require("path");
@@ -14,6 +14,8 @@ const FILES = [
   ["assets/bodymap/tf.bmjs", "tf.js"],
   ["assets/bodymap/movenet.bmj", "movenet.json"],
   ["assets/bodymap/movenet.bmw", "movenet.bin"],
+  ["assets/bodymap/blazepose.bmj", "blazepose.json"],
+  ["assets/bodymap/blazepose.bmw", "blazepose.bin"],
   ["assets/bodymap/skin-male.jpg", "skin-male.jpg"],
   ["assets/bodymap/skin-female.jpg", "skin-female.jpg"],
   ["assets/bodymap/hair-male.png", "hair-male.png"],
