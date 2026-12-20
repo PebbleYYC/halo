@@ -1,25 +1,30 @@
 // The Body map's own marks, kept on this phone only (AsyncStorage), never synced, exported or sent to an AI provider:
 // the places you tapped to say it hurts, the Journal symptoms you hid from the figure, where on the head a
-// Journal headache sat, and the look the figure took from your photo (only a mix of body shapes and two colours, never
-// the photo). The page owns their shape (assets/bodymap/body.html); this only keeps what it sends.
+// Journal headache sat, and the likeness the figure took from your photo (the photo itself, cut to the body, stays here
+// on the phone with it). The page owns their shape (assets/bodymap/body.html); this only keeps what it sends.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const BODY_MAP_KEY = "halo.bodymap";
 
 export type BodyMapMark = { id: string; region: string; p: [number, number, number]; sev: 1 | 2 | 3; from: string; layer?: string; head?: boolean; where?: string | null };
-/** The figure's look, read from a photo: how much of each body shape (-1 to 1) is mixed in, and skin and hair colour. */
-export type BodyMapLook = { w: Record<string, number>; skin?: [number, number, number]; hair?: [number, number, number] };
+/** The figure's likeness from a photo: the photo itself (JPEG) and its mask (PNG), cut to the body; the points paired
+ * between the figure and the photo; how photo pixels map to the figure; and where the face is. */
+export type BodyMapLook = { sx: "male" | "female"; photo: string; mask: string; pairs: number[][]; map: { k: number; pa: [number, number]; fa: [number, number] }; face?: [number, number, number] };
 export type BodyMapState = { mine: BodyMapMark[]; hidden: string[]; where: Record<string, string>; look?: BodyMapLook };
 export const EMPTY_BODY_MAP: BodyMapState = { mine: [], hidden: [], where: {} };
 
-const colour = (c: unknown): c is [number, number, number] => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === "number" && v >= 0 && v <= 4);
-/** A look, keeping only shape amounts that are numbers from -1 to 1. */
+const nums = (v: unknown, n: number): v is number[] => Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && Number.isFinite(x));
+/** A likeness, kept only when every part is there and the right shape (and the pictures are image data, under 2 MB). */
 function parseLook(l: unknown): BodyMapLook | undefined {
   if (!l || typeof l !== "object") return undefined;
   const o = l as Partial<BodyMapLook>;
-  if (!o.w || typeof o.w !== "object") return undefined;
-  const w = Object.fromEntries(Object.entries(o.w).filter(([, v]) => typeof v === "number" && v >= -1 && v <= 1));
-  return { w, ...(colour(o.skin) ? { skin: o.skin } : {}), ...(colour(o.hair) ? { hair: o.hair } : {}) };
+  if (o.sx !== "male" && o.sx !== "female") return undefined;
+  if (typeof o.photo !== "string" || !o.photo.startsWith("data:image/jpeg") || o.photo.length > 2_000_000) return undefined;
+  if (typeof o.mask !== "string" || !o.mask.startsWith("data:image/png") || o.mask.length > 1_000_000) return undefined;
+  if (!Array.isArray(o.pairs) || o.pairs.length < 10 || o.pairs.length > 400 || !o.pairs.every((p) => nums(p, 4))) return undefined;
+  const m = o.map;
+  if (!m || typeof m.k !== "number" || !Number.isFinite(m.k) || !nums(m.pa, 2) || !nums(m.fa, 2)) return undefined;
+  return { sx: o.sx, photo: o.photo, mask: o.mask, pairs: o.pairs, map: { k: m.k, pa: m.pa, fa: m.fa }, ...(nums(o.face, 3) ? { face: o.face } : {}) };
 }
 const spot = (p: unknown): p is [number, number, number] => Array.isArray(p) && p.length === 3 && p.every((v) => typeof v === "number" && Number.isFinite(v));
 

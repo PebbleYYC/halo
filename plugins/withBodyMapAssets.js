@@ -15,7 +15,6 @@ const FILES = [
   ["assets/bodymap/movenet.bmj", "movenet.json"],
   ["assets/bodymap/movenet.bmw", "movenet.bin"],
   ["assets/bodymap/blazepose.bmj", "blazepose.json"],
-  ["assets/bodymap/shapes.bmd", "shapes.json"],
   ["assets/bodymap/blazepose.bmw", "blazepose.bin"],
   ["assets/bodymap/skin-male.jpg", "skin-male.jpg"],
   ["assets/bodymap/skin-female.jpg", "skin-female.jpg"],
