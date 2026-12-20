@@ -1,6 +1,7 @@
 // Puts the Body map's page and files in the APK's assets (android/app/src/main/assets/bodymap), where its WebView
-// opens them as file:///android_asset/bodymap/… : the page, three.js, the anatomy, and Inter for its text. Opening
-// them straight from the APK needs nothing unpacked first. Survives `expo prebuild --clean`.
+// opens them as file:///android_asset/bodymap/… : the page, three.js, the anatomy, the figures' textures (skin, hair,
+// eyebrows, eyelashes, eyes) and Inter for its text. Opening them straight from the APK needs nothing unpacked
+// first. Survives `expo prebuild --clean`.
 const fs = require("fs");
 const path = require("path");
 const { withDangerousMod } = require("@expo/config-plugins");
@@ -9,6 +10,16 @@ const FILES = [
   ["assets/bodymap/body.html", "body.html"],
   ["assets/bodymap/three.bmjs", "three.js"],
   ["assets/bodymap/anatomy.bmd", "anatomy.json"],
+  ["assets/bodymap/skin-male.jpg", "skin-male.jpg"],
+  ["assets/bodymap/skin-female.jpg", "skin-female.jpg"],
+  ["assets/bodymap/hair-male.png", "hair-male.png"],
+  ["assets/bodymap/hair-female.png", "hair-female.png"],
+  ["assets/bodymap/brows-male.png", "brows-male.png"],
+  ["assets/bodymap/brows-female.png", "brows-female.png"],
+  ["assets/bodymap/lashes-male.png", "lashes-male.png"],
+  ["assets/bodymap/lashes-female.png", "lashes-female.png"],
+  ["assets/bodymap/eyes-male.jpg", "eyes-male.jpg"],
+  ["assets/bodymap/eyes-female.jpg", "eyes-female.jpg"],
   ["node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf", "inter-400.ttf"],
   ["node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf", "inter-600.ttf"],
   ["node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf", "inter-700.ttf"],
