@@ -539,7 +539,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     // Over each eye a clear, glossy cornea, which catches the studio's lights.
     meshes.cornea = [0, 1].map(() => { const m = new T.Mesh(new T.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, 0.62).rotateX(Math.PI / 2), studio(new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0, ior: 1.38, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 2.2, depthWrite: false }), { exposure: 1.2 })); m.renderOrder = 7; return m; });
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
-    meshes.beard = FIG.male ? makeBeard(FIG.male) : null;
+    meshes.beard = FIG.male ? makeBodyHair(FIG.male) : null;
     meshes.figure = new T.Group(); if (meshes.beard) meshes.figure.add(meshes.beard); meshes.figure.add(meshes.skin, meshes.hair, meshes.hairSoft, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
 
     // The inner layers of one figure, as meshes; both figures are built, and only the one showing is in the scene.
@@ -624,7 +624,7 @@ function setSex(next) {
   for (const k of ["hair", "brows", "lashes", "eyes"]) meshes[k].geometry = F[k];
   meshes.hairSoft.geometry = F.hair; meshes.hairSoft.material.map = F.tex.hair; meshes.hairSoft.material.needsUpdate = true;
   // (the man's hair a shade darker than its texture: a deep brown)
-  for (const k of ["hair", "hairSoft"]) meshes[k].material.color.setRGB(...(sex === "male" ? [0.5, 0.44, 0.4] : [1, 1, 1]));
+  for (const k of ["hair", "hairSoft"]) meshes[k].material.color.setRGB(...(sex === "male" ? [0.3, 0.27, 0.25] : [1, 1, 1]));
   if (meshes.beard) meshes.beard.visible = sex === "male";
   for (const k of ["skin", "hair", "brows", "lashes", "eyes"]) { meshes[k].material.map = F.tex[k]; meshes[k].material.needsUpdate = true; }
   MID = sex === "female" ? 0.79 : 0.86;
@@ -651,7 +651,7 @@ function scalp(skin, hairG, white, sx) {
   { const o = cover.slice(); for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { const az = ((u + 0.5) / W) * 2 - 1; if (Math.abs(az) > 0.3) continue; let m = 1; for (let dv = 0; dv <= 4; dv++) m = Math.min(m, o[Math.min(H - 1, v + dv) * W + u]); cover[v * W + u] = m; } }
   // a soft edge: two passes of a small blur
   for (let pass = 0; pass < 2; pass++) { const o = cover.slice(); for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { let s0 = 0, n0 = 0; for (let dv = -1; dv <= 1; dv++) for (let du = -1; du <= 1; du++) { const vv = v + dv; if (vv < 0 || vv >= H) continue; s0 += o[vv * W + ((u + du + W) % W)]; n0++; } cover[v * W + u] = s0 / n0; } }
-  const tint = sx === "female" ? [0.2, 0.12, 0.08] : [0.13, 0.1, 0.085];
+  const tint = sx === "female" ? [0.2, 0.12, 0.08] : [0.09, 0.075, 0.065];
   for (let i = 0; i < sp.length; i += 3) {
     if (sp[i + 1] < cy - 0.05) continue;                        // the head only, not the neck under a ponytail
     const c = cellOf(sp[i], sp[i + 1], sp[i + 2]); if (c < 0) continue;
@@ -713,51 +713,81 @@ function beardMask(g) {
   }
   return w;
 }
-let beardSkin = null;
-function makeBeard(F) {
-  const g = F.skin, w = beardMask(g), idx = g.index.array, keep = [], map = new Map(), src = [];
-  for (let t = 0; t < idx.length; t += 3) if (w[idx[t]] > 0.02 || w[idx[t + 1]] > 0.02 || w[idx[t + 2]] > 0.02) for (let j = 0; j < 3; j++) { const v = idx[t + j]; if (!map.has(v)) { map.set(v, src.length); src.push(v); } keep.push(map.get(v)); }
-  // strands: dark, a little curled, each its own shade, a rare grey; planar from the front, so they run down the face
-  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const strandTex = (count, len, alpha) => {
-    const N = 512, c = document.createElement("canvas"); c.width = c.height = N; const cg = c.getContext("2d"); cg.lineCap = "round";
-    for (let i = 0; i < count; i++) {
-      const x = rnd() * N, y = rnd() * N, l = len * (0.5 + rnd()), a = Math.PI / 2 + (rnd() - 0.5) * 1.3, grey = rnd() < 0.015, sh = grey ? 120 + rnd() * 60 : 12 + rnd() * 40;
-      cg.strokeStyle = `rgba(${sh + (grey ? 0 : 10)},${sh + (grey ? 0 : 5)},${sh},${alpha * (0.6 + rnd() * 0.4)})`; cg.lineWidth = 0.7 + rnd() * 0.8;
-      const bx = x + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * l * 0.5, by = y + Math.sin(a) * l * 0.5;
-      // (strands near an edge are drawn again across it, so the tiles meet without a seam)
-      for (const ox of x < 24 ? [0, N] : x > N - 24 ? [0, -N] : [0]) for (const oy of y < 24 ? [0, N] : y > N - 24 ? [0, -N] : [0]) {
-        cg.beginPath(); cg.moveTo(x + ox, y + oy); cg.quadraticCurveTo(bx + ox, by + oy, x + Math.cos(a) * l + ox, y + Math.sin(a) * l + oy); cg.stroke();
-      }
+// The man's body hair: a trimmed patch over the pubis with a faint line up to the navel, and light hair over the
+// chest. Weights like the beard's.
+function bodyHairMasks(g) {
+  const p = g.attributes.position.array, n = p.length / 3, pubic = new Float32Array(n), chest = new Float32Array(n);
+  const smooth = (e, d) => Math.min(1, Math.max(0, e / d));
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], ax = Math.abs(x);
+    if (z < 0.02) continue;
+    // pubic: wider at the top, tapering down to the base of the penis
+    if (y > 0.86 && y < 0.975) {
+      const hw = 0.02 + 0.05 * Math.sin(Math.PI / 2 * Math.min(1, Math.max(0, (y - 0.872) / 0.075)));
+      const top = 0.95 - 4 * ax * ax;                                     // a soft arch, not a straight edge
+      pubic[i] = smooth(top - y, 0.022) * smooth(y - 0.871, 0.005) * smooth(hw - ax, 0.02);
     }
-    const tex = new T.CanvasTexture(c); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.encoding = T.sRGBEncoding; tex.anisotropy = 4; return tex;
-  };
-  const dense = strandTex(30000, 6, 1), loose = strandTex(9000, 11, 0.9);
-  // stacked shells for depth: dense near the skin, looser and wispier further out, thinning first at the edges
-  const LAYERS = 6, group = new T.Group(), layers = [];
-  for (let L = 0; L < LAYERS; L++) {
-    const f = L / (LAYERS - 1), geo = new T.BufferGeometry();
+    // the line up to the navel, faint
+    if (y > 0.94 && y < 1.08) pubic[i] = Math.max(pubic[i], 0.5 * smooth(1.068 - y, 0.03) * smooth(0.008 + 0.01 * smooth(0.985 - y, 0.05) - ax, 0.008));
+    // chest: across the breastbone and between the pecs, thinning out toward the sides and down the middle
+    if (y > 1.08 && y < 1.37 && z > 0.04) {
+      const hw = 0.012 + 0.075 * smooth(y - 1.16, 0.09);
+      chest[i] = 0.9 * smooth(1.33 - y, 0.05) * smooth(y - 1.09, 0.05) * smooth(hw - ax, 0.05);
+    }
+  }
+  return { pubic, chest };
+}
+let shellSeed = 11; const shellRnd = () => ((shellSeed = (shellSeed * 16807) % 2147483647) / 2147483647);
+// Strands drawn into a tile: dark, each its own shade, a rare grey; curl bends them, spread scatters their direction.
+function strandTex(count, len, alpha, curl = 0.5, spread = 1.3) {
+  const rnd = shellRnd, N = 512, c = document.createElement("canvas"); c.width = c.height = N; const cg = c.getContext("2d"); cg.lineCap = "round";
+  for (let i = 0; i < count; i++) {
+    const x = rnd() * N, y = rnd() * N, l = len * (0.5 + rnd()), a = Math.PI / 2 + (rnd() - 0.5) * spread, grey = rnd() < 0.015, sh = grey ? 120 + rnd() * 60 : 12 + rnd() * 40;
+    cg.strokeStyle = `rgba(${sh + (grey ? 0 : 10)},${sh + (grey ? 0 : 5)},${sh},${alpha * (0.6 + rnd() * 0.4)})`; cg.lineWidth = 0.7 + rnd() * 0.8;
+    const bx = x + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * l * curl * 2, by = y + Math.sin(a) * l * 0.5 + (rnd() - 0.5) * l * curl;
+    // (strands near an edge are drawn again across it, so the tiles meet without a seam)
+    for (const ox of x < 24 ? [0, N] : x > N - 24 ? [0, -N] : [0]) for (const oy of y < 24 ? [0, N] : y > N - 24 ? [0, -N] : [0]) {
+      cg.beginPath(); cg.moveTo(x + ox, y + oy); cg.quadraticCurveTo(bx + ox, by + oy, x + Math.cos(a) * l + ox, y + Math.sin(a) * l + oy); cg.stroke();
+    }
+  }
+  const tex = new T.CanvasTexture(c); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.encoding = T.sRGBEncoding; tex.anisotropy = 4; return tex;
+}
+// A patch of hair as stacked shells over the skin where w > 0: dense near the skin, looser further out, thinning
+// first at the edges. o: { key, layers, depth (m), dense: tex, loose: tex, darken (the skin under it) }.
+function hairShell(F, w, o) {
+  const g = F.skin, idx = g.index.array, keep = [], map = new Map(), src = [];
+  for (let t = 0; t < idx.length; t += 3) if (w[idx[t]] > 0.02 || w[idx[t + 1]] > 0.02 || w[idx[t + 2]] > 0.02) for (let j = 0; j < 3; j++) { const v = idx[t + j]; if (!map.has(v)) { map.set(v, src.length); src.push(v); } keep.push(map.get(v)); }
+  const group = new T.Group(), layers = [];
+  for (let L = 0; L < o.layers; L++) {
+    const f = o.layers > 1 ? L / (o.layers - 1) : 0, geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.BufferAttribute(new Float32Array(src.length * 3), 3)); geo.setAttribute("uv", new T.BufferAttribute(new Float32Array(src.length * 2), 2));
     geo.setAttribute("fade", new T.BufferAttribute(Float32Array.from(src, (v) => w[v]), 1)); geo.setIndex(keep);
-    const mat = studio(strands(new T.MeshStandardMaterial({ map: L < 3 ? dense : loose, color: new T.Color(0.7, 0.62, 0.56), transparent: true, alphaTest: 0.1, depthWrite: false, side: T.DoubleSide, roughness: 0.75 }), [0.16, 0.12, 0.1]));
-    const before = mat.onBeforeCompile, lo = (0.55 * f).toFixed(3), hi = (0.55 * f + 0.4).toFixed(3);
+    const mat = studio(strands(new T.MeshStandardMaterial({ map: L < o.layers / 2 ? o.dense : o.loose, color: new T.Color(0.7, 0.62, 0.56), transparent: true, alphaTest: 0.1, depthWrite: false, side: T.DoubleSide, roughness: 0.75 }), [0.16, 0.12, 0.1]));
+    const before = mat.onBeforeCompile, lo = (0.55 * f).toFixed(3), hi = (0.55 * f + o.ramp).toFixed(3);
     mat.onBeforeCompile = (sh, r) => { before(sh, r); sh.vertexShader = sh.vertexShader.replace("void main() {", "attribute float fade;\nvarying float vFade;\nvoid main() {\n  vFade = fade;"); sh.fragmentShader = sh.fragmentShader.replace("void main() {", "varying float vFade;\nvoid main() {").replace("#include <alphatest_fragment>", `diffuseColor.a *= smoothstep(${lo}, ${hi}, vFade);\n#include <alphatest_fragment>`); };
-    mat.customProgramCacheKey = () => "beard" + L;
-    const mesh = new T.Mesh(geo, mat); mesh.renderOrder = 3 + L; group.add(mesh); layers.push({ mesh, f, shift: [rnd(), rnd()] });
+    mat.customProgramCacheKey = () => o.key + L;
+    const mesh = new T.Mesh(geo, mat); mesh.renderOrder = 3 + L; group.add(mesh); layers.push({ mesh, f, shift: [shellRnd(), shellRnd()] });
   }
-  // the skin under it, dark where the beard is thick
-  for (let i = 0; i < w.length; i++) if (w[i] > 0) for (let k = 0; k < 3; k++) F.L.base[i * 3 + k] *= 1 - 0.85 * w[i] * [1, 1.05, 1.1][k];
-  F.beard = { layers, src, w };
+  for (let i = 0; i < w.length; i++) if (w[i] > 0) for (let k = 0; k < 3; k++) F.L.base[i * 3 + k] *= 1 - o.darken * w[i] * [1, 1.05, 1.1][k];
+  (F.shells = F.shells || []).push({ layers, src, w, depth: o.depth });
   return group;
 }
-// Keeps the beard on the skin (it moves with the build): each shell further out along the skin's normals, up to about 9 mm where it's full.
-function beardFollow() {
-  const F = FIG[sex], b = F && F.beard; if (!b) return;
+// The man's hair on the face and body, all in one group.
+function makeBodyHair(F) {
+  const group = new T.Group(), m = bodyHairMasks(F.skin);
+  group.add(hairShell(F, beardMask(F.skin), { key: "beard", ramp: 0.4, layers: 6, depth: 0.006, dense: strandTex(30000, 6, 1), loose: strandTex(9000, 11, 0.9), darken: 0.85 }));
+  group.add(hairShell(F, m.pubic, { key: "pubic", ramp: 0.7, layers: 4, depth: 0.0035, dense: strandTex(22000, 7, 1, 1.4, 3), loose: strandTex(7000, 10, 0.9, 1.6, 3.5), darken: 0.7 }));
+  group.add(hairShell(F, m.chest, { key: "chest", ramp: 0.9, layers: 1, depth: 0.0015, dense: strandTex(1800, 13, 0.9, 0.9, 2.2), loose: null, darken: 0.12 }));
+  return group;
+}
+// Keeps the hair on the skin (it moves with the build): each shell further out along the skin's normals.
+function hairFollow() {
+  const F = FIG[sex]; if (!F || !F.shells) return;
   const p = F.skin.attributes.position.array, nr = F.skin.attributes.normal.array;
-  for (const { mesh, f, shift } of b.layers) {
+  for (const b of F.shells) for (const { mesh, f, shift } of b.layers) {
     const g = mesh.geometry, pos = g.attributes.position.array, uv = g.attributes.uv.array;
     b.src.forEach((v, k) => {
-      const o = 0.0006 + (0.001 + 0.005 * f) * Math.pow(b.w[v], 1.5);
+      const o = 0.0006 + (0.001 + (b.depth - 0.001) * f) * Math.pow(b.w[v], 1.5);
       for (let c = 0; c < 3; c++) pos[k * 3 + c] = p[v * 3 + c] + nr[v * 3 + c] * o;
       uv[k * 2] = p[v * 3] * 9 + shift[0]; uv[k * 2 + 1] = -p[v * 3 + 1] * 9 + shift[1];
     });
@@ -836,7 +866,7 @@ function shape() {
   }
   L.skin.g.attributes.position.needsUpdate = true;
   smoothNormals(L.skin.g);
-  beardFollow();
+  hairFollow();
   L.skin.g.computeBoundingSphere();
 }
 
