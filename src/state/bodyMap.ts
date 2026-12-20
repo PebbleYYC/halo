@@ -9,7 +9,7 @@ export const BODY_MAP_KEY = "halo.bodymap";
 export type BodyMapMark = { id: string; region: string; p: [number, number, number]; sev: 1 | 2 | 3; from: string; layer?: string; head?: boolean; where?: string | null };
 /** The figure's likeness from a photo: the photo itself (JPEG) and its mask (PNG), cut to the body; the points paired
  * between the figure and the photo; how photo pixels map to the figure; and where the face is. */
-export type BodyMapLook = { sx: "male" | "female"; photo: string; mask: string; pairs: number[][]; map: { k: number; pa: [number, number]; fa: [number, number] }; face?: [number, number, number] };
+export type BodyMapLook = { sx: "male" | "female"; photo: string; mask: string; pairs: number[][]; map: { k: number; pa: [number, number]; fa: [number, number] }; face?: [number, number, number]; iris?: [number, number, number] };
 export type BodyMapState = { mine: BodyMapMark[]; hidden: string[]; where: Record<string, string>; look?: BodyMapLook };
 export const EMPTY_BODY_MAP: BodyMapState = { mine: [], hidden: [], where: {} };
 
@@ -24,7 +24,7 @@ function parseLook(l: unknown): BodyMapLook | undefined {
   if (!Array.isArray(o.pairs) || o.pairs.length < 10 || o.pairs.length > 400 || !o.pairs.every((p) => nums(p, 4))) return undefined;
   const m = o.map;
   if (!m || typeof m.k !== "number" || !Number.isFinite(m.k) || !nums(m.pa, 2) || !nums(m.fa, 2)) return undefined;
-  return { sx: o.sx, photo: o.photo, mask: o.mask, pairs: o.pairs, map: { k: m.k, pa: m.pa, fa: m.fa }, ...(nums(o.face, 3) ? { face: o.face } : {}) };
+  return { sx: o.sx, photo: o.photo, mask: o.mask, pairs: o.pairs, map: { k: m.k, pa: m.pa, fa: m.fa }, ...(nums(o.face, 3) ? { face: o.face } : {}), ...(nums(o.iris, 3) && o.iris.every((v) => v >= 0 && v <= 255) ? { iris: o.iris } : {}) };
 }
 const spot = (p: unknown): p is [number, number, number] => Array.isArray(p) && p.length === 3 && p.every((v) => typeof v === "number" && Number.isFinite(v));
 

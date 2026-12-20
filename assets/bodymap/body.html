@@ -347,6 +347,9 @@ const camera = new T.PerspectiveCamera(28, 1, 0.02, 50);
 scene.add(new T.HemisphereLight(0xfff6ee, 0x2a3a40, 0.85));
 const key = new T.DirectionalLight(0xffffff, 0.75); key.position.set(1.2, 2.5, 3); scene.add(key);
 const back = new T.DirectionalLight(0x9fd4ff, 0.35); back.position.set(-2, 1, -2.5); scene.add(back);
+// the studio's other two lights: a soft fill from the left, and a rim from behind that outlines the figure and its hair
+const fill = new T.DirectionalLight(0xe8eeff, 0.3); fill.position.set(-2.5, 1.2, 2); scene.add(fill);
+const rimL = new T.DirectionalLight(0xffffff, 0.55); rimL.position.set(0.8, 2.2, -3); scene.add(rimL);
 const pivot = new T.Group(); scene.add(pivot);
 // A soft studio for the skin and hair to reflect (the other layers don't use it): a dim room with a warm light
 // above in front, a fill to the side and a cool one behind.
@@ -358,6 +361,82 @@ const pivot = new T.Group(); scene.add(pivot);
   const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(room, 0.04).texture; pm.dispose();
 }
 const rim = { value: new T.Color("#30d158") };
+
+// The studio finish for the realistic figure (skin, hair, eyes): its colour textures are read as sRGB and lit in linear
+// light, then tone-mapped (ACES filmic) and written back as sRGB. A faint red glow under the skin stands in for light
+// scattering through it. The x-ray and the marks keep their own, flat look.
+const ACES = `
+vec3 haloACES(vec3 c) {
+  const mat3 i = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+  const mat3 o = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+  c = i * c; vec3 a = c * (c + 0.0245786) - 0.000090537; vec3 b = c * (0.983729 * c + 0.4329510) + 0.238081;
+  return clamp(o * (a / b), 0.0, 1.0);
+}`;
+function studio(mat, { exposure = 1.35, sss = 0 } = {}) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (before) before(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", `${ACES}\nvoid main() {`)
+      .replace("#include <dithering_fragment>", `
+        ${sss ? `gl_FragColor.rgb += diffuseColor.rgb * vec3(1.0, 0.32, 0.2) * ${sss.toFixed(3)};` : ""}
+        gl_FragColor.rgb = LinearTosRGB(vec4(haloACES(gl_FragColor.rgb * ${exposure.toFixed(2)}), 1.0)).rgb;
+        #include <dithering_fragment>`);
+  };
+  const key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => "";
+  mat.customProgramCacheKey = () => `${key()}-studio-${exposure}-${sss}`;
+  mat.needsUpdate = true;
+  return mat;
+}
+// Hair that shines like hair: a highlight along the strands (Kajiya-Kay), bright and narrow, with a second, wider one
+// in the hair's own colour. The strands run down the cards.
+const hairLight = { value: new T.Vector3(0.4, 0.8, 0.5) };
+function strands(mat, tint) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (before) before(sh, r);
+    sh.uniforms.uKey = hairLight; sh.uniforms.uTint = { value: new T.Color(...tint) };
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", "uniform vec3 uKey;\nuniform vec3 uTint;\nvoid main() {")
+      .replace("#include <dithering_fragment>", `
+        {
+          vec3 n = normalize(normal), v = normalize(vViewPosition), dn = normalize((viewMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz);
+          vec3 t = normalize(dn - n * dot(n, dn)), h = normalize(normalize(uKey) + v);
+          float th = dot(t, h), s1 = pow(sqrt(max(0.0, 1.0 - th * th)), 90.0), th2 = dot(normalize(t + n * 0.12), h), s2 = pow(sqrt(max(0.0, 1.0 - th2 * th2)), 18.0);
+          float lit = clamp(dot(n, normalize(uKey)) * 0.5 + 0.5, 0.0, 1.0);
+          gl_FragColor.rgb += (vec3(0.07) * s1 + uTint * 0.12 * s2) * lit;
+        }
+        #include <dithering_fragment>`);
+  };
+  const key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => "";
+  mat.customProgramCacheKey = () => `${key()}-strands`;
+  mat.needsUpdate = true;
+  return mat;
+}
+// Fine skin detail, tiled over the body: pores and creases as a normal map, and roughness that varies with them.
+function skinDetail() {
+  const N = 512, c = document.createElement("canvas"); c.width = c.height = N;
+  const g = c.getContext("2d"), h = new Float32Array(N * N);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 5200; i++) {
+    const x = rnd() * N, y = rnd() * N, r = 0.8 + rnd() * 1.6, d = 0.4 + rnd() * 0.6;
+    for (let yy = Math.floor(y - r * 2); yy <= y + r * 2; yy++) for (let xx = Math.floor(x - r * 2); xx <= x + r * 2; xx++) {
+      const q = ((xx % N) + N) % N + (((yy % N) + N) % N) * N, e = Math.hypot(xx - x, yy - y) / r; if (e < 2) h[q] -= d * Math.exp(-e * e * 1.5);
+    }
+  }
+  for (let i = 0; i < 70; i++) { // faint creases
+    let x = rnd() * N, y = rnd() * N; const a = rnd() * Math.PI;
+    for (let t = 0; t < 40; t++) { x += Math.cos(a) * 1.3; y += Math.sin(a) * 1.3; const q = ((Math.round(x) % N) + N) % N + (((Math.round(y) % N) + N) % N) * N; h[q] -= 0.35; }
+  }
+  const im = g.createImageData(N, N), rIm = g.createImageData(N, N), at = (x, y) => h[((x % N) + N) % N + (((y % N) + N) % N) * N];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = (at(x + 1, y) - at(x - 1, y)) * 0.9, dy = (at(x, y + 1) - at(x, y - 1)) * 0.9, l = Math.hypot(dx, dy, 1), o = (y * N + x) * 4;
+    im.data[o] = Math.round((-dx / l * 0.5 + 0.5) * 255); im.data[o + 1] = Math.round((-dy / l * 0.5 + 0.5) * 255); im.data[o + 2] = Math.round((1 / l * 0.5 + 0.5) * 255); im.data[o + 3] = 255;
+    const rv = Math.round(Math.min(1, Math.max(0, 0.9 - at(x, y) * 0.12)) * 255); rIm.data[o] = rIm.data[o + 1] = rIm.data[o + 2] = rv; rIm.data[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  const r = document.createElement("canvas"); r.width = r.height = N; r.getContext("2d").putImageData(rIm, 0, 0);
+  const tex = (cv) => { const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(36, 36); t.anisotropy = 4; return t; };
+  return { normal: tex(c), rough: tex(r) };
+}
 
 // A material lit as usual, with a glowing outline (a fresnel rim) in the Recovery colour. "ghost" makes it see-through.
 function rimmed(base, { ghost = 0, rimMix = 0.35, power = 2.5, fibres = false } = {}) {
@@ -446,7 +525,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     };
     // The figures: skin (tinted by vertex colour where it hurts), hair, eyebrows, eyelashes and eyes.
     const H = window.HALO || {};
-    const texture = (file) => { const t = new T.TextureLoader().load(file); t.flipY = false; t.anisotropy = 4; t.colorSpace = T.SRGBColorSpace; return t; };
+    const texture = (file) => { const t = new T.TextureLoader().load(file); t.flipY = false; t.anisotropy = 4; t.encoding = T.sRGBEncoding; return t; };
     for (const [sx, f] of Object.entries(d.figures || {})) {
       const part = (m) => {
         const q = new Uint16Array(bin(m.p)), pos = new Float32Array(q.length), sp = m.hi.map((h, i) => h - m.lo[i]);
@@ -456,7 +535,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
         const g = new T.BufferGeometry();
         g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("uv", new T.BufferAttribute(uv, 2));
         g.setIndex(new T.BufferAttribute(m.i32 ? new Uint32Array(bin(m.i)) : new Uint16Array(bin(m.i)), 1));
-        if (m.c) { const c = new Uint8Array(bin(m.c)), cf = new Float32Array(c.length); for (let i = 0; i < c.length; i++) cf[i] = c[i] / 255; g.setAttribute("color", new T.BufferAttribute(cf, 3)); }
+        if (m.c) { const c = new Uint8Array(bin(m.c)), cf = new Float32Array(c.length); for (let i = 0; i < c.length; i++) cf[i] = Math.pow(c[i] / 255, 2.2); g.setAttribute("color", new T.BufferAttribute(cf, 3)); g.userData.colors = cf.slice(); }
         if (m.w) g.userData.weld = new Uint32Array(bin(m.w));
         smoothNormals(g);
         return g;
@@ -471,16 +550,17 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     for (const [sx, f] of Object.entries(d.fields || {})) FIELDS[sx] = { ...f, d: new Int16Array(bin(f.d)) };
     const first = FIG.male || Object.values(FIG)[0];
     L.skin = first.L;
-    const skinMat = new T.MeshPhysicalMaterial({ map: first.tex.skin, vertexColors: true, roughness: 0.5, metalness: 0, side: T.DoubleSide, sheen: 0.4, sheenRoughness: 0.5, sheenColor: new T.Color(0xffb8a0), envMapIntensity: 0.5 });
-    photoize(skinMat);
+    const detail = skinDetail();
+    const skinMat = studio(new T.MeshPhysicalMaterial({ map: first.tex.skin, vertexColors: true, roughness: 0.68, roughnessMap: detail.rough, normalMap: detail.normal, normalScale: new T.Vector2(0.12, 0.12), metalness: 0, side: T.DoubleSide, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new T.Color(0xffb8a0), envMapIntensity: 0.3 }), { sss: 0.05 });
     meshes.skin = new T.Mesh(first.skin, skinMat);
-    meshes.hair = new T.Mesh(first.hair, new T.MeshStandardMaterial({ map: first.tex.hair, alphaTest: 0.35, side: T.DoubleSide, roughness: 0.7 }));
-    meshes.brows = new T.Mesh(first.brows, new T.MeshStandardMaterial({ map: first.tex.brows, transparent: true, alphaTest: 0.05, depthWrite: false, side: T.DoubleSide, roughness: 0.85 }));
-    meshes.lashes = new T.Mesh(first.lashes, new T.MeshStandardMaterial({ map: first.tex.lashes, transparent: true, alphaTest: 0.05, depthWrite: false, side: T.DoubleSide, roughness: 0.85 }));
-    meshes.eyes = new T.Mesh(first.eyes, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.15 }));
-    photoize(meshes.eyes.material);
+    meshes.hair = new T.Mesh(first.hair, studio(strands(new T.MeshStandardMaterial({ map: first.tex.hair, alphaTest: 0.35, side: T.DoubleSide, roughness: 0.7 }), [0.5, 0.35, 0.25])));
+    meshes.brows = new T.Mesh(first.brows, studio(new T.MeshStandardMaterial({ map: first.tex.brows, transparent: true, alphaTest: 0.05, depthWrite: false, side: T.DoubleSide, roughness: 0.85 })));
+    meshes.lashes = new T.Mesh(first.lashes, studio(new T.MeshStandardMaterial({ map: first.tex.lashes, transparent: true, alphaTest: 0.05, depthWrite: false, side: T.DoubleSide, roughness: 0.85 })));
+    meshes.eyes = new T.Mesh(first.eyes, studio(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 })));
+    // Over each eye a clear, glossy cornea, which catches the studio's lights.
+    meshes.cornea = [0, 1].map(() => { const m = new T.Mesh(new T.SphereGeometry(1, 32, 20), studio(new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 2.2, depthWrite: false }), { exposure: 1.2 })); m.renderOrder = 7; return m; });
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
-    meshes.figure = new T.Group(); meshes.figure.add(meshes.skin, meshes.hair, meshes.brows, meshes.lashes, meshes.eyes);
+    meshes.figure = new T.Group(); meshes.figure.add(meshes.skin, meshes.hair, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
 
     // The inner layers of one figure, as meshes; both figures are built, and only the one showing is in the scene.
     // The x-ray of the same person: this figure's skin as glass with a faint wireframe, its skeleton glowing faintly
@@ -565,9 +645,19 @@ function setSex(next) {
   for (const k of ["skin", "hair", "brows", "lashes"]) { meshes[k].material.map = F.tex[k]; meshes[k].material.needsUpdate = true; }
   MID = sex === "female" ? 0.79 : 0.86;
   if (wantDist >= FULL - 0.01) zoomTo(FULL);
-  lookShow();
+  lookShow(); corneas();
   prepShape(); shape(); drawMarkers();
   if (ready) setLayer(layer);
+}
+// Each cornea sits on its eye: the eyes' two balls, found by side, each a sphere a touch larger.
+function corneas() {
+  if (!meshes.cornea) return;
+  const p = meshes.eyes.geometry.attributes.position.array;
+  [1, -1].forEach((sd, k) => {
+    let n = 0, c = [0, 0, 0]; for (let i = 0; i < p.length; i += 3) if (Math.sign(p[i]) === sd) { c[0] += p[i]; c[1] += p[i + 1]; c[2] += p[i + 2]; n++; }
+    c = c.map((v) => v / Math.max(1, n)); let r = 0; for (let i = 0; i < p.length; i += 3) if (Math.sign(p[i]) === sd) r = Math.max(r, Math.hypot(p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2]));
+    meshes.cornea[k].position.set(c[0], c[1], c[2] + r * 0.06); meshes.cornea[k].scale.setScalar(r * 1.02);
+  });
 }
 
 // Make it look like you: from one full-length photo, read on this phone, the figure takes your outline, your skin (the
@@ -744,10 +834,10 @@ function figureFront(sx, view) {
   };
   const sk = F.L.restOrig || F.L.rest;
   const skinG = new T.BufferGeometry(); skinG.setAttribute("position", new T.BufferAttribute(Float32Array.from(sk), 3)); skinG.setAttribute("uv", F.skin.attributes.uv); skinG.setIndex(F.skin.index); skinG.computeVertexNormals();
-  scn.add(new T.Mesh(skinG, new T.MeshStandardMaterial({ map: F.tex.skin, roughness: 0.8, side: T.DoubleSide })));
-  add(F.hair, new T.MeshStandardMaterial({ map: F.tex.hair, alphaTest: 0.35, side: T.DoubleSide }));
-  add(F.eyes, new T.MeshStandardMaterial({ vertexColors: true }));
-  add(F.brows, new T.MeshStandardMaterial({ map: F.tex.brows, transparent: true, alphaTest: 0.05 }));
+  scn.add(new T.Mesh(skinG, studio(new T.MeshStandardMaterial({ map: F.tex.skin, roughness: 0.8, side: T.DoubleSide }))));
+  add(F.hair, studio(new T.MeshStandardMaterial({ map: F.tex.hair, alphaTest: 0.35, side: T.DoubleSide })));
+  add(F.eyes, studio(new T.MeshStandardMaterial({ vertexColors: true })));
+  add(F.brows, studio(new T.MeshStandardMaterial({ map: F.tex.brows, transparent: true, alphaTest: 0.05 })));
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < sk.length; i += 3) { x0 = Math.min(x0, sk[i]); x1 = Math.max(x1, sk[i]); y0 = Math.min(y0, sk[i + 1]); y1 = Math.max(y1, sk[i + 1]); }
   const s = view ? (view.half * 2) / W : Math.max((x1 - x0) / W, (y1 - y0) / H) * 1.08, cx = view ? view.cx : (x0 + x1) / 2, cy = view ? view.cy : (y0 + y1) / 2;
@@ -828,32 +918,45 @@ function skinField(pos, D) {
   for (let o = 0; o < N; o++) if (ws[o] > 1e-6) for (let k = 0; k < 3; k++) d[o * 3 + k] = (acc[o * 3 + k] / ws[o]) * 1000;
   return { lo, step, n, d };
 }
-// The photo on the skin: a second set of texture coordinates (where each point sits in the photo) and how much of the
-// photo it shows (where the camera saw that point straight on, with a tight falloff so the face doesn't smear sideways).
-const photoUni = { tex: { value: null }, on: { value: 0 } };
-function photoize(mat) {
-  const before = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => {
-    if (before) before(s, r);
-    s.uniforms.uPhoto = photoUni.tex; s.uniforms.uPhotoOn = photoUni.on;
-    s.vertexShader = s.vertexShader
-      .replace("void main() {", "attribute vec3 pUVW;\nvarying vec3 vPUVW;\nvarying vec3 vObjN;\nvoid main() {\n  vPUVW = pUVW;\n  vObjN = normalize(normal);");
-    s.fragmentShader = s.fragmentShader
-      .replace("void main() {", "uniform sampler2D uPhoto;\nuniform float uPhotoOn;\nvarying vec3 vPUVW;\nvarying vec3 vObjN;\nvoid main() {")
-      .replace("#include <dithering_fragment>", `
-        if (uPhotoOn > 0.5 && vPUVW.z > 0.001) {
-          float facing = smoothstep(0.02, 0.5, vObjN.z);
-          float w = clamp(vPUVW.z * facing, 0.0, 1.0);
-          vec3 ph = texture2D(uPhoto, vPUVW.xy).rgb;
-          float litLum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 litPhoto = ph * mix(0.65, 1.25, clamp(litLum, 0.0, 1.0));
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, litPhoto, w);
-        }
-        #include <dithering_fragment>`);
+// The photo baked into the skin's own texture (2048 px, in its UV layout): where the camera saw the skin straight on it
+// is the photo, evened out; elsewhere it's the figure's skin in the photo's tone; the two blend over the edge. It's
+// then lit like any skin, so it takes the studio's light, the pores and the sheen.
+function bakeSkin(F, sk, photoC, n) {
+  const N = 2048, img = F.tex.skin.image, c = document.createElement("canvas"); c.width = c.height = N;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0, N, N); const out = g.getImageData(0, 0, N, N), d = out.data;
+  const pw = photoC.width, ph = photoC.height, pd = photoC.getContext("2d").getImageData(0, 0, pw, ph).data;
+  const uv = F.skin.attributes.uv.array, idx = F.skin.index.array, uvw = sk.uvw;
+  // the photo's tone against the figure's own skin, where the photo shows bare skin (linear light)
+  const L = new Float32Array(256); for (let i = 0; i < 256; i++) L[i] = Math.pow(i / 255, 2.2);
+  const acc = [0, 0, 0, 0, 0, 0]; let cnt = 0;
+  for (let i = 0; i < n; i += 5) {
+    if (uvw[i * 3 + 2] < 0.85) continue;
+    const px = Math.min(pw - 1, Math.max(0, Math.round(uvw[i * 3] * pw))), py = Math.min(ph - 1, Math.max(0, Math.round(uvw[i * 3 + 1] * ph))), a = (py * pw + px) * 4;
+    const tx = Math.min(N - 1, Math.round(uv[i * 2] * N)), ty = Math.min(N - 1, Math.round(uv[i * 2 + 1] * N)), b = (ty * N + tx) * 4;
+    for (let k = 0; k < 3; k++) { acc[k] += L[pd[a + k]]; acc[3 + k] += L[d[b + k]]; } cnt++;
+  }
+  const tone = cnt > 40 ? [0, 1, 2].map((k) => Math.min(2.2, Math.max(0.12, acc[k] / acc[3 + k]))) : [1, 1, 1];
+  const enc = (v) => Math.round(Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.2) * 255);
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = enc(L[d[i + k]] * tone[k]);
+  // each triangle, drawn in the texture's layout, with the photo where it was seen
+  const samp = (x, y, k) => {
+    x = Math.min(pw - 1.001, Math.max(0, x - 0.5)); y = Math.min(ph - 1.001, Math.max(0, y - 0.5));
+    const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, o = (yi * pw + xi) * 4 + k, r = pw * 4;
+    return (pd[o] * (1 - fx) + pd[o + 4] * fx) * (1 - fy) + (pd[o + r] * (1 - fx) + pd[o + r + 4] * fx) * fy;
   };
-  const key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => "";
-  mat.customProgramCacheKey = () => key() + "-photo-v2";
-  mat.needsUpdate = true;
+  for (let t = 0; t < idx.length; t += 3) {
+    const i0 = idx[t], i1 = idx[t + 1], i2 = idx[t + 2];
+    const w0 = uvw[i0 * 3 + 2], w1 = uvw[i1 * 3 + 2], w2 = uvw[i2 * 3 + 2]; if (w0 + w1 + w2 < 0.01) continue;
+    const A = [uv[i0 * 2] * N, uv[i0 * 2 + 1] * N], B = [uv[i1 * 2] * N, uv[i1 * 2 + 1] * N], C = [uv[i2 * 2] * N, uv[i2 * 2 + 1] * N];
+    rasterTri(A, B, C, N, N, (x, y, b0, b1, b2) => {
+      const w = Math.min(1, Math.max(0, w0 * b0 + w1 * b1 + w2 * b2)); if (w < 0.004) return;
+      const u = (uvw[i0 * 3] * b0 + uvw[i1 * 3] * b1 + uvw[i2 * 3] * b2) * pw, v = (uvw[i0 * 3 + 1] * b0 + uvw[i1 * 3 + 1] * b1 + uvw[i2 * 3 + 1] * b2) * ph, o = (y * N + x) * 4;
+      for (let k = 0; k < 3; k++) d[o + k] = Math.round(d[o + k] * (1 - w) + samp(u, v, k) * w);
+    });
+  }
+  g.putImageData(out, 0, 0);
+  const tex = new T.CanvasTexture(c); tex.flipY = false; tex.anisotropy = 8; tex.encoding = T.sRGBEncoding;
+  return { tex, tone };
 }
 // Builds the look from what was kept: the photo, its mask and the paired points. Returns what applyLook puts on.
 function delightPhotoCanvas(srcCanvas) {
@@ -917,8 +1020,8 @@ async function buildLikeness(look) {
     return { pos: out, uvw };
   };
   const res = { sx, parts: {} };
-  for (const part of ["skin", "eyes"]) {
-    const g = part === "skin" ? F.skin : F.eyes, o = part === "skin" ? (F.L.restOrig || F.L.rest) : g.userData.orig || g.attributes.position.array.slice();
+  for (const part of ["skin", "eyes", "brows", "lashes", "hair"]) {
+    const g = part === "skin" ? F.skin : F[part], o = part === "skin" ? (F.L.restOrig || F.L.rest) : g.userData.orig || g.attributes.position.array.slice();
     if (part !== "skin" && !g.userData.orig) g.userData.orig = o;
     res.parts[part] = move(o);
   }
@@ -947,18 +1050,6 @@ async function buildLikeness(look) {
     if (weld) { const m = new Map(); for (let i = 0; i < n; i++) { const g = weld[i], e = m.get(g); m.set(g, e ? [e[0] + wv[i], e[1] + 1] : [wv[i], 1]); } for (let i = 0; i < n; i++) { const e = m.get(weld[i]); wv[i] = e[0] / e[1]; } }
   }
   for (let i = 0; i < n; i++) sk.uvw[i * 3 + 2] = Math.min(1, wv[i] * 1.25);
-  const ey = res.parts.eyes, en = ey.pos.length / 3;
-  for (let i = 0; i < en; i++) ey.uvw[i * 3 + 2] = 1;
-  // The rest of the skin in the photo's tone: what the photo shows against what the figure showed at the same places.
-  const ph = [0, 0, 0], fg = [0, 0, 0]; let cnt = 0;
-  const o = F.L.restOrig || F.L.rest;
-  for (let i = 0; i < n; i += 7) {
-    if (sk.uvw[i * 3 + 2] < 0.8) continue;
-    const [u, v] = fr.P(o[i * 3], o[i * 3 + 1]), xi = Math.round(u), yi = Math.round(v); if (xi < 0 || yi < 0 || xi >= fr.W || yi >= fr.H) continue;
-    const a = pAt(sk.uvw[i * 3] * W, sk.uvw[i * 3 + 1] * H), b = (yi * fr.W + xi) * 4;
-    for (let c = 0; c < 3; c++) { ph[c] += lin(a[c]); fg[c] += lin(fr.d[b + c]); } cnt++;
-  }
-  res.tint = cnt > 50 ? ph.map((v, c) => Math.min(1.6, Math.max(0.15, v / fg[c]))).map((v) => Math.pow(v, 1 / 2.2)) : null;
   // Hair from the photo: a sheet in front of the head where the photo shows hair, and one behind, down to where the
   // hair ends, so it has a back and a length.
   let hairN = 0; for (let y = 0; y < mc.height; y++) for (let x = 0; x < mc.width; x++) if (md[(y * mc.width + x) * 4 + 1] > 127) hairN++;
@@ -971,10 +1062,22 @@ async function buildLikeness(look) {
   }
   const chinY = look.face ? look.face[1] + look.face[2] * 2.3 : H * 0.2;
   if (hairN > 60 && hy1 > chinY) res.hair = await hairSheets(look, { W, H, img, md, mc, depth, back, DW, DH, toFig, fr, sx, pAt });
-  else if (hn > 30) { const own = sx === "female" ? [85, 56, 39] : [75, 60, 49]; res.hairTint = hc0.map((v, c) => Math.min(3, Math.max(0.15, v / hn / own[c]))); }
+  if (hn > 30) { const own = sx === "female" ? [85, 56, 39] : [75, 60, 49]; res.hairTint = hc0.map((v, c) => Math.min(4, Math.max(0.05, Math.pow(v / hn / 255, 2.2) / Math.pow(own[c] / 255, 2.2)))); }
   // The figure's own movement, for everything inside it.
+  const o = F.L.restOrig || F.L.rest;
   res.D = new Float32Array(o.length); for (let i = 0; i < o.length; i++) res.D[i] = sk.pos[i] - o[i];
-  res.tex = new T.CanvasTexture(delightPhotoCanvas(pc)); res.tex.flipY = false; res.tex.anisotropy = 4;
+  const baked = bakeSkin(F, sk, delightPhotoCanvas(pc), n); res.skinTex = baked.tex;
+  // the eyes as photographed: each point of the eyeballs takes the photo's colour where it sits (seen from the front),
+  // so the irises and whites are the person's own; the cornea's gloss goes over them
+  {
+    const ec = F.eyes.userData.colors, eu = res.parts.eyes.uvw;
+    if (ec) {
+      const out = ec.slice(), L = (v) => Math.pow(v / 255, 2.2);
+      for (let i = 0; i < out.length; i += 3) { const c = pAt(eu[i] * W, eu[i + 1] * H); for (let k = 0; k < 3; k++) out[i + k] = L(c[k]); }
+      res.eyeColors = out;
+    }
+  }
+
   return res;
 }
 async function hairSheets(look, ctx) {
@@ -1003,10 +1106,14 @@ async function hairSheets(look, ctx) {
   // smooth the depths so the sheets don't follow every bump
   for (let it = 0; it < 6; it++) for (const arr of [front, rear]) { const c = arr.slice(); for (let j = 1; j < GY; j++) for (let i = 1; i < GX; i++) { const g = j * (GX + 1) + i; arr[g] = (c[g] * 2 + c[g - 1] + c[g + 1] + c[g - GX - 1] + c[g + GX + 1]) / 6; } }
   const mid = front.map((f, g) => (f + rear[g]) / 2), half = front.map((f, g) => Math.max(0.05, (f - rear[g]) / 2));
-  // the photo with the hair as its alpha
-  const hc = document.createElement("canvas"); hc.width = Math.round(x1 - x0); hc.height = Math.round(y1 - y0);
+  // the photo with the hair as its alpha, drawn larger (to hold fine strands)
+  const up = Math.max(1, Math.min(4, 1024 / (y1 - y0)));
+  const hc = document.createElement("canvas"); hc.width = Math.round((x1 - x0) * up); hc.height = Math.round((y1 - y0) * up);
   const hg = hc.getContext("2d"); hg.drawImage(img, x0, y0, x1 - x0, y1 - y0, 0, 0, hc.width, hc.height);
   const hd = hg.getImageData(0, 0, hc.width, hc.height);
+  // strands: fine lines down the hair, each its own strength, swaying a little, with gaps between some
+  const hash = (i) => { let h = (i * 374761393) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  const strand = (x, y, seed) => { const w = 1.4 * up, col = Math.floor((x + 2 * up * Math.sin(y * 0.015 / up + x * 0.01 / up + seed)) / w), r = hash(col * 7 + seed); return r < 0.1 ? 0.25 : 0.6 + 0.4 * r; };
   let col = [0, 0, 0], cn = 0;
   // the hair mask, scaled up smoothly (and slightly blurred) so its edge isn't stepped
   const ac = document.createElement("canvas"); ac.width = hc.width; ac.height = hc.height;
@@ -1017,51 +1124,77 @@ async function hairSheets(look, ctx) {
     const o = (y * hc.width + x) * 4, a = ad[o + 1] / 255; hd.data[o + 3] = Math.round(Math.min(1, Math.max(0, (a - 0.35) / 0.3)) * 255);
     if (a > 0.9) { col[0] += hd.data[o]; col[1] += hd.data[o + 1]; col[2] += hd.data[o + 2]; cn++; }
   }
-  hg.putImageData(hd, 0, 0);
   col = col.map((v) => v / Math.max(1, cn) / 255);
-  const tex = new T.CanvasTexture(hc); tex.flipY = false; tex.anisotropy = 4;
+  // no background in the hair: near-white, colourless pixels drop out, and the soft edge takes the hair's colour (so
+  // it doesn't fringe light)
+  for (let o = 0; o < hd.data.length; o += 4) {
+    const r = hd.data[o], g = hd.data[o + 1], b = hd.data[o + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx > 200 && mx - mn < 28) hd.data[o + 3] = 0;
+    const a = hd.data[o + 3] / 255; if (a < 0.9) { const f = a / 0.9; hd.data[o] = r * f + col[0] * 255 * (1 - f); hd.data[o + 1] = g * f + col[1] * 255 * (1 - f); hd.data[o + 2] = b * f + col[2] * 255 * (1 - f); }
+  }
+  hg.putImageData(hd, 0, 0);
+  const tex = new T.CanvasTexture(hc); tex.flipY = false; tex.anisotropy = 8; tex.encoding = T.sRGBEncoding;
+  // loose strands over it: the same hair, only where a strand falls, and a little lighter
+  const sc2 = document.createElement("canvas"); sc2.width = hc.width; sc2.height = hc.height;
+  const s2 = sc2.getContext("2d"); s2.drawImage(hc, 0, 0); const sd = s2.getImageData(0, 0, sc2.width, sc2.height);
+  for (let y = 0; y < sc2.height; y++) for (let x = 0; x < sc2.width; x++) { const o = (y * sc2.width + x) * 4, st = strand(x, y, 9); sd.data[o + 3] = Math.round(sd.data[o + 3] * Math.max(0, st - 0.55) * 1.6); for (let k = 0; k < 3; k++) sd.data[o + k] = Math.min(255, sd.data[o + k] * 1.12); }
+  s2.putImageData(sd, 0, 0);
+  const stex = new T.CanvasTexture(sc2); stex.flipY = false; stex.anisotropy = 8; stex.encoding = T.sRGBEncoding;
   // front sheet: just in front of the face and body, curving back at its sides like hair round a head
-  const sheet = (sideOf) => {
-    const pos = [], uv = [], ix = [];
-    for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) {
-      const g = j * (GX + 1) + i, X = x0 + ((x1 - x0) * i) / GX, Y = y0 + ((y1 - y0) * j) / GY, [fx, fy] = toFig(X, Y);
-      const u = i / GX, v = j / GY;
-      pos.push(fx, fy, sideOf(g, u, v)); uv.push(u, v);
+  // Hair cards: the hair's surface cut into narrow strips down its length, each strip its own card, nudged a little
+  // in or out so they overlap like locks rather than read as one sheet.
+  const sheet = (sideOf, layer = 0) => {
+    const pos = [], uv = [], ix = [], SW = 2;
+    for (let s0 = 0; s0 < GX; s0 += SW) {
+      const jit = (hash(s0 * 13 + layer * 101) - 0.5) * 0.003, base = pos.length / 3, cols = Math.min(SW, GX - s0);
+      for (let j = 0; j <= GY; j++) for (let c = 0; c <= cols; c++) {
+        const i = s0 + c, g = j * (GX + 1) + i, X = x0 + ((x1 - x0) * i) / GX, Y = y0 + ((y1 - y0) * j) / GY, [fx, fy] = toFig(X, Y);
+        const u = i / GX, v = j / GY, sway = Math.sin(v * 3 + s0) * 0.002 * v;
+        pos.push(fx, fy, sideOf(g, u, v) + jit + sway); uv.push(u, v);
+      }
+      for (let j = 0; j < GY; j++) for (let c = 0; c < cols; c++) { const a = base + j * (cols + 1) + c, b = a + 1, cc = a + cols + 1, d = cc + 1; ix.push(a, cc, b, b, cc, d); }
     }
-    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { const a = j * (GX + 1) + i, b = a + 1, c = a + GX + 1, d = c + 1; ix.push(a, c, b, b, c, d); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
   };
   const edgeCurve = (u) => { const e = Math.abs(u - 0.5) * 2; return e * e; };
-  const frontG = sheet((g, u) => {
-    const fz = front[g] + 0.007, mz = mid[g];
-    return fz - (fz - mz) * edgeCurve(u) * 0.82;
-  });
+  const frontZ = (lift) => (g, u) => { const fz = front[g] + lift, mz = mid[g]; return fz - (fz - mz) * edgeCurve(u) * 0.82; };
+  const smooth = (sideOf) => {
+    const pos = [], uv = [], ix = [];
+    for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) { const g = j * (GX + 1) + i, [fx, fy] = toFig(x0 + ((x1 - x0) * i) / GX, y0 + ((y1 - y0) * j) / GY); pos.push(fx, fy, sideOf(g, i / GX, j / GY)); uv.push(i / GX, j / GY); }
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { const a = j * (GX + 1) + i, b = a + 1, c = a + GX + 1, d = c + 1; ix.push(a, c, b, b, c, d); }
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  };
+  const frontG = smooth(frontZ(0.007)), frontG2 = smooth(frontZ(0.012));
   // (the back sheet stays behind the head all the way across; curving it in would push it inside the skull)
-  const backG = sheet((g) => Math.min(rear[g] - 0.01, mid[g] - half[g] * 0.75));
-  const frontM = new T.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.08, depthWrite: false, side: T.DoubleSide, roughness: 0.6 });
+  const backZ = (drop) => (g) => Math.min(rear[g] - drop, mid[g] - half[g] * 0.75 - (drop - 0.01));
+  const backGs = [0.01, 0.017, 0.024].map((d, k) => sheet(backZ(d), 2 + k));
+  const tint = col.map((v) => Math.min(1, Math.pow(v, 2.2) * 1.6 + 0.04));
+  const frontM = studio(strands(new T.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, side: T.DoubleSide, roughness: 0.55 }), tint));
   // behind: the hair colour, in strands, shaped like the hair seen in front but filling the back of the head
   const bc = document.createElement("canvas"); bc.width = hc.width; bc.height = hc.height;
   const bg2 = bc.getContext("2d"), bd = bg2.createImageData(bc.width, bc.height);
   // (the back of the skull only below the hair's own top, column by column, so no cap shows above the head)
   const topAt = new Float32Array(bc.width).fill(Infinity);
-  for (let x = 0; x < bc.width; x++) for (let y = 0; y < bc.height; y += 2) if (hairAt(x0 + x, y0 + y) > 0.5) { topAt[x] = y0 + y; break; }
+  for (let x = 0; x < bc.width; x++) for (let y = 0; y < bc.height; y += 2) if (hairAt(x0 + x / up, y0 + y / up) > 0.5) { topAt[x] = y0 + y / up; break; }
   for (let x = 1; x < bc.width; x++) if (!Number.isFinite(topAt[x])) topAt[x] = topAt[x - 1];
+  const rows = new Map();
   const headTop = Math.min(...topAt), eyeY = look.face ? look.face[1] : y0 + (y1 - y0) * 0.15, headW = look.face ? look.face[2] * 2.6 : (x1 - x0) * 0.4, hcx = look.face ? look.face[0] : (x0 + x1) / 2;
   for (let y = 0; y < bc.height; y++) for (let x = 0; x < bc.width; x++) {
-    const X = x0 + x, Y = y0 + y, o = (y * bc.width + x) * 4;
+    const X = x0 + x / up, Y = y0 + y / up, o = (y * bc.width + x) * 4;
     const skull = Y >= topAt[x] && Y < eyeY + (eyeY - headTop) * 0.9 && Math.abs(X - hcx) < headW / 2 * Math.sqrt(Math.max(0, 1 - ((Y - (eyeY - (eyeY - headTop) * 0.1)) / ((eyeY - headTop) * 1.3)) ** 2)) * 1.05;
     const a = Math.max(hairAt(X, Y), skull ? 1 : 0, Y > eyeY && Math.abs(X - hcx) < headW * 0.55 && rowHair(Y) ? 1 : 0);
-    const n = 0.78 + 0.22 * Math.sin(x * 0.9 + Math.sin(y * 0.05) * 3) * Math.sin(x * 0.23 + 1.7);
-    bd.data[o] = Math.min(255, col[0] * 255 * n); bd.data[o + 1] = Math.min(255, col[1] * 255 * n); bd.data[o + 2] = Math.min(255, col[2] * 255 * n); bd.data[o + 3] = a > 0.5 ? 255 : 0;
+    const n = 0.7 + 0.3 * strand(x, y, 3);
+    bd.data[o] = Math.min(255, col[0] * 255 * n); bd.data[o + 1] = Math.min(255, col[1] * 255 * n); bd.data[o + 2] = Math.min(255, col[2] * 255 * n); bd.data[o + 3] = a > 0.5 ? Math.round(255 * strand(x, y, 5)) : 0;
   }
-  function rowHair(Y) { let c = 0; for (let x = x0; x < x1; x += 3) if (hairAt(x, Y) > 0.5) c++; return c > 4; }
+  function rowHair(Y) { const k = Math.round(Y); if (!rows.has(k)) { let c = 0; for (let x = x0; x < x1; x += 3) if (hairAt(x, Y) > 0.5) c++; rows.set(k, c > 4); } return rows.get(k); }
   bg2.putImageData(bd, 0, 0);
   // soften its stepped edge
   const bc2 = document.createElement("canvas"); bc2.width = bc.width; bc2.height = bc.height;
-  const b2 = bc2.getContext("2d"); b2.filter = "blur(2px)"; b2.drawImage(bc, 0, 0);
-  const btex = new T.CanvasTexture(bc2); btex.flipY = false;
-  const backM = new T.MeshStandardMaterial({ map: btex, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.65 });
-  const grp = new T.Group(); grp.add(new T.Mesh(backG, backM), new T.Mesh(frontG, frontM)); grp.renderOrder = 4;
+  const b2 = bc2.getContext("2d"); b2.filter = `blur(${(0.8 * up).toFixed(1)}px)`; b2.drawImage(bc, 0, 0);
+  const btex = new T.CanvasTexture(bc2); btex.flipY = false; btex.anisotropy = 8; btex.encoding = T.sRGBEncoding;
+  const backM = studio(strands(new T.MeshStandardMaterial({ map: btex, alphaTest: 0.35, side: T.DoubleSide, roughness: 0.6 }), tint));
+  const grp = new T.Group(); for (const g of backGs) grp.add(new T.Mesh(g, backM)); const looseM = studio(strands(new T.MeshStandardMaterial({ map: stex, transparent: true, alphaTest: 0.04, depthWrite: false, side: T.DoubleSide, roughness: 0.5 }), tint));
+  grp.add(new T.Mesh(frontG, frontM), new T.Mesh(frontG2, looseM)); grp.renderOrder = 4;
   return grp;
 }
 // What a look holds once built, per figure.
@@ -1082,12 +1215,12 @@ async function applyLook() {
   for (const [sx, F] of Object.entries(FIG)) {
     if (!F.L.restOrig) F.L.restOrig = F.L.rest.slice();
     const mine = built && built.sx === sx;
-    for (const part of ["skin", "eyes"]) {
+    for (const part of ["skin", "eyes", "brows", "lashes", "hair"]) {
       const g = F[part], a = g.attributes.position, pos = a.array, o = part === "skin" ? F.L.restOrig : (g.userData.orig || (g.userData.orig = pos.slice()));
-      pos.set(mine ? built.parts[part].pos : o);
-      if (mine) g.setAttribute("pUVW", new T.BufferAttribute(built.parts[part].uvw, 3)); else if (g.attributes.pUVW) g.deleteAttribute("pUVW");
+      pos.set(mine && built.parts[part] ? built.parts[part].pos : o);
       a.needsUpdate = true; if (part === "skin") smoothNormals(g); else g.computeVertexNormals(); g.computeBoundingSphere();
     }
+    if (F.eyes.userData.colors) { F.eyes.attributes.color.array.set(mine && built.eyeColors ? built.eyeColors : F.eyes.userData.colors); F.eyes.attributes.color.needsUpdate = true; }
     if (mine) photo.per[sx] = { field: skinField(F.L.restOrig, built.D), dy: 0 };
     if (F.set) for (const k of ["bone", "organ", "nerve"]) {
       const g = F.set.L[k] && F.set.L[k].g; if (!g) continue;
@@ -1101,23 +1234,22 @@ async function applyLook() {
     if (mine && built.hair) { F.likeHair = built.hair; meshes.figure.add(F.likeHair); }
   }
   for (const k of Object.keys(J0)) J[k] = body(J0[k]);
-  lookShow();
+  lookShow(); corneas();
   prepShape(); shape(); drawMarkers();
   $("photoReset").hidden = !look;
   $("photoBtn").textContent = look ? "Change from a photo" : "Make it look like you";
 }
 // Which of the figure's own parts show with a look on (its hair, brows and lashes give way to the photo's).
 function lookShow() {
-  const F = FIG[sex], b = F && F.likeHair && STATE.look && STATE.look.sx === sex;
-  const mine = STATE.look && STATE.look.sx === sex && photo && photo.per[sex];
+  const F = FIG[sex], mine = STATE.look && STATE.look.sx === sex && photo && photo.per[sex];
+  const lk = mine && LIKE[STATE.look.photo.length + sex], cards = !!(F && F.likeHair && mine);
   for (const f of Object.values(FIG)) if (f.likeHair) f.likeHair.visible = f === F;
-  if (meshes.hair) meshes.hair.visible = !b;
+  if (meshes.hair) meshes.hair.visible = !cards;
+  if (meshes.skin && F) { meshes.skin.material.map = lk && lk.skinTex ? lk.skinTex : F.tex.skin; meshes.skin.material.needsUpdate = true; }
+  const ht = mine && lk && lk.hairTint ? lk.hairTint : [1, 1, 1];
+  for (const k of ["hair", "brows", "lashes"]) if (meshes[k]) meshes[k].material.color.setRGB(...(k === "lashes" ? ht.map((v) => Math.min(1, v * 0.35)) : ht));
   if (meshes.brows) meshes.brows.visible = !mine;
   if (meshes.lashes) meshes.lashes.visible = !mine;
-  const lk = mine && LIKE[STATE.look.photo.length + sex];
-  photoUni.on.value = mine ? 1 : 0; photoUni.tex.value = lk ? lk.tex : null;
-  if (meshes.skin) meshes.skin.material.color.setRGB(...(mine && lk && lk.tint ? lk.tint : [1, 1, 1]));
-  for (const k of ["hair", "brows"]) if (meshes[k]) meshes[k].material.color.setRGB(...(mine && lk && lk.hairTint ? lk.hairTint : [1, 1, 1]));
 }
 function drawPhoto(px, pts) {
   const c = $("photoCanvas"), g = c.getContext("2d"), W = c.width, Hh = c.height;
@@ -1170,6 +1302,7 @@ $("photoIn").addEventListener("change", async (e) => {
     const pk = raw; // photo joints in px pixels
     const P2 = outlinePoints(pk, (x, y) => inside(x / px.s, y / px.s), (x, y) => skinAt(x / px.s, y / px.s));
     // The face, point by point: FaceMesh on a close view of the figure's face and on the photo's.
+    let iris = null;
     try {
       const fb = faceBox(fk), wx = fr.ox + fb.cx * fr.s, wy = fr.oy - fb.cy * fr.s, half = (fb.side * fr.s) / 2;
       const ff = figureFront(sex, { cx: wx, cy: wy, half }), fm = await findFace(ff.c, 192, 192, 384 * 0.98);
@@ -1180,6 +1313,13 @@ $("photoIn").addEventListener("change", async (e) => {
           P1[`m${i}`] = fr.P(X, Y); P2[`m${i}`] = pm[i];
         }
         for (const k of ["k0", "k1", "k2"]) { delete P1[k]; delete P2[k]; }
+        // the iris colour: in each eye, the middle-dark pixels (not the white, not the pupil)
+        const ring = [];
+        for (const [a, b] of [[33, 133], [362, 263]]) {
+          const cx0 = (pm[a][0] + pm[b][0]) / 2, cy0 = (pm[a][1] + pm[b][1]) / 2, r = Math.hypot(pm[a][0] - pm[b][0], pm[a][1] - pm[b][1]) * 0.2;
+          for (let y = -r; y <= r; y += 0.5) for (let x = -r; x <= r; x += 0.5) if (x * x + y * y <= r * r) { const xi = Math.round(cx0 + x), yi = Math.round(cy0 + y); if (xi >= 0 && yi >= 0 && xi < px.w && yi < px.h) { const o = (yi * px.w + xi) * 4; ring.push([px.d[o], px.d[o + 1], px.d[o + 2]]); } }
+        }
+        if (ring.length > 20) { ring.sort((p1, p2) => p1[0] + p1[1] + p1[2] - p2[0] - p2[1] - p2[2]); const mid = ring.slice(Math.floor(ring.length * 0.15), Math.floor(ring.length * 0.55)); iris = [0, 1, 2].map((k) => Math.round(median(mid.map((q) => q[k])))); }
         // The top of the head: the figure's skull, and the photo's head under its hair (a little below the hair's top),
         // so the head isn't taller than the hair over it.
         const crown = (K, ins, cut) => { const ex = (K[1].x + K[2].x) / 2, ey = (K[1].y + K[2].y) / 2, ed = Math.hypot(K[1].x - K[2].x, K[1].y - K[2].y); const e = walk(ins, ex, ey, 0, -1, 4 * ed); return e == null ? null : [ex, ey - e + cut * ed]; };
@@ -1196,7 +1336,7 @@ $("photoIn").addEventListener("change", async (e) => {
     const fSpan = (fmid(15, 16)[1] - fmid(5, 6)[1]) * fr.s, pA = pmid(15, 16), pS = pmid(5, 6), k = fSpan / (pA[1] - pS[1]);
     const fa = fmid(15, 16), faFig = [fr.ox + fa[0] * fr.s, fr.oy - fa[1] * fr.s];
     const face = [...kept.to(nose.x, (pts[1].y + pts[2].y) / 2), ed * (kept.to(1, 0)[0] - kept.to(0, 0)[0])];
-    const look = { sx: sex, photo: kept.photo, mask: kept.mask, pairs, map: { k, pa: pA, fa: faFig }, face };
+    const look = { sx: sex, photo: kept.photo, mask: kept.mask, pairs, map: { k, pa: pA, fa: faFig }, face, ...(iris ? { iris } : {}) };
     window.__like = { P1, P2, pairs: pairs.length };
     lookBefore = STATE.look; STATE.look = look; await applyLook(); persist();
     $("photoTitle").textContent = "Now it looks like you";
@@ -1648,6 +1788,7 @@ function frame() {
   pivot.rotation.y = rot;
   camera.position.set(0, aimY + 0.02 * (dist / FULL), dist); camera.lookAt(0, aimY, 0);
   camera.updateMatrixWorld();
+  hairLight.value.copy(key.position).normalize().transformDirection(camera.matrixWorldInverse);
   const now = performance.now() / 1000, w = stage.clientWidth, h = stage.clientHeight;
   const glow = 1;
   for (const m of markers) {
