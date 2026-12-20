@@ -35,7 +35,7 @@ button{font:inherit;min-height:44px;border-radius:999px;border:0;cursor:pointer}
 .bar{padding:0 12px 12px}
 /* While a sheet is open the figure gets shorter, so it and the sheet fit on screen together. */
 body.sheeting #stage{height:min(44vh,380px)}
-#hint{margin:0;padding:10px 4px;min-height:38px;text-align:center;font-size:13px;line-height:18px;color:#a9b7bb}
+#hint{white-space:pre-line;margin:0;padding:10px 4px;min-height:38px;text-align:center;font-size:13px;line-height:18px;color:#a9b7bb}
 #layers{display:flex;gap:4px;padding:4px;border-radius:999px;background:#0d1512}
 #layers button{flex:1;min-height:44px;background:transparent;color:#c5d0d3;font-size:15px;font-weight:600}
 #layers button[aria-pressed=true]{background:#2c3b36;color:#fff}
@@ -634,7 +634,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
     meshes.beard = FIG.male ? makeBodyHair(FIG.male) : null;
     meshes.figure = new T.Group(); if (meshes.beard) meshes.figure.add(meshes.beard); meshes.figure.add(meshes.skin, meshes.hair, meshes.hairSoft, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
-    meshes.strands = Object.fromEntries(Object.entries(FIG).map(([sx, F]) => [sx, makeStrands(F, sx)]));
+    meshes.strands = FIG.male ? { male: makeStrands(FIG.male, "male") } : {};   // (the man only: the woman keeps her hair as it was)
     for (const m of Object.values(meshes.strands)) meshes.figure.add(m);
 
     // The inner layers of one figure, as meshes; both figures are built, and only the one showing is in the scene.
@@ -1278,7 +1278,7 @@ $("health").addEventListener("click", (e) => {
   setLayer("skin"); pick(null); openOrgan(r.dataset.organ, null);
 });
 function hint() {
-  $("hint").textContent = layer === "xray" ? "Tap an aching joint, a cramp or nerve pain, or the heart, lungs or brain" : "Tap a sore muscle, a cut or a bruise";
+  $("hint").textContent = layer === "xray" ? "Tap to log a symptom or ache" : "Tap to log a symptom or ache\nUse X-ray to log inside your body";
 }
 
 // The figure's numbers and colours from the data: Recovery's glow, the build from BMI and body fat, the organs' tints.
