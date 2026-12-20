@@ -45,7 +45,7 @@ export default function BodyMapScreen() {
   }, [ready, data, marks === null]);
 
   const onMessage = React.useCallback((e: WebViewMessageEvent) => {
-    let m: { type?: string; state?: BodyMapState };
+    let m: { type?: string; what?: string; state?: BodyMapState };
     try {
       m = JSON.parse(e.nativeEvent.data);
     } catch {
@@ -53,7 +53,8 @@ export default function BodyMapScreen() {
     }
     if (m.type === "ready") setReady(true);
     else if (m.type === "state" && m.state) void saveBodyMap(m.state);
-    else if (m.type === "error") setFailed(true);
+    // Only the figure not loading closes the map; a photo it couldn't read is the page's own to say.
+    else if (m.type === "error" && (m.what === "three" || m.what === "anatomy")) setFailed(true);
   }, []);
 
   // What the page needs before it starts: the theme's colours, the room to leave at the bottom, and whether to hold still.
