@@ -588,8 +588,9 @@ async function graphModel(json, binUri, b64Uri) {
   const w = b64Uri ? Uint8Array.from(atob(JSON.parse(await textFile(b64Uri))), (c) => c.charCodeAt(0)).buffer : await binFile(binUri);
   return tf.loadGraphModel(tf.io.fromMemory({ modelTopology: j.modelTopology, weightSpecs: j.weightsManifest[0].weights, weightData: w, format: j.format, generatedBy: j.generatedBy, convertedBy: j.convertedBy, signature: j.signature }));
 }
-let poseReady = null, segReady = null;
+let poseReady = null, segReady = null, faceReady = null;
 const poseModel = () => (poseReady ||= graphModel((window.HALO || {}).movenet || "movenet.json", (window.HALO || {}).movenetBin || "movenet.bin", (window.HALO || {}).movenetB64));
+const faceModel = () => (faceReady ||= graphModel((window.HALO || {}).facemesh || "facemesh.json", (window.HALO || {}).facemeshBin || "facemesh.bin", (window.HALO || {}).facemeshB64));
 const segModel = () => (segReady ||= graphModel((window.HALO || {}).blazepose || "blazepose.json", (window.HALO || {}).blazeposeBin || "blazepose.bin", (window.HALO || {}).blazeposeB64));
 
 // The photo, drawn no bigger than 1024 px, so its pixels can be read.
@@ -613,6 +614,21 @@ async function findPose(px) {
   const k = await out.data(); out.dispose();
   return Array.from({ length: 17 }, (_, i) => ({ x: x0 + k[i * 3 + 1] * side, y: y0 + k[i * 3] * side, s: k[i * 3 + 2] }));
 }
+// The face's 468 points (MediaPipe FaceMesh) in a square around it (centre and side in the canvas's own pixels), or
+// null if it isn't sure there's a face there.
+async function findFace(src, cx, cy, side) {
+  const model = await faceModel(), N = 192, x0 = cx - side / 2, y0 = cy - side / 2;
+  const c = crop(src, x0, y0, side, N, "#000");
+  const outs = model.execute(tf.tidy(() => tf.browser.fromPixels(c).toFloat().div(255).expandDims(0)), ["Identity_2:0", "Identity_1:0"]);
+  const mesh = await outs[0].data(), raw = (await outs[1].data())[0]; tf.dispose(outs);
+  const flag = raw < 0 || raw > 1 ? 1 / (1 + Math.exp(-raw)) : raw;
+  if (flag < 0.5) return null;
+  return Array.from({ length: 468 }, (_, i) => [x0 + (mesh[i * 3] / N) * side, y0 + (mesh[i * 3 + 1] / N) * side]);
+}
+// The face points paired between the figure and the photo: the jaw and cheeks, eyes, brows, nose and mouth.
+const FACE_PTS = [234, 93, 132, 58, 172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 454, 33, 133, 159, 145, 362, 263, 386, 374, 70, 105, 107, 336, 334, 300, 1, 4, 98, 327, 168, 61, 291, 0, 17, 13, 14];
+// A face's square from the body's joints (nose and eyes): where FaceMesh wants it, the face filling most of it.
+const faceBox = (K) => { const ed = Math.hypot(K[1].x - K[2].x, K[1].y - K[2].y) || 10, ey = (K[1].y + K[2].y) / 2; return { cx: K[0].x, cy: (ey + K[0].y) / 2 + 0.35 * ed, side: 3.7 * ed }; };
 // The body's outline: a 256×256 mask over a square around the body.
 async function findOutline(px, box) {
   const model = await segModel(), N = 256;
@@ -717,8 +733,8 @@ function thinPlate(src, dst, smooth = 2e-4) {
   };
 }
 // The figure drawn from the front (orthographic), unchanged by any look, for the body finder.
-function figureFront(sx) {
-  const F = FIG[sx], W = 400, H = 800, scn = new T.Scene();
+function figureFront(sx, view) {
+  const F = FIG[sx], W = view ? 384 : 400, H = view ? 384 : 800, scn = new T.Scene();
   scn.add(new T.HemisphereLight(0xffffff, 0x666666, 1.0)); const dl = new T.DirectionalLight(0xffffff, 0.5); dl.position.set(0.3, 1, 2); scn.add(dl);
   const add = (g, mat) => {
     const o = g.userData.orig || g.attributes.position.array, c = new T.BufferGeometry();
@@ -734,7 +750,7 @@ function figureFront(sx) {
   add(F.brows, new T.MeshStandardMaterial({ map: F.tex.brows, transparent: true, alphaTest: 0.05 }));
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < sk.length; i += 3) { x0 = Math.min(x0, sk[i]); x1 = Math.max(x1, sk[i]); y0 = Math.min(y0, sk[i + 1]); y1 = Math.max(y1, sk[i + 1]); }
-  const s = Math.max((x1 - x0) / W, (y1 - y0) / H) * 1.08, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const s = view ? (view.half * 2) / W : Math.max((x1 - x0) / W, (y1 - y0) / H) * 1.08, cx = view ? view.cx : (x0 + x1) / 2, cy = view ? view.cy : (y0 + y1) / 2;
   const cam = new T.OrthographicCamera(cx - (W / 2) * s, cx + (W / 2) * s, cy + (H / 2) * s, cy - (H / 2) * s, 0.1, 20); cam.position.set(0, 0, 5); cam.lookAt(0, 0, -1);
   cam.position.x = 0; cam.updateProjectionMatrix();
   const rt = new T.WebGLRenderTarget(W, H), oldC = renderer.getClearColor(new T.Color()), oldA = renderer.getClearAlpha();
@@ -1153,6 +1169,24 @@ $("photoIn").addEventListener("change", async (e) => {
     const P1 = outlinePoints(fk, fr.inside, () => true);
     const pk = raw; // photo joints in px pixels
     const P2 = outlinePoints(pk, (x, y) => inside(x / px.s, y / px.s), (x, y) => skinAt(x / px.s, y / px.s));
+    // The face, point by point: FaceMesh on a close view of the figure's face and on the photo's.
+    try {
+      const fb = faceBox(fk), wx = fr.ox + fb.cx * fr.s, wy = fr.oy - fb.cy * fr.s, half = (fb.side * fr.s) / 2;
+      const ff = figureFront(sex, { cx: wx, cy: wy, half }), fm = await findFace(ff.c, 192, 192, 384 * 0.98);
+      const pb = faceBox(raw), pm = await findFace(px.c, pb.cx, pb.cy, pb.side);
+      if (fm && pm) {
+        for (const i of FACE_PTS) {
+          const X = ff.ox + fm[i][0] * ff.s, Y = ff.oy - fm[i][1] * ff.s;
+          P1[`m${i}`] = fr.P(X, Y); P2[`m${i}`] = pm[i];
+        }
+        for (const k of ["k0", "k1", "k2"]) { delete P1[k]; delete P2[k]; }
+        // The top of the head: the figure's skull, and the photo's head under its hair (a little below the hair's top),
+        // so the head isn't taller than the hair over it.
+        const crown = (K, ins, cut) => { const ex = (K[1].x + K[2].x) / 2, ey = (K[1].y + K[2].y) / 2, ed = Math.hypot(K[1].x - K[2].x, K[1].y - K[2].y); const e = walk(ins, ex, ey, 0, -1, 4 * ed); return e == null ? null : [ex, ey - e + cut * ed]; };
+        const c1 = crown(fk, fr.inside, 0), c2 = crown(raw, (x, y) => inside(x / px.s, y / px.s), 0.22);
+        if (c1 && c2) { P1.crown = c1; P2.crown = c2; }
+      }
+    } catch (e) { post({ type: "error", what: "face", detail: String(e && e.message || e) }); }
     const kept = keepPhoto(px, pts, inside, hairAt);
     const pairs = [];
     for (const [name, a] of Object.entries(P1)) { const b = P2[name]; if (!b) continue; const [p, q] = kept.to(b[0] / px.s, b[1] / px.s); pairs.push([a[0], a[1], p, q].map((v) => Math.round(v * 10) / 10)); }
