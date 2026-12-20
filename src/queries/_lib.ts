@@ -248,4 +248,4 @@ export type LogType = (typeof LOG_TYPES)[number];
  * One entry logged from Halo, as the metric screen lists it. mobile: `source` says whether it was logged in Halo or
  * read from Health Connect (logged in Fitbit); the latter are shown read-only.
  */
-export type LoggedEntry = { id: string; type: LogType; ts: number; day: string; title: string; detail: string; atGoogle: boolean; source: "pulse" | "health_connect" };
+export type LoggedEntry = { id: string; type: LogType; ts: number; day: string; title: string; detail: string; atGoogle: boolean; source: "pulse" | "health_connect"; onMap?: true };

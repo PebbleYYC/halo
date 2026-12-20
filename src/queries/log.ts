@@ -164,15 +164,19 @@ export type LogData = {
   "body-fat": { pct: number };
   "oxygen-saturation": { pct: number };
   moods: { moods: Mood[]; valence: Valence | null };
-  /** `headache`: how bad, when HEADACHE is among them (entries from before it was asked, or from Fitbit, have none). */
-  symptoms: { symptoms: Symptom[]; headache?: Severity };
+  /** `headache`: how bad, when HEADACHE is among them (entries from before it was asked, or from Fitbit, have none).
+   *  `body`: tapped on the Body map, with `pain` how bad (its `symptoms` are empty). */
+  symptoms: { symptoms: Symptom[]; headache?: Severity; body?: BodyPain; pain?: Severity };
   "menstrual-period": { start: string; end: string; flow: Flow | null; spotting?: true };
   "ovulation-test": { result: OvulationResult };
   medication: { name: string; dose?: string };
 };
 
 /** One line for the recent-log list; water and weight in `units` (stored in ml and kg). */
-export function describeEntry(type: LogType, data: unknown, units: Units = METRIC): { title: string; detail: string } {
+/** A spot tapped on the Body map: the page's own id for it, its name, where it is (or, on the head, which part). */
+export type BodyPain = { mark: string; region: string; p?: [number, number, number]; head?: true; where?: string | null; layer?: string };
+
+export function describeEntry(type: LogType, data: unknown, units: Units = METRIC): { title: string; detail: string; onMap?: true } {
   // The web's toLocaleString("en-US"): grouped whole numbers.
   const n = (v: number) => FORMATS.grouped(v);
   switch (type) {
@@ -198,6 +202,7 @@ export function describeEntry(type: LogType, data: unknown, units: Units = METRI
     case "symptoms":
     {
       const s = data as LogData[typeof type];
+      if (s.body) return { title: s.body.region, detail: `${labelOf(SEVERITIES, s.pain ?? "MODERATE")} · Body map`, onMap: true };
       const name = (x: string) => (x === "HEADACHE" && s.headache ? `${labelOf(SEVERITIES, s.headache)} headache` : labelOf(SYMPTOMS, x));
       return { title: "Symptoms", detail: s.symptoms.map(name).join(", ") };
     }
