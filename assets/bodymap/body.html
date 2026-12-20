@@ -385,6 +385,99 @@ function strands(mat, tint) {
   mat.needsUpdate = true;
   return mat;
 }
+
+// Real strands over the hair: tens of thousands of fine lines grown over the hair's surface, each running the way the
+// hair flows there (down its texture), coloured from the texture where it starts, a little off the surface and
+// tapering to a fainter tip. The hair's own mesh stays under them as the mass of the hair; the strands give it the
+// fine, broken edge and the sheen of hair rather than of a moulded shell.
+const STRANDS = { female: { count: 46000, len: [0.018, 0.042], tint: [1, 1, 1] }, male: { count: 36000, len: [0.012, 0.026], tint: [0.3, 0.27, 0.25] } };
+function makeStrands(F, sx) {
+  const o = STRANDS[sx] || STRANDS.male, SEG = 4;
+  const mat = new T.ShaderMaterial({
+    uniforms: { uKey: hairLight },
+    vertexShader: `
+      attribute vec3 tangent3; attribute vec3 tint; attribute float along;
+      varying vec3 vT; varying vec3 vC; varying float vA; varying vec3 vV; varying vec3 vN;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vT = normalize(normalMatrix * tangent3); vN = normalize(normalMatrix * normal); vC = tint; vA = along; vV = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      ${ACES}
+      uniform vec3 uKey; varying vec3 vT; varying vec3 vC; varying float vA; varying vec3 vV; varying vec3 vN;
+      void main() {
+        vec3 t = normalize(vT), l = normalize(uKey), v = normalize(vV), h = normalize(l + v), n = normalize(vN);
+        float tl = dot(t, l), diff = sqrt(max(0.0, 1.0 - tl * tl));
+        float th = dot(t, h), s1 = pow(sqrt(max(0.0, 1.0 - th * th)), 80.0), th2 = dot(normalize(t + n * 0.15), h), s2 = pow(sqrt(max(0.0, 1.0 - th2 * th2)), 16.0);
+        float wrap = clamp(dot(n, l) * 0.5 + 0.5, 0.0, 1.0);
+        vec3 c = vC * (0.28 + 0.8 * diff * wrap) + (vec3(0.1) * s1 + vC * 0.35 * s2) * wrap;
+        c = haloACES(c * 1.22);
+        gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), pow(1.0 - vA, 1.4) * 0.85);
+      }`,
+    transparent: true, depthWrite: false,
+  });
+  const lines = new T.LineSegments(new T.BufferGeometry(), mat); lines.renderOrder = 4; lines.frustumCulled = false;
+  // built once the hair's texture has loaded (the colours come from it)
+  const build = () => {
+    const img = F.tex.hair.image; if (!img || !img.width) { setTimeout(build, 120); return; }
+    const W = 256, H = 256, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cg = cv.getContext("2d", { willReadFrequently: true });
+    cg.drawImage(img, 0, 0, W, H); const px = cg.getImageData(0, 0, W, H).data;
+    const g = F.hair, P = g.attributes.position.array, U = g.attributes.uv.array, I = g.index.array, N = g.attributes.normal.array;
+    const area = new Float64Array(I.length / 3); let total = 0;
+    const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), e1 = new T.Vector3(), e2 = new T.Vector3(), dir = new T.Vector3(), nrm = new T.Vector3(), q = new T.Vector3(), side = new T.Vector3();
+    for (let t = 0; t < I.length; t += 3) { a.fromArray(P, I[t] * 3); b.fromArray(P, I[t + 1] * 3); c.fromArray(P, I[t + 2] * 3); total += area[t / 3] = e1.subVectors(b, a).cross(e2.subVectors(c, a)).length() / 2; }
+    let seed = sx === "male" ? 7 : 13; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const pos = [], tan = [], col = [], alo = [], nor = [], idx = [];
+    for (let t = 0; t < I.length; t += 3) {
+      let k = (area[t / 3] / total) * o.count; let m = Math.floor(k) + (rnd() < k % 1 ? 1 : 0); if (!m) continue;
+      const i0 = I[t], i1 = I[t + 1], i2 = I[t + 2];
+      a.fromArray(P, i0 * 3); b.fromArray(P, i1 * 3); c.fromArray(P, i2 * 3);
+      // the flow: which way down the texture (v) runs over this triangle
+      const du1 = U[i1 * 2] - U[i0 * 2], dv1 = U[i1 * 2 + 1] - U[i0 * 2 + 1], du2 = U[i2 * 2] - U[i0 * 2], dv2 = U[i2 * 2 + 1] - U[i0 * 2 + 1], det = du1 * dv2 - du2 * dv1;
+      if (Math.abs(det) < 1e-12) continue;
+      e1.subVectors(b, a); e2.subVectors(c, a);
+      dir.copy(e2).multiplyScalar(du1).addScaledVector(e1, -du2).divideScalar(det);
+      nrm.copy(e1).cross(e2).normalize();
+      const dvdl = 1 / Math.max(1e-6, dir.length());                       // how far down the texture a metre along the flow goes
+      if (dir.lengthSq() < 1e-12) continue; dir.normalize();
+      while (m--) {
+        let r1 = rnd(), r2 = rnd(); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+        const u = U[i0 * 2] + du1 * r1 + du2 * r2, v = U[i0 * 2 + 1] + dv1 * r1 + dv2 * r2;
+        const at = (uu, vv) => ((Math.min(H - 1, Math.max(0, Math.floor((vv - Math.floor(vv)) * H))) * W) + Math.min(W - 1, Math.max(0, Math.floor((uu - Math.floor(uu)) * W)))) * 4;
+        const pi = at(u, v);
+        if (px[pi + 3] < 200 || px[pi] + px[pi + 1] + px[pi + 2] > 560) continue;   // none where the texture is clear (or its pale edge)
+        // nor one that would run past the hair's edge: shortened until both its ends are on the hair
+        let len = o.len[0] + rnd() * (o.len[1] - o.len[0]), back = len * rnd() * 0.5;
+        const on = (l) => { const vv = v + l * dvdl; return vv > 0 && vv < 1 && px[at(u, vv) + 3] >= 200; };
+        while (len > 0.004 && !(on(len - back) && on(-back))) { len *= 0.7; back *= 0.7; }
+        if (len <= 0.004) continue;
+        const shade = 0.8 + rnd() * 0.4, cr = Math.pow(px[pi] / 255, 2.2) * o.tint[0] * shade, cgn = Math.pow(px[pi + 1] / 255, 2.2) * o.tint[1] * shade, cb = Math.pow(px[pi + 2] / 255, 2.2) * o.tint[2] * shade;
+        q.copy(a).addScaledVector(e1, r1).addScaledVector(e2, r2).addScaledVector(nrm, (rnd() - 0.3) * 0.003);
+        const wob = (rnd() - 0.5) * 0.4, lift = (rnd() - 0.5) * 0.15;
+        side.copy(dir).cross(nrm);
+        const d = dir.clone().addScaledVector(side, (rnd() - 0.5) * 0.25).normalize();
+        q.addScaledVector(d, -back);                                       // start a little up the flow, so the strands overlap
+        const base = pos.length / 3;
+        for (let s2 = 0; s2 <= SEG; s2++) {
+          const f = s2 / SEG;
+          pos.push(q.x, q.y, q.z); tan.push(d.x, d.y, d.z); col.push(cr, cgn, cb); alo.push(f); nor.push(nrm.x, nrm.y, nrm.z);
+          // each step bends a little sideways and away from the surface, the way a strand lies
+          d.addScaledVector(side, wob * 0.25).addScaledVector(nrm, lift * 0.2 * f).normalize();
+          q.addScaledVector(d, len / SEG);
+          if (s2 < SEG) idx.push(base + s2, base + s2 + 1);
+        }
+      }
+    }
+    const geo = lines.geometry;
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); geo.setAttribute("tangent3", new T.Float32BufferAttribute(tan, 3));
+    geo.setAttribute("tint", new T.Float32BufferAttribute(col, 3)); geo.setAttribute("along", new T.Float32BufferAttribute(alo, 1)); geo.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
+    geo.setIndex(pos.length / 3 > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1));
+    geo.computeBoundingSphere();
+  };
+  build();
+  return lines;
+}
 // Fine skin detail, tiled over the body: pores and creases as a normal map, and roughness that varies with them.
 function skinDetail() {
   const N = 512, c = document.createElement("canvas"); c.width = c.height = N;
@@ -541,6 +634,8 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
     meshes.beard = FIG.male ? makeBodyHair(FIG.male) : null;
     meshes.figure = new T.Group(); if (meshes.beard) meshes.figure.add(meshes.beard); meshes.figure.add(meshes.skin, meshes.hair, meshes.hairSoft, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
+    meshes.strands = Object.fromEntries(Object.entries(FIG).map(([sx, F]) => [sx, makeStrands(F, sx)]));
+    for (const m of Object.values(meshes.strands)) meshes.figure.add(m);
 
     // The inner layers of one figure, as meshes; both figures are built, and only the one showing is in the scene.
     // The x-ray of the same person: this figure's skin as glass with a faint wireframe, its skeleton glowing faintly
@@ -626,6 +721,7 @@ function setSex(next) {
   // (the man's hair a shade darker than its texture: a deep brown)
   for (const k of ["hair", "hairSoft"]) meshes[k].material.color.setRGB(...(sex === "male" ? [0.3, 0.27, 0.25] : [1, 1, 1]));
   if (meshes.beard) meshes.beard.visible = sex === "male";
+  for (const [sx, m] of Object.entries(meshes.strands)) m.visible = sx === sex;
   for (const k of ["skin", "hair", "brows", "lashes", "eyes"]) { meshes[k].material.map = F.tex[k]; meshes[k].material.needsUpdate = true; }
   MID = sex === "female" ? 0.79 : 0.86;
   if (wantDist >= FULL - 0.01) zoomTo(FULL);
