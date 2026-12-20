@@ -59,7 +59,7 @@ body.sheeting #stage{height:min(44vh,380px)}
     <button type="button" data-l="xray" aria-pressed="false">X-ray</button>
   </div>
   <div class="row" id="photoRow"><button type="button" class="ghost" id="photoBtn">Make it look like you</button><button type="button" class="ghost" id="photoReset" hidden>Standard figure</button></div>
-  <input type="file" id="photoIn" accept="image/*" hidden>
+  <input type="file" id="photoIn" accept="image/*,.glb,model/gltf-binary" hidden>
 </div>
 </section>
 <style>
@@ -73,7 +73,8 @@ body.sheeting #stage{height:min(44vh,380px)}
   <p class="sub" id="photoText"></p>
   <canvas id="photoCanvas" width="600" height="560"></canvas>
   <p class="sub">Read on this phone. The photo is kept here with your figure and never sent anywhere; Standard figure deletes it.</p>
-  <div class="row"><button class="ghost" id="photoUndo" type="button">Undo</button><button class="primary" id="photoDone" type="button">Done</button></div>
+  <div class="row"><button class="ghost" id="photoUndo" type="button">Undo</button><button class="ghost" id="photoBack" type="button" hidden>Add a back photo</button><button class="primary" id="photoDone" type="button">Done</button></div>
+  <input type="file" id="photoInBack" accept="image/*" hidden>
 </section>
 
 <style>
@@ -558,7 +559,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     meshes.lashes = new T.Mesh(first.lashes, studio(new T.MeshStandardMaterial({ map: first.tex.lashes, transparent: true, alphaTest: 0.05, depthWrite: false, side: T.DoubleSide, roughness: 0.85 })));
     meshes.eyes = new T.Mesh(first.eyes, studio(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 })));
     // Over each eye a clear, glossy cornea, which catches the studio's lights.
-    meshes.cornea = [0, 1].map(() => { const m = new T.Mesh(new T.SphereGeometry(1, 32, 20), studio(new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 2.2, depthWrite: false }), { exposure: 1.2 })); m.renderOrder = 7; return m; });
+    meshes.cornea = [0, 1].map(() => { const m = new T.Mesh(new T.SphereGeometry(1, 32, 20), studio(new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0, ior: 1.38, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 2.2, depthWrite: false }), { exposure: 1.2 })); m.renderOrder = 7; return m; });
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
     meshes.figure = new T.Group(); meshes.figure.add(meshes.skin, meshes.hair, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
 
@@ -608,7 +609,8 @@ function setLayer(l) {
   for (const b of $("layers").children) b.setAttribute("aria-pressed", b.dataset.l === l);
   if (!meshes.skin) return;
   const x = l === "xray";
-  const on = { figure: !x, xroot: x };
+  const on = { figure: !x && !meshes.model, xroot: x };
+  if (meshes.model) meshes.model.visible = !x;
   for (const k of Object.keys(J0)) J[k] = body(J0[k]);
   for (const [k, v] of Object.entries(on)) meshes[k].visible = v;
   heat(); hint(); drawMarkers();
@@ -719,6 +721,21 @@ async function findFace(src, cx, cy, side) {
 const FACE_PTS = [234, 93, 132, 58, 172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 454, 33, 133, 159, 145, 362, 263, 386, 374, 70, 105, 107, 336, 334, 300, 1, 4, 98, 327, 168, 61, 291, 0, 17, 13, 14];
 // A face's square from the body's joints (nose and eyes): where FaceMesh wants it, the face filling most of it.
 const faceBox = (K) => { const ed = Math.hypot(K[1].x - K[2].x, K[1].y - K[2].y) || 10, ey = (K[1].y + K[2].y) / 2; return { cx: K[0].x, cy: (ey + K[0].y) / 2 + 0.35 * ed, side: 3.7 * ed }; };
+// How busy the picture is around each pixel: the share of pixels nearby whose own neighbourhood varies (hair's
+// strands do; skin is smooth). Returns f(x, y) in the picture's pixels.
+function busyMap(px) {
+  const W = px.w, H = px.h, L = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) L[i] = 0.299 * px.d[i * 4] + 0.587 * px.d[i * 4 + 1] + 0.114 * px.d[i * 4 + 2];
+  const hot = new Uint8Array(W * H);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    let m = 0, m2 = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = L[(y + b) * W + x + a]; m += v; m2 += v * v; }
+    m /= 9; hot[y * W + x] = m2 / 9 - m * m > 36 ? 1 : 0;
+  }
+  const R = 2, area = (2 * R + 1) ** 2;
+  return (x, y) => { const xi = Math.round(x), yi = Math.round(y); let c = 0; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const X = xi + a, Y = yi + b; if (X >= 0 && Y >= 0 && X < W && Y < H) c += hot[Y * W + X]; } return c / area; };
+}
+// Whether a point is inside the body by at least r (so the busy band along its outline doesn't count as hair).
+const insideBy = (inside, x, y, r) => inside(x, y) && inside(x - r, y) && inside(x + r, y) && inside(x, y - r) && inside(x, y + r);
 // The body's outline: a 256×256 mask over a square around the body.
 async function findOutline(px, box) {
   const model = await segModel(), N = 256;
@@ -823,7 +840,7 @@ function thinPlate(src, dst, smooth = 2e-4) {
   };
 }
 // The figure drawn from the front (orthographic), unchanged by any look, for the body finder.
-function figureFront(sx, view) {
+function figureFront(sx, view, behind = false) {
   const F = FIG[sx], W = view ? 384 : 400, H = view ? 384 : 800, scn = new T.Scene();
   scn.add(new T.HemisphereLight(0xffffff, 0x666666, 1.0)); const dl = new T.DirectionalLight(0xffffff, 0.5); dl.position.set(0.3, 1, 2); scn.add(dl);
   const add = (g, mat) => {
@@ -841,8 +858,11 @@ function figureFront(sx, view) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < sk.length; i += 3) { x0 = Math.min(x0, sk[i]); x1 = Math.max(x1, sk[i]); y0 = Math.min(y0, sk[i + 1]); y1 = Math.max(y1, sk[i + 1]); }
   const s = view ? (view.half * 2) / W : Math.max((x1 - x0) / W, (y1 - y0) / H) * 1.08, cx = view ? view.cx : (x0 + x1) / 2, cy = view ? view.cy : (y0 + y1) / 2;
-  const cam = new T.OrthographicCamera(cx - (W / 2) * s, cx + (W / 2) * s, cy + (H / 2) * s, cy - (H / 2) * s, 0.1, 20); cam.position.set(0, 0, 5); cam.lookAt(0, 0, -1);
-  cam.position.x = 0; cam.updateProjectionMatrix();
+  // (from behind, the camera looks forward from the back: the body's left is on the picture's left)
+  const cam = behind ? new T.OrthographicCamera(-cx - (W / 2) * s, -cx + (W / 2) * s, cy + (H / 2) * s, cy - (H / 2) * s, 0.1, 20) : new T.OrthographicCamera(cx - (W / 2) * s, cx + (W / 2) * s, cy + (H / 2) * s, cy - (H / 2) * s, 0.1, 20);
+  if (behind) { cam.position.set(0, 0, -5); cam.lookAt(0, 0, 1); } else { cam.position.set(0, 0, 5); cam.lookAt(0, 0, -1); }
+  if (behind) dl.position.set(-0.3, 1, -2);
+  cam.updateProjectionMatrix();
   const rt = new T.WebGLRenderTarget(W, H), oldC = renderer.getClearColor(new T.Color()), oldA = renderer.getClearAlpha();
   renderer.setRenderTarget(rt); renderer.setClearColor(0xffffff, 0); renderer.clear(); renderer.render(scn, cam);
   const buf = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
@@ -855,7 +875,7 @@ function figureFront(sx, view) {
   g.putImageData(im, 0, 0);
   // what counts as body is the skin alone (not the hair), drawn again flat
   const maskOf = new Uint8Array(W * H);
-  const P = (X, Y) => [(X - (cx - (W / 2) * s)) / s, ((cy + (H / 2) * s) - Y) / s], idx = F.skin.index.array;
+  const P = behind ? (X, Y) => [(cx + (W / 2) * s - X) / s, ((cy + (H / 2) * s) - Y) / s] : (X, Y) => [(X - (cx - (W / 2) * s)) / s, ((cy + (H / 2) * s) - Y) / s], idx = F.skin.index.array;
   for (let t = 0; t < idx.length; t += 3) {
     const a = P(sk[idx[t] * 3], sk[idx[t] * 3 + 1]), b = P(sk[idx[t + 1] * 3], sk[idx[t + 1] * 3 + 1]), d = P(sk[idx[t + 2] * 3], sk[idx[t + 2] * 3 + 1]);
     rasterTri(a, b, d, W, H, (x, y) => { maskOf[y * W + x] = 1; });
@@ -875,7 +895,7 @@ function rasterTri(a, b, c, W, H, f) {
   }
 }
 // The photo, cut to the body and kept: at most 1100 px tall, as JPEG; and a mask beside it (red: body, green: hair).
-function keepPhoto(px, K, inside, hairAt) {
+function keepPhoto(px, K, inside, hairAt, seedY) {
   const sh = (K[5].y + K[6].y) / 2, an = (K[15].y + K[16].y) / 2, span = an - sh;
   const top = Math.max(0, K[0].y - 0.6 * span), bot = Math.min(px.h, an + 0.12 * span), hgt = bot - top, cxp = (K[11].x + K[12].x) / 2;
   const left = Math.max(0, cxp - hgt * 0.36), right = Math.min(px.w, cxp + hgt * 0.36);
@@ -884,7 +904,7 @@ function keepPhoto(px, K, inside, hairAt) {
   const mw = Math.round(W / 2), mh = Math.round(H / 2), m = document.createElement("canvas"); m.width = mw; m.height = mh;
   const mg = m.getContext("2d"), im = mg.createImageData(mw, mh);
   // hair: only what joins up with the hair on the head (not a dark patch further down)
-  const hair = new Uint8Array(mw * mh), eyeY = (K[1].y + K[2].y) / 2;
+  const hair = new Uint8Array(mw * mh), eyeY = seedY != null ? seedY : (K[1].y + K[2].y) / 2;
   for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
     const X = left + (x * 2 + 1) / sc, Y = top + (y * 2 + 1) / sc, o = (y * mw + x) * 4;
     im.data[o] = inside(X, Y) ? 255 : 0; im.data[o + 3] = 255; hair[y * mw + x] = hairAt(X, Y) ? 1 : 0;
@@ -921,7 +941,7 @@ function skinField(pos, D) {
 // The photo baked into the skin's own texture (2048 px, in its UV layout): where the camera saw the skin straight on it
 // is the photo, evened out; elsewhere it's the figure's skin in the photo's tone; the two blend over the edge. It's
 // then lit like any skin, so it takes the studio's light, the pores and the sheen.
-function bakeSkin(F, sk, photoC, n) {
+function bakeSkin(F, sk, photoC, n, rear) {
   const N = 2048, img = F.tex.skin.image, c = document.createElement("canvas"); c.width = c.height = N;
   const g = c.getContext("2d"); g.drawImage(img, 0, 0, N, N); const out = g.getImageData(0, 0, N, N), d = out.data;
   const pw = photoC.width, ph = photoC.height, pd = photoC.getContext("2d").getImageData(0, 0, pw, ph).data;
@@ -953,6 +973,21 @@ function bakeSkin(F, sk, photoC, n) {
       const u = (uvw[i0 * 3] * b0 + uvw[i1 * 3] * b1 + uvw[i2 * 3] * b2) * pw, v = (uvw[i0 * 3 + 1] * b0 + uvw[i1 * 3 + 1] * b1 + uvw[i2 * 3 + 1] * b2) * ph, o = (y * N + x) * 4;
       for (let k = 0; k < 3; k++) d[o + k] = Math.round(d[o + k] * (1 - w) + samp(u, v, k) * w);
     });
+  }
+  // the back photo, where it saw the skin and the front didn't
+  if (rear) {
+    const bw = rear.c.width, bh = rear.c.height, bd = rear.c.getContext("2d").getImageData(0, 0, bw, bh).data, bu = rear.uvw;
+    const bs = (x, y, k) => { x = Math.min(bw - 1.001, Math.max(0, x - 0.5)); y = Math.min(bh - 1.001, Math.max(0, y - 0.5)); const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, o = (yi * bw + xi) * 4 + k, r = bw * 4; return (bd[o] * (1 - fx) + bd[o + 4] * fx) * (1 - fy) + (bd[o + r] * (1 - fx) + bd[o + r + 4] * fx) * fy; };
+    for (let t = 0; t < idx.length; t += 3) {
+      const i0 = idx[t], i1 = idx[t + 1], i2 = idx[t + 2];
+      const w0 = bu[i0 * 3 + 2] * (1 - uvw[i0 * 3 + 2]), w1 = bu[i1 * 3 + 2] * (1 - uvw[i1 * 3 + 2]), w2 = bu[i2 * 3 + 2] * (1 - uvw[i2 * 3 + 2]); if (w0 + w1 + w2 < 0.01) continue;
+      const A = [uv[i0 * 2] * N, uv[i0 * 2 + 1] * N], B = [uv[i1 * 2] * N, uv[i1 * 2 + 1] * N], C = [uv[i2 * 2] * N, uv[i2 * 2 + 1] * N];
+      rasterTri(A, B, C, N, N, (x, y, b0, b1, b2) => {
+        const w = Math.min(1, Math.max(0, w0 * b0 + w1 * b1 + w2 * b2)); if (w < 0.004) return;
+        const u = (bu[i0 * 3] * b0 + bu[i1 * 3] * b1 + bu[i2 * 3] * b2) * bw, v = (bu[i0 * 3 + 1] * b0 + bu[i1 * 3 + 1] * b1 + bu[i2 * 3 + 1] * b2) * bh, o = (y * N + x) * 4;
+        for (let k = 0; k < 3; k++) d[o + k] = Math.round(d[o + k] * (1 - w) + bs(u, v, k) * w);
+      });
+    }
   }
   g.putImageData(out, 0, 0);
   const tex = new T.CanvasTexture(c); tex.flipY = false; tex.anisotropy = 8; tex.encoding = T.sRGBEncoding;
@@ -1053,7 +1088,9 @@ async function buildLikeness(look) {
   // Hair from the photo: a sheet in front of the head where the photo shows hair, and one behind, down to where the
   // hair ends, so it has a back and a length.
   let hairN = 0; for (let y = 0; y < mc.height; y++) for (let x = 0; x < mc.width; x++) if (md[(y * mc.width + x) * 4 + 1] > 127) hairN++;
-  // Long hair (past the chin) is rebuilt from the photo; short hair keeps the figure's own cut in the photo's colour.
+  // Long hair (past the chin, or down the back in a back photo) is rebuilt from the photos; short hair keeps the
+  // figure's own cut in the photo's colour.
+  let rear0 = null;
   res.hair = null; res.hairTint = null;
   let hy1 = 0, hc0 = [0, 0, 0], hn = 0;
   for (let y = 0; y < mc.height; y++) for (let x = 0; x < mc.width; x++) if (md[(y * mc.width + x) * 4 + 1] > 127) {
@@ -1061,12 +1098,14 @@ async function buildLikeness(look) {
     const c = pAt(((x + 0.5) / mc.width) * W, ((y + 0.5) / mc.height) * H); hc0[0] += c[0]; hc0[1] += c[1]; hc0[2] += c[2]; hn++;
   }
   const chinY = look.face ? look.face[1] + look.face[2] * 2.3 : H * 0.2;
-  if (hairN > 60 && hy1 > chinY) res.hair = await hairSheets(look, { W, H, img, md, mc, depth, back, DW, DH, toFig, fr, sx, pAt });
+  if (look.back && !rear0) rear0 = await backLayer(look, F, sx);
+  if ((hairN > 60 && hy1 > chinY) || (rear0 && rear0.hairN > 200)) res.hair = await hairSheets(look, { W, H, img, md, mc, depth, back, DW, DH, toFig, fr, sx, pAt, rear: rear0, k: look.map.k, pa: look.map.pa, fa: look.map.fa });
   if (hn > 30) { const own = sx === "female" ? [85, 56, 39] : [75, 60, 49]; res.hairTint = hc0.map((v, c) => Math.min(4, Math.max(0.05, Math.pow(v / hn / 255, 2.2) / Math.pow(own[c] / 255, 2.2)))); }
   // The figure's own movement, for everything inside it.
   const o = F.L.restOrig || F.L.rest;
   res.D = new Float32Array(o.length); for (let i = 0; i < o.length; i++) res.D[i] = sk.pos[i] - o[i];
-  const baked = bakeSkin(F, sk, delightPhotoCanvas(pc), n); res.skinTex = baked.tex;
+  const rear = rear0 || (look.back ? await backLayer(look, F, sx) : null);
+  const baked = bakeSkin(F, sk, delightPhotoCanvas(pc), n, rear); res.skinTex = baked.tex;
   // the eyes as photographed: each point of the eyeballs takes the photo's colour where it sits (seen from the front),
   // so the irises and whites are the person's own; the cornea's gloss goes over them
   {
@@ -1080,12 +1119,61 @@ async function buildLikeness(look) {
 
   return res;
 }
+// The back photo, read for the likeness: where each point of the figure's back sits in it (with how squarely it faces
+// away, and whether the photo shows body there), the photo itself, its hair as a picture with the hair as alpha, and
+// how to find any point of the figure in it.
+async function backLayer(look, F, sx) {
+  const B = look.back, [img, mk] = await Promise.all([loadImg(B.photo), loadImg(B.mask)]);
+  const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(img, 0, 0);
+  const mc = document.createElement("canvas"); mc.width = mk.naturalWidth; mc.height = mk.naturalHeight; const mg = mc.getContext("2d"); mg.drawImage(mk, 0, 0); const md = mg.getImageData(0, 0, mc.width, mc.height).data;
+  const mAt = (x, y, ch) => { const xi = Math.min(mc.width - 1, Math.max(0, Math.floor((x / W) * mc.width))), yi = Math.min(mc.height - 1, Math.max(0, Math.floor((y / H) * mc.height))); return md[(yi * mc.width + xi) * 4 + ch] / 255; };
+  const frB = figureFront(sx, null, true), tps = thinPlate(B.pairs.map((q) => [q[0], q[1]]), B.pairs.map((q) => [q[2], q[3]]));
+  const o = F.L.restOrig || F.L.rest, n = o.length / 3, uvw = new Float32Array(n * 3), idx = F.skin.index.array;
+  for (let i = 0; i < n; i++) { const [u, v] = frB.P(o[i * 3], o[i * 3 + 1]), [p, q] = tps(u, v); uvw[i * 3] = p / W; uvw[i * 3 + 1] = q / H; }
+  // what the back camera saw: the back-most surface, facing away
+  const DW = frB.W, DH = frB.H, depth = new Float32Array(DW * DH).fill(Infinity);
+  for (let t = 0; t < idx.length; t += 3) {
+    const pt = (i) => { const [u, v] = frB.P(o[i * 3], o[i * 3 + 1]); return [u, v, o[i * 3 + 2]]; }, a = pt(idx[t]), b = pt(idx[t + 1]), cc = pt(idx[t + 2]);
+    rasterTri(a, b, cc, DW, DH, (x, y, w0, w1, w2) => { const z = a[2] * w0 + b[2] * w1 + cc[2] * w2, k = y * DW + x; if (z < depth[k]) depth[k] = z; });
+  }
+  const g2 = new T.BufferGeometry(); g2.setAttribute("position", new T.BufferAttribute(Float32Array.from(o), 3)); g2.setIndex(F.skin.index); g2.computeVertexNormals();
+  const nrm = g2.attributes.normal.array, wv = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const [u, v] = frB.P(o[i * 3], o[i * 3 + 1]), xi = Math.min(DW - 1, Math.max(0, u | 0)), yi = Math.min(DH - 1, Math.max(0, v | 0));
+    const vis = o[i * 3 + 2] <= depth[yi * DW + xi] + 0.012 ? 1 : 0, face = Math.min(1, Math.max(0, (-nrm[i * 3 + 2] - 0.12) / 0.3));
+    wv[i] = vis * face * mAt(uvw[i * 3] * W, uvw[i * 3 + 1] * H, 0);
+  }
+  for (let it = 0; it < 3; it++) { const acc = new Float32Array(n), cnt = new Float32Array(n); for (let t = 0; t < idx.length; t += 3) { const sv = (wv[idx[t]] + wv[idx[t + 1]] + wv[idx[t + 2]]) / 3; for (let j = 0; j < 3; j++) { acc[idx[t + j]] += sv; cnt[idx[t + j]]++; } } for (let i = 0; i < n; i++) wv[i] = (wv[i] + acc[i] / (cnt[i] || 1)) / 2; }
+  for (let i = 0; i < n; i++) uvw[i * 3 + 2] = Math.min(1, wv[i] * 1.2);
+  // its hair: the photo, with the hair as alpha (softened), roots a little darker
+  let hairN = 0, hb = 0; for (let y = 0; y < mc.height; y++) for (let x = 0; x < mc.width; x++) if (md[(y * mc.width + x) * 4 + 1] > 127) { hairN++; hb = Math.max(hb, ((y + 0.5) / mc.height) * H); }
+  const hc = document.createElement("canvas"); hc.width = W; hc.height = H; const hg = hc.getContext("2d"); hg.drawImage(img, 0, 0);
+  const ac = document.createElement("canvas"); ac.width = W; ac.height = H; const ag = ac.getContext("2d"); ag.filter = "blur(1.5px)"; ag.drawImage(mc, 0, 0, W, H); const ad = ag.getImageData(0, 0, W, H).data;
+  const hd = hg.getImageData(0, 0, W, H);
+  let top = H; for (let y = 0; y < mc.height && top === H; y++) for (let x = 0; x < mc.width; x++) if (md[(y * mc.width + x) * 4 + 1] > 127) { top = ((y + 0.5) / mc.height) * H; break; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const q = (y * W + x) * 4, a = Math.min(1, Math.max(0, (ad[q + 1] / 255 - 0.35) / 0.3)), root = 0.84 + 0.16 * Math.min(1, Math.max(0, (y - top) / Math.max(1, (hb - top) * 0.35)));
+    hd.data[q + 3] = Math.round(a * 255); for (let k = 0; k < 3; k++) hd.data[q + k] = Math.round(hd.data[q + k] * root);
+  }
+  hg.putImageData(hd, 0, 0);
+  const hairTex = new T.CanvasTexture(hc); hairTex.flipY = false; hairTex.anisotropy = 8; hairTex.encoding = T.sRGBEncoding;
+  // where a point of the figure (in metres, face-on) sits in the back photo, 0 to 1
+  const uvAt = (X, Y) => { const [u, v] = frB.P(X, Y), [p, q] = tps(u, v); return [p / W, q / H]; };
+  return { c: delightPhotoCanvas(c), uvw, hairTex, hairN, uvAt, hairBottom: hb, sh: B.sh, ank: B.ank };
+}
 async function hairSheets(look, ctx) {
   const { W, H, img, md, mc, depth, back, DW, DH, toFig } = ctx, hairAt = (x, y) => { const xi = Math.min(mc.width - 1, Math.max(0, Math.floor((x / W) * mc.width))), yi = Math.min(mc.height - 1, Math.max(0, Math.floor((y / H) * mc.height))); return md[(yi * mc.width + xi) * 4 + 1] / 255; };
   // the hair's extent
   let x0 = W, x1 = 0, y0 = H, y1 = 0;
   for (let y = 0; y < mc.height; y++) for (let x = 0; x < mc.width; x++) if (md[(y * mc.width + x) * 4 + 1] > 127) { const X = ((x + 0.5) / mc.width) * W, Y = ((y + 0.5) / mc.height) * H; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+  if (x1 < x0) { x0 = W * 0.3; x1 = W * 0.7; y0 = H * 0.02; y1 = H * 0.2; }
   const pad = (x1 - x0) * 0.08; x0 = Math.max(0, x0 - pad); x1 = Math.min(W, x1 + pad); y0 = Math.max(0, y0 - pad); y1 = Math.min(H, y1 + pad);
+  // with a back photo, the hair reaches as far down as it shows there (its length from the shoulders, in body heights)
+  if (ctx.rear && ctx.rear.hairN > 200) {
+    const R = ctx.rear, fShY = look.map.ps ? look.map.ps[1] : look.face ? look.face[1] + (look.map.pa[1] - look.face[1]) * 0.12 : y1, frac = (R.hairBottom - R.sh[1]) / (R.ank[1] - R.sh[1]);
+    const shQ = fShY, ankQ = look.map.pa[1]; y1 = Math.max(y1, Math.min(H, shQ + frac * (ankQ - shQ)));
+    const wq = (x1 - x0) * 0.1; x0 = Math.max(0, x0 - wq); x1 = Math.min(W, x1 + wq);
+  }
   // depth of the head and body at each place, filled outwards where there's none (beside the head)
   const GX = 40, GY = Math.max(20, Math.round((GX * (y1 - y0)) / (x1 - x0))), front = new Float32Array((GX + 1) * (GY + 1)), rear = new Float32Array((GX + 1) * (GY + 1)), known = new Uint8Array((GX + 1) * (GY + 1));
   for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) {
@@ -1130,6 +1218,7 @@ async function hairSheets(look, ctx) {
   for (let o = 0; o < hd.data.length; o += 4) {
     const r = hd.data[o], g = hd.data[o + 1], b = hd.data[o + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
     if (mx > 200 && mx - mn < 28) hd.data[o + 3] = 0;
+    const root = 0.84 + 0.16 * Math.min(1, (o / 4 / hc.width) / (hc.height * 0.3)); hd.data[o] *= root; hd.data[o + 1] *= root; hd.data[o + 2] *= root;
     const a = hd.data[o + 3] / 255; if (a < 0.9) { const f = a / 0.9; hd.data[o] = r * f + col[0] * 255 * (1 - f); hd.data[o + 1] = g * f + col[1] * 255 * (1 - f); hd.data[o + 2] = b * f + col[2] * 255 * (1 - f); }
   }
   hg.putImageData(hd, 0, 0);
@@ -1143,14 +1232,14 @@ async function hairSheets(look, ctx) {
   // front sheet: just in front of the face and body, curving back at its sides like hair round a head
   // Hair cards: the hair's surface cut into narrow strips down its length, each strip its own card, nudged a little
   // in or out so they overlap like locks rather than read as one sheet.
-  const sheet = (sideOf, layer = 0) => {
+  const sheet = (sideOf, layer = 0, uvOf = null) => {
     const pos = [], uv = [], ix = [], SW = 2;
     for (let s0 = 0; s0 < GX; s0 += SW) {
       const jit = (hash(s0 * 13 + layer * 101) - 0.5) * 0.003, base = pos.length / 3, cols = Math.min(SW, GX - s0);
       for (let j = 0; j <= GY; j++) for (let c = 0; c <= cols; c++) {
         const i = s0 + c, g = j * (GX + 1) + i, X = x0 + ((x1 - x0) * i) / GX, Y = y0 + ((y1 - y0) * j) / GY, [fx, fy] = toFig(X, Y);
         const u = i / GX, v = j / GY, sway = Math.sin(v * 3 + s0) * 0.002 * v;
-        pos.push(fx, fy, sideOf(g, u, v) + jit + sway); uv.push(u, v);
+        pos.push(fx, fy, sideOf(g, u, v) + jit + sway); if (uvOf) uv.push(...uvOf(fx, fy)); else uv.push(u, v);
       }
       for (let j = 0; j < GY; j++) for (let c = 0; c < cols; c++) { const a = base + j * (cols + 1) + c, b = a + 1, cc = a + cols + 1, d = cc + 1; ix.push(a, cc, b, b, cc, d); }
     }
@@ -1167,7 +1256,8 @@ async function hairSheets(look, ctx) {
   const frontG = smooth(frontZ(0.007)), frontG2 = smooth(frontZ(0.012));
   // (the back sheet stays behind the head all the way across; curving it in would push it inside the skull)
   const backZ = (drop) => (g) => Math.min(rear[g] - drop, mid[g] - half[g] * 0.75 - (drop - 0.01));
-  const backGs = [0.01, 0.017, 0.024].map((d, k) => sheet(backZ(d), 2 + k));
+  const R = ctx.rear && ctx.rear.hairN > 200 ? ctx.rear : null;
+  const backGs = [0.01, 0.017, 0.024].map((d, k) => sheet(backZ(d), 2 + k, R ? R.uvAt : null));
   const tint = col.map((v) => Math.min(1, Math.pow(v, 2.2) * 1.6 + 0.04));
   const frontM = studio(strands(new T.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, side: T.DoubleSide, roughness: 0.55 }), tint));
   // behind: the hair colour, in strands, shaped like the hair seen in front but filling the back of the head
@@ -1192,13 +1282,15 @@ async function hairSheets(look, ctx) {
   const bc2 = document.createElement("canvas"); bc2.width = bc.width; bc2.height = bc.height;
   const b2 = bc2.getContext("2d"); b2.filter = `blur(${(0.8 * up).toFixed(1)}px)`; b2.drawImage(bc, 0, 0);
   const btex = new T.CanvasTexture(bc2); btex.flipY = false; btex.anisotropy = 8; btex.encoding = T.sRGBEncoding;
-  const backM = studio(strands(new T.MeshStandardMaterial({ map: btex, alphaTest: 0.35, side: T.DoubleSide, roughness: 0.6 }), tint));
+  // (cut-out cards: alpha tested, depth written, both sides)
+  const backM = studio(strands(new T.MeshStandardMaterial({ map: R ? R.hairTex : btex, alphaTest: 0.45, depthWrite: true, side: T.DoubleSide, roughness: 0.6 }), tint));
   const grp = new T.Group(); for (const g of backGs) grp.add(new T.Mesh(g, backM)); const looseM = studio(strands(new T.MeshStandardMaterial({ map: stex, transparent: true, alphaTest: 0.04, depthWrite: false, side: T.DoubleSide, roughness: 0.5 }), tint));
   grp.add(new T.Mesh(frontG, frontM), new T.Mesh(frontG2, looseM)); grp.renderOrder = 4;
   return grp;
 }
 // What a look holds once built, per figure.
 const LIKE = {};
+const likeKey = (l) => `${l.sx}${l.photo.length}:${l.back ? l.back.photo.length : 0}`;
 // Puts the saved look (or the standard figure) on: shape, the photo as skin, hair. (lookNow is for the app's updates,
 // which arrive outside this block.)
 lookNow = () => applyLook();
@@ -1206,10 +1298,10 @@ async function applyLook() {
   const look = STATE.look;
   let built = null;
   if (look && look.photo && FIG[look.sx]) {
-    try { built = LIKE[look.photo.length + look.sx] || (LIKE[look.photo.length + look.sx] = await buildLikeness(look)); } catch (e) { post({ type: "error", what: "likeness", detail: String(e && e.message || e) }); }
+    try { const lk = likeKey(look); built = LIKE[lk] || (LIKE[lk] = await buildLikeness(look)); } catch (e) { post({ type: "error", what: "likeness", detail: String(e && e.message || e) }); }
   }
   // (a newer look arrived meanwhile; the same look sent again by the app is still this one)
-  const same = (a, b) => (a && a.photo) === (b && b.photo) && (a && a.sx) === (b && b.sx);
+  const same = (a, b) => (a && a.photo) === (b && b.photo) && (a && a.sx) === (b && b.sx) && ((a && a.back && a.back.photo) || null) === ((b && b.back && b.back.photo) || null);
   if (!same(STATE.look, look)) return;
   photo = built ? { per: {} } : null;
   for (const [sx, F] of Object.entries(FIG)) {
@@ -1242,7 +1334,7 @@ async function applyLook() {
 // Which of the figure's own parts show with a look on (its hair, brows and lashes give way to the photo's).
 function lookShow() {
   const F = FIG[sex], mine = STATE.look && STATE.look.sx === sex && photo && photo.per[sex];
-  const lk = mine && LIKE[STATE.look.photo.length + sex], cards = !!(F && F.likeHair && mine);
+  const lk = mine && LIKE[likeKey(STATE.look)], cards = !!(F && F.likeHair && mine);
   for (const f of Object.values(FIG)) if (f.likeHair) f.likeHair.visible = f === F;
   if (meshes.hair) meshes.hair.visible = !cards;
   if (meshes.skin && F) { meshes.skin.material.map = lk && lk.skinTex ? lk.skinTex : F.tex.skin; meshes.skin.material.needsUpdate = true; }
@@ -1264,13 +1356,14 @@ function drawPhoto(px, pts) {
 }
 let lookBefore;
 $("photoBtn").addEventListener("click", () => $("photoIn").click());
-$("photoReset").addEventListener("click", () => { STATE.look = undefined; applyLook(); persist(); $("photoCard").classList.remove("on"); });
+$("photoReset").addEventListener("click", () => { if (meshes.model) showModel(null); STATE.look = undefined; applyLook(); persist(); $("photoCard").classList.remove("on"); });
 $("photoDone").addEventListener("click", () => $("photoCard").classList.remove("on"));
 $("photoUndo").addEventListener("click", () => { STATE.look = lookBefore; applyLook(); persist(); $("photoCard").classList.remove("on"); });
 $("photoIn").addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
   const card = $("photoCard"); card.classList.add("on"); $("photoTitle").textContent = "Reading your photo…"; $("photoText").textContent = "Works best standing head to feet, facing the camera, arms a little away from your sides.";
-  $("photoUndo").hidden = $("photoDone").hidden = true;
+  $("photoUndo").hidden = $("photoDone").hidden = true; $("photoBack").hidden = true;
+  if (/\.glb$/i.test(file.name) || file.type === "model/gltf-binary") { await useModel(file); return; }
   const url = URL.createObjectURL(file), img = new Image();
   try {
     await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
@@ -1293,7 +1386,8 @@ $("photoIn").addEventListener("change", async (e) => {
     const hairZone = (x, y) => y < shY + 0.42 * span && y > top && Math.abs(x - nose.x) < (y < chin ? 2.2 : 3.4) * ed;
     // (never the face itself, whatever its shading)
     const inFace = (x, y) => ((x - nose.x) / (1.05 * ed)) ** 2 + ((y - (nose.y + 0.1 * ed)) / (1.55 * ed)) ** 2 < 1;
-    const hairAt = (x, y) => hairZone(x, y) && inside(x, y) && !inFace(x, y) && !isSkin(pix(x, y));
+    const busy = busyMap(px), busyAt = (x, y) => busy(x * px.s, y * px.s);
+    const hairAt = (x, y) => hairZone(x, y) && inside(x, y) && !inFace(x, y) && (!isSkin(pix(x, y)) || (busyAt(x, y) > 0.45 && insideBy(inside, x, y, 0.012 * span)));
     const skinAt = (x, y) => isSkin(pix(x, y));
     // the figure, drawn and read the same way
     const fr = figureFront(sex), fpx = { c: fr.c, w: fr.W, h: fr.H, s: 1, d: fr.d };
@@ -1336,9 +1430,11 @@ $("photoIn").addEventListener("change", async (e) => {
     const fSpan = (fmid(15, 16)[1] - fmid(5, 6)[1]) * fr.s, pA = pmid(15, 16), pS = pmid(5, 6), k = fSpan / (pA[1] - pS[1]);
     const fa = fmid(15, 16), faFig = [fr.ox + fa[0] * fr.s, fr.oy - fa[1] * fr.s];
     const face = [...kept.to(nose.x, (pts[1].y + pts[2].y) / 2), ed * (kept.to(1, 0)[0] - kept.to(0, 0)[0])];
-    const look = { sx: sex, photo: kept.photo, mask: kept.mask, pairs, map: { k, pa: pA, fa: faFig }, face, ...(iris ? { iris } : {}) };
+    const look = { sx: sex, photo: kept.photo, mask: kept.mask, pairs, map: { k, pa: pA, fa: faFig, ps: pS }, face, ...(iris ? { iris } : {}) };
+    
     window.__like = { P1, P2, pairs: pairs.length };
     lookBefore = STATE.look; STATE.look = look; await applyLook(); persist();
+    $("photoBack").hidden = false;
     $("photoTitle").textContent = "Now it looks like you";
     $("photoText").textContent = "Your outline, skin and hair, from your photo. Turn the figure to see it all round; the sides and back are filled in from what the photo shows.";
     $("photoUndo").hidden = $("photoDone").hidden = false;
@@ -1346,6 +1442,86 @@ $("photoIn").addEventListener("change", async (e) => {
     $("photoTitle").textContent = "Couldn't read that photo";
     $("photoText").textContent = "Try a photo of you standing head to feet, facing the camera, arms a little away from your sides.";
     $("photoDone").hidden = false;
+    post({ type: "error", what: "photo", detail: String(err && err.message || err) });
+  } finally { URL.revokeObjectURL(url); }
+});
+
+// A ready-made 3D model (a .glb, say one built elsewhere from photos of you): shown in place of the figure, the
+// same height, feet on the same floor, its own materials kept and given the studio finish. The figure stays
+// underneath, unseen, so taps still name the place on the body. It's for this visit only (models are too big to keep).
+let gltfReady = null;
+const gltfLib = () => (gltfReady ||= new Promise((ok, no) => readFile((window.HALO || {}).gltf || "gltf.js", (src) => { const sc = document.createElement("script"); sc.textContent = src; document.head.appendChild(sc); ok(); }, () => no(new Error("gltf")))));
+async function useModel(file) {
+  $("photoTitle").textContent = "Opening the 3D model…"; $("photoText").textContent = "";
+  try {
+    await gltfLib();
+    const buf = await file.arrayBuffer();
+    const gl = await new Promise((ok, no) => new T.GLTFLoader().parse(buf, "", ok, no));
+    showModel(gl.scene);
+    $("photoTitle").textContent = "Your 3D model";
+    $("photoText").textContent = "Shown in place of the figure until you close the body map. Tap it where it hurts, as before.";
+  } catch (err) {
+    $("photoTitle").textContent = "Couldn't open that model";
+    $("photoText").textContent = "It needs to be a .glb file of one person, standing.";
+    post({ type: "error", what: "model", detail: String(err && err.message || err) });
+  }
+  $("photoDone").hidden = false;
+}
+function showModel(obj) {
+  if (meshes.model) { fig.remove(meshes.model); meshes.model = null; }
+  if (!obj) { setLayer(layer); return; }
+  const sk = FIG[sex].skin.attributes.position.array; let y0 = Infinity, y1 = -Infinity, xs = 0, zs = 0;
+  for (let i = 0; i < sk.length; i += 3) { y0 = Math.min(y0, sk[i + 1]); y1 = Math.max(y1, sk[i + 1]); xs += sk[i]; zs += sk[i + 2]; }
+  const n = sk.length / 3, box = new T.Box3().setFromObject(obj), size = box.getSize(new T.Vector3());
+  obj.scale.multiplyScalar((y1 - y0) / (size.y || 1));
+  const b2 = new T.Box3().setFromObject(obj), c2 = b2.getCenter(new T.Vector3());
+  obj.position.add(new T.Vector3(xs / n - c2.x, y0 - b2.min.y, zs / n - c2.z));
+  obj.traverse((m) => { if (m.isMesh && m.material) for (const mat of [].concat(m.material)) studio(mat); });
+  const wrap = new T.Group(); wrap.add(obj); fig.add(wrap); meshes.model = wrap;
+  $("photoReset").hidden = false;
+  setLayer(layer);
+}
+
+// A back photo, once there's a likeness: the back's skin and the hair behind, as photographed. The shape stays the
+// front photo's; this only colours what the front couldn't see.
+$("photoBack").addEventListener("click", () => $("photoInBack").click());
+$("photoInBack").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file || !STATE.look) return;
+  $("photoTitle").textContent = "Reading your back photo…"; $("photoText").textContent = "Standing, head to feet, your back to the camera.";
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    const px = photoPixels(img), raw = await findPose(px), pts = raw.map((q) => ({ x: q.x / px.s, y: q.y / px.s, s: q.s }));
+    drawPhoto(px, pts);
+    if ([5, 6, 11, 12, 13, 14, 15, 16].some((i) => pts[i].s < 0.25)) { $("photoTitle").textContent = "Couldn't see a whole body"; $("photoText").textContent = "Try a photo of your back, head to feet."; return; }
+    const shY = (pts[5].y + pts[6].y) / 2, ankY = (pts[15].y + pts[16].y) / 2, span = ankY - shY, cx = (pts[11].x + pts[12].x) / 2, shW = Math.abs(pts[5].x - pts[6].x);
+    const top = shY - 0.42 * span, bot = ankY + 0.08 * span, side = (bot - top) * 1.06;
+    const o = await findOutline(px, { x0: cx - side / 2, y0: top - (side - (bot - top)) / 2, side }), bg = backdrop(px);
+    const inside = (x, y) => o.at(x, y) >= 0.5 && !(bg && bg(x, y));
+    const pix = (x, y) => { const xi = Math.min(px.w - 1, Math.max(0, Math.round(x * px.s))), yi = Math.min(px.h - 1, Math.max(0, Math.round(y * px.s))), i = (yi * px.w + xi) * 4; return [px.d[i], px.d[i + 1], px.d[i + 2]]; };
+    // skin from the small of the back; hair is what's around the head and down the back that isn't skin, or is busy
+    const smp = []; for (let yy = 0; yy < 5; yy++) for (let xx = -2; xx <= 2; xx++) smp.push(pix(cx + xx * shW * 0.04, shY + span * (0.32 + yy * 0.02)));
+    const skinCol = [0, 1, 2].map((c) => median(smp.map((p) => p[c])));
+    const chroma = (p) => { const t = p[0] + p[1] + p[2] + 1; return [p[0] / t, p[1] / t, t / 3]; }, sc = chroma(skinCol);
+    const isSkin = (p) => { const c = chroma(p); return Math.hypot(c[0] - sc[0], c[1] - sc[1]) < 0.045 && c[2] > sc[2] * 0.45 && c[2] < sc[2] * 1.6; };
+    const busy = busyMap(px), neckX = (pts[5].x + pts[6].x) / 2;
+    const hairAt = (x, y) => y < shY + 0.5 * span && Math.abs(x - neckX) < shW * 0.75 && inside(x, y) && (!isSkin(pix(x, y)) || (busy(x * px.s, y * px.s) > 0.45 && insideBy(inside, x, y, 0.012 * span)));
+    const fr = figureFront(sex, null, true), fk = await findPose({ c: fr.c, w: fr.W, h: fr.H, s: 1, d: fr.d });
+    const P1 = outlinePoints(fk, fr.inside, () => true), P2 = outlinePoints(raw, (x, y) => inside(x / px.s, y / px.s), (x, y) => isSkin(pix(x / px.s, y / px.s)));
+    for (const k of ["k0", "k1", "k2", "necka", "neckb", "top5", "top6"]) { delete P1[k]; delete P2[k]; }
+    const kept = keepPhoto(px, pts, inside, hairAt, shY - 0.05 * span);
+    const pairs = [];
+    for (const [name, a] of Object.entries(P1)) { const b = P2[name]; if (!b) continue; const [p, q] = kept.to(b[0] / px.s, b[1] / px.s); pairs.push([a[0], a[1], p, q].map((v) => Math.round(v * 10) / 10)); }
+    if (pairs.length < 20) throw new Error("few pairs " + pairs.length);
+    const pS = kept.to(neckX, shY), pA = kept.to(cx, ankY);
+    const look = { ...STATE.look, back: { photo: kept.photo, mask: kept.mask, pairs, sh: pS, ank: pA } };
+    lookBefore = STATE.look; STATE.look = look; await applyLook(); persist();
+    $("photoTitle").textContent = "Your back, too";
+    $("photoText").textContent = "The back of your body and your hair are from this photo now.";
+    $("photoBack").hidden = true;
+  } catch (err) {
+    $("photoTitle").textContent = "Couldn't read that photo";
+    $("photoText").textContent = "Try a photo of your back, head to feet, arms a little away from your sides.";
     post({ type: "error", what: "photo", detail: String(err && err.message || err) });
   } finally { URL.revokeObjectURL(url); }
 });
