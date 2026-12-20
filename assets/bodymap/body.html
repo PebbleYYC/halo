@@ -519,7 +519,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
       const t = (k) => texture((H.textures || {})[`${k}-${sx}`] || `${k}-${sx}.${k === "skin" || k === "eyes" ? "jpg" : "png"}`);
       const hairG = part(f.hair);
       FIG[sx] = { skin, hair: hairG, brows: part(f.brows), lashes: part(f.lashes), eyes: eyeUV(part(f.eyes)), tex: { skin: t("skin"), hair: t("hair"), brows: t("brows"), lashes: t("lashes"), eyes: t("eyes") },
-        L: { g: skin, base: scalp(skin, hairG.attributes.position.array, white, sx), rest: skin.attributes.position.array.slice() },
+        L: { g: skin, base: scalp(skin, hairG, white, sx), rest: skin.attributes.position.array.slice() },
         disp: Object.fromEntries(Object.entries(f.disp || {}).map(([k, v]) => [k, new Int16Array(bin(v))])) };
     }
     for (const [sx, f] of Object.entries(d.fields || {})) FIELDS[sx] = { ...f, d: new Int16Array(bin(f.d)) };
@@ -537,7 +537,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     // the eyes: MakeHuman's own eye texture (the iris, the whites with their veins and shading), under a wet cornea
     meshes.eyes = new T.Mesh(first.eyes, studio(new T.MeshStandardMaterial({ map: first.tex.eyes, color: new T.Color(0.86, 0.8, 0.76), roughness: 0.45, envMapIntensity: 0.3 })));
     // Over each eye a clear, glossy cornea, which catches the studio's lights.
-    meshes.cornea = [0, 1].map(() => { const m = new T.Mesh(new T.SphereGeometry(1, 32, 20), studio(new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0, ior: 1.38, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 2.2, depthWrite: false }), { exposure: 1.2 })); m.renderOrder = 7; return m; });
+    meshes.cornea = [0, 1].map(() => { const m = new T.Mesh(new T.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, 0.62).rotateX(Math.PI / 2), studio(new T.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0, ior: 1.38, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 2.2, depthWrite: false }), { exposure: 1.2 })); m.renderOrder = 7; return m; });
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
     meshes.beard = FIG.male ? makeBeard(FIG.male) : null;
     meshes.figure = new T.Group(); if (meshes.beard) meshes.figure.add(meshes.beard); meshes.figure.add(meshes.skin, meshes.hair, meshes.hairSoft, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
@@ -635,20 +635,27 @@ function setSex(next) {
 }
 // The scalp under the hair takes the hair's colour, fading out over a centimetre or so past the hairline, so the hair
 // grows out of the skin instead of sitting on it like a cap. (As the skin's base tint, which multiplies its texture.)
-function scalp(skin, hp, white, sx) {
-  const base = white.slice(), sp = skin.attributes.position.array;
-  // the hair's points in a 1 cm grid, and the lowest the hair comes near the face (so the neck and shoulders are left alone)
-  const cell = 0.01, grid = new Map(), key = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
-  for (let i = 0; i < hp.length; i += 3) { const k = key(hp[i], hp[i + 1], hp[i + 2]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
-  const tint = sx === "female" ? [0.17, 0.11, 0.08] : [0.15, 0.12, 0.1];
+function scalp(skin, hairG, white, sx) {
+  const base = white.slice(), sp = skin.attributes.position.array, hp = hairG.attributes.position.array, hi = hairG.index ? hairG.index.array : null;
+  // the head's centre: a little below the crown, midway front to back
+  let top = -Infinity; for (let i = 1; i < sp.length; i += 3) top = Math.max(top, sp[i]);
+  let zs = 0, zn = 0; for (let i = 0; i < sp.length; i += 3) if (sp[i + 1] > top - 0.15 && sp[i + 1] < top - 0.05) { zs += sp[i + 2]; zn++; }
+  const cx = 0, cy = top - 0.11, cz = zs / Math.max(1, zn);
+  // where the hair covers the head, seen from its centre: each hair triangle filled into a grid of directions
+  const W = 160, H = 80, cover = new Float32Array(W * H);
+  const cellOf = (x, y, z) => { const dx = x - cx, dy = y - cy, dz = z - cz, r = Math.hypot(dx, dy, dz); if (r > 0.2) return -1;
+    const u = Math.floor(((Math.atan2(dx, dz) / Math.PI + 1) / 2) * W) % W, v = Math.min(H - 1, Math.floor((Math.acos(dy / r) / Math.PI) * H)); return v * W + u; };
+  const tri = (i0, i1, i2) => { for (let s1 = 0; s1 <= 6; s1++) for (let s2 = 0; s2 <= 6 - s1; s2++) { const s0 = 6 - s1 - s2, f = (k) => (hp[i0 * 3 + k] * s0 + hp[i1 * 3 + k] * s1 + hp[i2 * 3 + k] * s2) / 6; const c = cellOf(f(0), f(1), f(2)); if (c >= 0) cover[c] = 1; } };
+  if (hi) for (let t = 0; t < hi.length; t += 3) tri(hi[t], hi[t + 1], hi[t + 2]); else for (let t = 0; t < hp.length / 3; t += 3) tri(t, t + 1, t + 2);
+  // over the forehead the hair's cards reach below where their strands end, so the cover there stops a little higher
+  { const o = cover.slice(); for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { const az = ((u + 0.5) / W) * 2 - 1; if (Math.abs(az) > 0.3) continue; let m = 1; for (let dv = 0; dv <= 4; dv++) m = Math.min(m, o[Math.min(H - 1, v + dv) * W + u]); cover[v * W + u] = m; } }
+  // a soft edge: two passes of a small blur
+  for (let pass = 0; pass < 2; pass++) { const o = cover.slice(); for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { let s0 = 0, n0 = 0; for (let dv = -1; dv <= 1; dv++) for (let du = -1; du <= 1; du++) { const vv = v + dv; if (vv < 0 || vv >= H) continue; s0 += o[vv * W + ((u + du + W) % W)]; n0++; } cover[v * W + u] = s0 / n0; } }
+  const tint = sx === "female" ? [0.2, 0.12, 0.08] : [0.13, 0.1, 0.085];
   for (let i = 0; i < sp.length; i += 3) {
-    const x = sp[i], y = sp[i + 1], z = sp[i + 2]; let best = 1;
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) {
-      const list = grid.get(`${Math.floor(x / cell) + a},${Math.floor(y / cell) + b},${Math.floor(z / cell) + c}`); if (!list) continue;
-      for (const j of list) { const d = Math.hypot(hp[j] - x, hp[j + 1] - y, hp[j + 2] - z); if (d < best) best = d; }
-    }
-    if (best > 0.009) continue;
-    const w = 0.6 * Math.min(1, Math.max(0, (0.009 - best) / 0.006));
+    if (sp[i + 1] < cy - 0.05) continue;                        // the head only, not the neck under a ponytail
+    const c = cellOf(sp[i], sp[i + 1], sp[i + 2]); if (c < 0) continue;
+    const w = 0.92 * Math.min(1, cover[c] * 1.25); if (w <= 0) continue;
     for (let k = 0; k < 3; k++) base[i + k] = 1 - w + w * tint[k];
   }
   return base;
@@ -697,7 +704,7 @@ function beardMask(g) {
     const top = ny - 0.011 + 0.38 * Math.max(0, ax - 0.02);            // under the nose, rising along the cheeks to the sideburns
     const bottom = cy - 0.016 + 0.22 * Math.max(0, nz - 0.07 - z);       // just under the jaw
     const back = nz - 0.105 - 0.4 * Math.max(0, y - (ny - 0.02));        // in front of the ears (sideburns narrow as they rise)
-    let wt = smooth(top - y, 0.006) * smooth(y - bottom, 0.012) * smooth(z - back, 0.008) * smooth(ear * 0.95 - ax, 0.006);
+    let wt = smooth(top - y, 0.012) * smooth(y - bottom, 0.022) * smooth(z - back, 0.022) * smooth(ear * 0.95 - ax, 0.012);
     // the lips stay bare
     const lip = (x / 0.025) ** 2 + ((y - my + 0.002) / 0.0085) ** 2; if (lip < 1.5) wt *= Math.min(1, Math.max(0, (lip - 1) / 0.5));
     w[i] = wt;
@@ -725,7 +732,7 @@ function makeBeard(F) {
   };
   const dense = strandTex(30000, 6, 1), loose = strandTex(9000, 11, 0.9);
   // stacked shells for depth: dense near the skin, looser and wispier further out, thinning first at the edges
-  const LAYERS = 5, group = new T.Group(), layers = [];
+  const LAYERS = 6, group = new T.Group(), layers = [];
   for (let L = 0; L < LAYERS; L++) {
     const f = L / (LAYERS - 1), geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.BufferAttribute(new Float32Array(src.length * 3), 3)); geo.setAttribute("uv", new T.BufferAttribute(new Float32Array(src.length * 2), 2));
@@ -748,7 +755,7 @@ function beardFollow() {
   for (const { mesh, f, shift } of b.layers) {
     const g = mesh.geometry, pos = g.attributes.position.array, uv = g.attributes.uv.array;
     b.src.forEach((v, k) => {
-      const o = 0.0008 + (0.0012 + 0.0078 * f) * Math.min(1, b.w[v] * 1.4);
+      const o = 0.0006 + (0.001 + 0.005 * f) * Math.pow(b.w[v], 1.5);
       for (let c = 0; c < 3; c++) pos[k * 3 + c] = p[v * 3 + c] + nr[v * 3 + c] * o;
       uv[k * 2] = p[v * 3] * 9 + shift[0]; uv[k * 2 + 1] = -p[v * 3 + 1] * 9 + shift[1];
     });
@@ -761,8 +768,9 @@ function corneas() {
   const p = meshes.eyes.geometry.attributes.position.array;
   [1, -1].forEach((sd, k) => {
     let n = 0, c = [0, 0, 0]; for (let i = 0; i < p.length; i += 3) if (Math.sign(p[i]) === sd) { c[0] += p[i]; c[1] += p[i + 1]; c[2] += p[i + 2]; n++; }
-    c = c.map((v) => v / Math.max(1, n)); let r = 0; for (let i = 0; i < p.length; i += 3) if (Math.sign(p[i]) === sd) r = Math.max(r, Math.hypot(p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2]));
-    meshes.cornea[k].position.set(c[0], c[1], c[2] + r * 0.06); meshes.cornea[k].scale.setScalar(r * 1.02);
+    c = c.map((v) => v / Math.max(1, n)); const ds = []; for (let i = 0; i < p.length; i += 3) if (Math.sign(p[i]) === sd) ds.push(Math.hypot(p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2]));
+    ds.sort((x, y) => x - y); const r = ds[Math.floor(ds.length / 2)] || 0.012;
+    meshes.cornea[k].position.set(c[0], c[1], c[2]); meshes.cornea[k].scale.setScalar(r * 1.04);
   });
 }
 
