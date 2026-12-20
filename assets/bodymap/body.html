@@ -705,8 +705,10 @@ function beardMask(g) {
     const bottom = cy - 0.016 + 0.22 * Math.max(0, nz - 0.07 - z);       // just under the jaw
     const back = nz - 0.105 - 0.4 * Math.max(0, y - (ny - 0.02));        // in front of the ears (sideburns narrow as they rise)
     let wt = smooth(top - y, 0.012) * smooth(y - bottom, 0.022) * smooth(z - back, 0.022) * smooth(ear * 0.95 - ax, 0.012);
+    // thinner just under the lower lip, as a real beard is
+    const soul = (x / 0.014) ** 2 + ((y - (my - 0.017)) / 0.009) ** 2; if (soul < 1) wt *= 0.55 + 0.45 * soul;
     // the lips stay bare
-    const lip = (x / 0.025) ** 2 + ((y - my + 0.002) / 0.0085) ** 2; if (lip < 1.5) wt *= Math.min(1, Math.max(0, (lip - 1) / 0.5));
+    const lip = (x / 0.022) ** 2 + ((y - my + 0.0025) / 0.0075) ** 2; if (lip < 1.5) wt *= Math.min(1, Math.max(0, (lip - 1) / 0.5));
     w[i] = wt;
   }
   return w;
