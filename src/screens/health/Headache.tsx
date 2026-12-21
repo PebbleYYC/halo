@@ -7,7 +7,7 @@ import Svg, { Line, Polyline } from "react-native-svg";
 import { getHeadache, type HeadacheRisk, type HeadacheVM } from "@/queries/headache";
 import { useApp, useQuery } from "@/state/app";
 import { useWeatherSettings } from "@/state/weather";
-import { SectionShell, Txt, useTheme } from "@/ui";
+import { SectionShell, Skeleton, SkeletonText, Txt, useTheme } from "@/ui";
 import type { InfoContent } from "@/ui/components/InfoButton";
 import { useCalm, type CalmTint } from "@/ui/calm";
 import { Card } from "@/ui/components/Card";
@@ -93,6 +93,33 @@ function PressureChart({ hours, nowHour }: { hours: HeadacheVM["hours"]; nowHour
         ))}
       </View>
       <Txt size={13} lineHeight={18} style={{ color: c.sub }}>{`${lo}–${hi} hPa`}</Txt>
+    </View>
+  );
+}
+
+/** Today's card while the query runs: the label, the level word and two reasons, at their real line heights. */
+function RiskSkeleton() {
+  return (
+    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ gap: 8 }}>
+      <SkeletonText size={13} lineHeight={18} width={192} />
+      <SkeletonText size={34} lineHeight={41} chars={6} />
+      <SkeletonText size={15} lineHeight={20} width="80%" />
+      <SkeletonText size={15} lineHeight={20} width="60%" />
+    </View>
+  );
+}
+
+/** The Pressure card while the query runs: the plot at its height, the three day names and the range line. */
+function PressureSkeleton() {
+  return (
+    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ gap: 8 }}>
+      <Skeleton style={{ height: 120 }} />
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        {[0, 1, 2].map((i) => (
+          <SkeletonText key={i} size={12} lineHeight={16} chars={8} />
+        ))}
+      </View>
+      <SkeletonText size={13} lineHeight={18} chars={12} />
     </View>
   );
 }
@@ -215,7 +242,22 @@ export default function HeadacheScreen() {
   const c = useCalm();
   const common = { title: "Headache risk", info: INFO, onBack, refreshing, onRefresh } as const;
   if (error && !vm) return <DetailScreen {...common} primary={<LoadError onRetry={retry} />} />;
-  if (!vm) return <DetailScreen {...common} primary={<Card padding={16}><Sentence>Loading…</Sentence></Card>} />;
+  if (!vm)
+    return (
+      <DetailScreen
+        {...common}
+        primary={
+          <SectionShell variant="card" title="Today">
+            <RiskSkeleton />
+          </SectionShell>
+        }
+        secondary={[
+          <SectionShell key="pressure" variant="card" title="Pressure">
+            <PressureSkeleton />
+          </SectionShell>,
+        ]}
+      />
+    );
   if (!vm.today) return <DetailScreen {...common} primary={<Missing vm={vm} />} />;
   return (
     <DetailScreen
