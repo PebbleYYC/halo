@@ -167,13 +167,13 @@ function MonitorCard({ m, onPress }: { m: HealthHubVM["monitor"] | undefined; on
 function StressVsTypical({ today, typical, weekday }: { today: number; typical: number | null; weekday: string }) {
   const c = useCalm();
   const max = Math.max(today, typical ?? 0, 1);
-  const row = (label: string, min: number, color: string) => (
+  const row = (label: string, min: number, color: string, ink: string) => (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
         <Txt size={12} lineHeight={16} weight={600} style={{ color: c.sub, letterSpacing: 0.4, flexShrink: 1 }}>
           {label}
         </Txt>
-        <Txt size={13} lineHeight={16} weight={700} style={{ color, fontVariant: ["tabular-nums"] }}>
+        <Txt size={13} lineHeight={18} weight={700} style={{ color: ink, fontVariant: ["tabular-nums"] }}>
           {minutesText(min)}
         </Txt>
       </View>
@@ -186,8 +186,8 @@ function StressVsTypical({ today, typical, weekday }: { today: number; typical: 
   );
   return (
     <View style={{ gap: 8 }}>
-      {row("TODAY", today, c.tintInk.lavender)}
-      {typical !== null && row(`TYPICAL ${weekday.toUpperCase()}`, typical, c.faint)}
+      {row("TODAY", today, c.tintInk.lavender, c.tintInk.lavender)}
+      {typical !== null && row(`TYPICAL ${weekday.toUpperCase()}`, typical, c.faint, c.sub)}
     </View>
   );
 }
