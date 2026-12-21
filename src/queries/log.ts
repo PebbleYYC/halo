@@ -174,7 +174,7 @@ export type LogData = {
 
 /** One line for the recent-log list; water and weight in `units` (stored in ml and kg). */
 /** A spot tapped on the Body map: the page's own id for it, its name, where it is (or, on the head, which part). */
-export type BodyPain = { mark: string; region: string; p?: [number, number, number]; head?: true; where?: string | null; layer?: string };
+export type BodyPain = { mark: string; region: string; p?: [number, number, number]; head?: true; where?: string | null; layer?: string; note?: string };
 
 export function describeEntry(type: LogType, data: unknown, units: Units = METRIC): { title: string; detail: string; onMap?: true } {
   // The web's toLocaleString("en-US"): grouped whole numbers.
@@ -202,7 +202,7 @@ export function describeEntry(type: LogType, data: unknown, units: Units = METRI
     case "symptoms":
     {
       const s = data as LogData[typeof type];
-      if (s.body) return { title: s.body.region, detail: `${labelOf(SEVERITIES, s.pain ?? "MODERATE")} · Body map`, onMap: true };
+      if (s.body) return { title: s.body.region, detail: `${labelOf(SEVERITIES, s.pain ?? "MODERATE")} · ${s.body.note || "Body map"}`, onMap: true };
       const name = (x: string) => (x === "HEADACHE" && s.headache ? `${labelOf(SEVERITIES, s.headache)} headache` : labelOf(SYMPTOMS, x));
       return { title: "Symptoms", detail: s.symptoms.map(name).join(", ") };
     }

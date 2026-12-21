@@ -29,7 +29,7 @@ const SEVERITY: Record<1 | 2 | 3, Severity> = { 1: "MILD", 2: "MODERATE", 3: "SE
 function entryData(m: BodyMapMark): { symptoms: []; pain: Severity; body: BodyPain } {
   return {
     symptoms: [], pain: SEVERITY[m.sev],
-    body: { mark: m.id, region: m.region, p: m.p, ...(m.head && { head: true as const }), ...(m.where !== undefined && { where: m.where }), ...(m.layer && { layer: m.layer }) },
+    body: { mark: m.id, region: m.region, p: m.p, ...(m.head && { head: true as const }), ...(m.where !== undefined && { where: m.where }), ...(m.layer && { layer: m.layer }), ...(typeof m.note === "string" && m.note.trim() && { note: m.note.trim().slice(0, 160) }) },
   };
 }
 /** What of a mark its entry holds, to tell when it changed. */

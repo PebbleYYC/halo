@@ -75,6 +75,9 @@ body.sheeting #stage{height:min(44vh,380px)}
 .primary{background:var(--blue);color:#fff;font-weight:600}
 .ghost{background:transparent;color:var(--sub)}
 .sub{color:var(--sub);font-size:15px;line-height:20px;margin:4px 0 0}
+#note{width:100%;box-sizing:border-box;margin:10px 0 2px;padding:10px 14px;border:0;border-radius:14px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);font:inherit;font-size:16px;line-height:22px;resize:none}
+#note::placeholder{color:var(--sub)}
+#part{white-space:pre-line}
 </style>
 <style>
 .reads{list-style:none;margin:10px 0 0;padding:0}
@@ -91,8 +94,10 @@ body.sheeting #stage{height:min(44vh,380px)}
   <p class="sub" id="part"></p>
   <ul class="reads" id="reads"></ul>
   <div id="zoneWrap"><p class="sub">Where in your head?</p><div class="sev zones" id="zones"></div></div>
-  <div id="kindWrap"><p class="sub">What is it?</p><div class="sev zones" id="kinds"></div></div>
+  <div id="partWrap"><p class="sub">Which part?</p><div class="sev zones" id="parts"></div></div>
+  <div id="kindWrap"><p class="sub">How does it feel?</p><div class="sev zones" id="kinds"></div></div>
   <div id="sevWrap"><p class="sub">How much does it hurt?</p><div class="sev" id="sev"></div></div>
+  <div id="noteWrap"><textarea id="note" rows="2" maxlength="160" placeholder="Add a note (optional)" aria-label="Note"></textarea></div>
   <div class="row"><button class="ghost" id="cancel" type="button">Cancel</button><button class="primary" id="save" type="button">Log it</button></div>
 </section>
 
@@ -1161,11 +1166,65 @@ function regionAt(p) {
 }
 // One sheet, three uses: logging a new pain, looking at one already there, and an organ's readings.
 let mode = null, viewing = null, organSpot = null, showing = null;
-// What a pain can be: on the body, the surface (muscles and skin); in the x-ray, what's inside.
-const KINDS = { skin: ["Sore muscle", "Cut or scrape", "Bruise", "Rash or itch"], xray: ["Joint ache", "Cramp", "Nerve pain", "Deep ache"] };
-function sheet({ title, detail, reads = "", sev = false, zones = null, kinds = null, cancel, save, saveClass = "primary" }) {
+// The parts around where you tapped, so you can say exactly which: "{S}" is the side ("Right"), "{s}" the same in a
+// sentence ("right"); both drop out in the middle of the body. The first is the tapped region itself.
+const PARTS = [
+  [/ankle$/, ["{S} ankle", "{S} Achilles tendon", "{S} heel", "Outside of the {s} ankle", "Inside of the {s} ankle", "Top of the {s} foot"]],
+  [/heel$/, ["{S} heel", "{S} Achilles tendon", "Bottom of the {s} heel"]],
+  [/foot$/, ["{S} foot", "{S} arch", "Ball of the {s} foot", "{S} toes", "Top of the {s} foot", "{S} heel"]],
+  [/calf$/, ["{S} calf", "{S} Achilles tendon", "Back of the {s} knee"]],
+  [/shin$/, ["{S} shin", "Outside of the {s} shin", "{S} ankle"]],
+  [/knee$/, ["{S} knee", "{S} kneecap", "Below the {s} kneecap", "Back of the {s} knee", "Inside of the {s} knee", "Outside of the {s} knee"]],
+  [/thigh$/, ["{S} thigh", "{S} quad", "{S} IT band", "{S} inner thigh", "{S} hip flexor"]],
+  [/hamstring$/, ["{S} hamstring", "Back of the {s} knee", "{S} glute"]],
+  [/hip$/, ["{S} hip", "{S} hip flexor", "{S} groin", "Outside of the {s} hip"]],
+  [/glute$/, ["{S} glute", "Outside of the {s} hip", "Tailbone"]],
+  [/shoulder$/, ["{S} shoulder", "Front of the {s} shoulder", "{S} rotator cuff", "{S} collarbone"]],
+  [/shoulder blade$/, ["{S} shoulder blade", "Between the shoulder blades", "{S} trap"]],
+  [/upper arm$/, ["{S} upper arm", "{S} biceps", "{S} triceps"]],
+  [/elbow$/, ["{S} elbow", "Outside of the {s} elbow", "Inside of the {s} elbow"]],
+  [/forearm$/, ["{S} forearm", "Inside of the {s} forearm", "Outside of the {s} forearm", "{S} wrist"]],
+  [/wrist$/, ["{S} wrist", "{S} wrist, thumb side", "{S} wrist, pinky side"]],
+  [/hand$/, ["{S} hand", "{S} fingers", "{S} thumb", "{S} palm", "{S} knuckles"]],
+  [/^Neck$/, ["Neck", "Side of the neck", "Throat"]],
+  [/^Back of neck$/, ["Back of neck", "Base of the skull", "Trap"]],
+  [/^Upper back$/, ["Upper back", "Between the shoulder blades", "Spine"]],
+  [/^Middle back$/, ["Middle back", "Spine", "Ribs"]],
+  [/^Lower back$/, ["Lower back", "Spine", "Tailbone", "Side of the lower back"]],
+  [/^Chest$|chest$|breast$/, ["{R}", "Ribs", "Breastbone"]],
+  [/abdomen$/, ["{R}", "Side", "Below the ribs"]],
+];
+function partsFor(region) {
+  const m = /^(Left|Right) (.+)$/.exec(region), S = m ? m[1] : "", rest = m ? m[2] : region;
+  const hit = PARTS.find(([re]) => re.test(m ? rest : region));
+  const list = hit ? hit[1] : ["{R}"];
+  const out = list.map((t) => t.replace("{R}", region).replace("{S} ", S ? `${S} ` : "").replace(" {s}", S ? ` ${S.toLowerCase()}` : "").replace(/^./, (c) => c.toUpperCase()));
+  if (out[0] !== region) out.unshift(region);
+  return [...new Set(out)];
+}
+// How it can feel, for the part picked: a tendon is tight or sore, a joint stiff or swollen, a muscle tight or cramped.
+const FEELS = [
+  [/achilles|tendon|IT band|rotator cuff|(in|out)side of the \w+ elbow|kneecap/i, ["Tight", "Sore", "Stiff", "Swollen", "Tender to touch", "Hurts to move", "Sharp pain"]],
+  [/ankle|knee|elbow|wrist|shoulder$|hip$|knuckles|toes|fingers|thumb/i, ["Sore", "Stiff", "Swollen", "Sprained", "Tender to touch", "Clicking", "Weak", "Gives way"]],
+  [/heel|arch|ball of|foot|palm|hand/i, ["Sore", "Tight", "Stiff", "Swollen", "Tender to touch", "Numb or tingling", "Blister"]],
+  [/back|spine|tailbone|neck|skull/i, ["Sore", "Stiff", "Tight", "Spasm", "Sharp pain", "Pain down the leg", "Numb or tingling"]],
+  [/chest|breast|ribs|breastbone|abdomen|side$|below the ribs|throat/i, ["Pain", "Tight", "Sharp pain", "Cramp", "Burning", "Pressure", "Bloated"]],
+  [/./, ["Sore", "Tight", "Cramp", "Strained", "Stiff", "Knot", "Spasm", "Weak"]],
+];
+// The layer adds its own: inside the body, nerves and deep aches; on the body, the skin (least likely, so last).
+const LAYER_FEELS = { xray: ["Nerve pain", "Deep ache"], skin: ["Bruise", "Rash or itch", "Cut or scrape"] };
+const feelsFor = (part) => [...new Set([...FEELS.find(([re]) => re.test(part))[1], ...(LAYER_FEELS[layer] || [])])];
+function showFeels() {
+  const list = feelsFor(pending.part);
+  pending.kinds = pending.kinds.filter((k) => list.includes(k));
+  $("kinds").innerHTML = list.map((k) => `<button type="button" data-k="${k}" aria-pressed="${pending.kinds.includes(k)}">${k}</button>`).join("");
+}
+function sheet({ title, detail, reads = "", sev = false, zones = null, kinds = null, parts = null, note = false, cancel, save, saveClass = "primary" }) {
   $("kindWrap").style.display = kinds ? "" : "none";
-  if (kinds) $("kinds").innerHTML = kinds.map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === pending.kind}">${k}</button>`).join("");
+  if (kinds) showFeels();
+  $("partWrap").style.display = parts && parts.length > 1 ? "" : "none";
+  if (parts) $("parts").innerHTML = parts.map((k) => `<button type="button" data-p="${k}" aria-pressed="${k === pending.part}">${k}</button>`).join("");
+  $("noteWrap").style.display = note ? "" : "none"; $("note").value = "";
   $("where").textContent = title;
   $("part").textContent = detail || ""; $("part").style.display = detail ? "" : "none";
   $("reads").innerHTML = reads; $("reads").style.display = reads ? "" : "none";
@@ -1179,17 +1238,17 @@ function sheet({ title, detail, reads = "", sev = false, zones = null, kinds = n
 }
 function closeSheet() { document.body.classList.remove("sheeting"); if (ghost) preview(null); mode = null; pending = null; viewing = null; showing = null; $("sheet").classList.remove("on"); }
 function logAt(p, title, detail) {
-  const kinds = KINDS[layer] || KINDS.skin;
-  pending = { region: title, detail, layer, kind: kinds[0], p: canon(p.toArray()).map((v) => +v.toFixed(3)), sev: 2 }; mode = "log";
+  const parts = partsFor(title);
+  pending = { region: title, part: parts[0], kinds: [], detail, layer, p: canon(p.toArray()).map((v) => +v.toFixed(3)), sev: 2 }; mode = "log";
   $("sev").innerHTML = SEV.map((s) => `<button type="button" data-n="${s.n}" style="--c:${s.c}" aria-pressed="${s.n === pending.sev}">${s.label}</button>`).join("");
-  sheet({ title, detail, sev: true, kinds, cancel: "Cancel", save: "Log it" });
+  sheet({ title, detail, sev: true, kinds: true, parts, note: true, cancel: "Cancel", save: "Log it" });
 }
 // A headache: the head comes up close, and you say where it sits. The tap picks the nearest place to start.
 function logHead(at) {
   const z = headZone(canon(at));
   pending = { region: "Headache", where: z.k, head: true, layer, p: z.p, sev: 2 }; mode = "log";
   $("sev").innerHTML = SEV.map((s) => `<button type="button" data-n="${s.n}" style="--c:${s.c}" aria-pressed="${s.n === pending.sev}">${s.label}</button>`).join("");
-  sheet({ title: "Headache", detail: z.k, zones: z.k, sev: true, cancel: "Cancel", save: "Log it" });
+  sheet({ title: "Headache", detail: z.k, zones: z.k, sev: true, note: true, cancel: "Cancel", save: "Log it" });
   preview(z.p); focusOn(z.p, true);
 }
 // A dot for the spot being logged, before it's saved.
@@ -1202,8 +1261,8 @@ function openPain(id) {
   const p = pains.find((x) => x.id === id); if (!p) return;
   mode = "pain"; viewing = id;
   const where = p.head ? (p.where || "Where was it? Pick a place.") : "";
-  sheet({ title: p.region, detail: p.head ? where : `${SEV[p.sev - 1].label} · ${p.from}`, zones: p.head ? p.where || "" : null, cancel: "Close", save: p.auto ? "Hide it here" : "Clear", saveClass: "danger" });
-  if (p.head) $("part").textContent = `${where} · ${SEV[p.sev - 1].label.toLowerCase()} · ${p.from}`;
+  sheet({ title: p.region, detail: p.head ? where : `${SEV[p.sev - 1].label} · ${p.from}${p.note ? `\n${p.note}` : ""}`, zones: p.head ? p.where || "" : null, cancel: "Close", save: p.auto ? "Hide it here" : "Clear", saveClass: "danger" });
+  if (p.head) $("part").textContent = `${where} · ${SEV[p.sev - 1].label.toLowerCase()} · ${p.from}${p.note ? `\n${p.note}` : ""}`;
 }
 $("zones").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-z]"); if (!b) return;
@@ -1227,8 +1286,16 @@ function openOrgan(key, spot) {
 }
 $("kinds").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || !pending) return;
-  pending.kind = b.dataset.k;
-  for (const x of $("kinds").children) x.setAttribute("aria-pressed", x === b);
+  const k = b.dataset.k, on = !pending.kinds.includes(k);
+  pending.kinds = on ? [...pending.kinds, k] : pending.kinds.filter((x) => x !== k);
+  b.setAttribute("aria-pressed", on);
+});
+$("parts").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-p]"); if (!b || !pending) return;
+  pending.part = b.dataset.p;
+  for (const x of $("parts").children) x.setAttribute("aria-pressed", x === b);
+  $("where").textContent = pending.part;
+  showFeels();
 });
 $("sev").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || !pending) return;
@@ -1241,8 +1308,11 @@ $("save").addEventListener("click", () => {
   if (mode === "organ") { if (organSpot) { const r = regionAt(organSpot); logAt(organSpot, r, ""); } else if (showing === "brain") { closeSheet(); setLayer("skin"); logHead(body(WHOLE)); } else closeSheet(); return; }
   if (!pending) return;
   const now = new Date();
-  const { detail, kind, ...keep } = pending;
-  if (kind) keep.region = `${keep.region} · ${kind.toLowerCase()}`;
+  const { detail, kinds = [], part, ...keep } = pending;
+  if (part) keep.region = part;
+  if (kinds.length) keep.region = `${keep.region} · ${kinds.join(", ").toLowerCase()}`;
+  const note = $("note").value.trim().replace(/\s+/g, " ");
+  if (note) keep.note = note;
   const sys = "";
   if (ghost) preview(null);
   pains = [...pains, { ...keep, id: String(now.getTime()), from: `You, ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${sys ? ` · ${sys}` : ""}` }];

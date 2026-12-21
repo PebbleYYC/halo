@@ -5,7 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const BODY_MAP_KEY = "halo.bodymap";
 
-export type BodyMapMark = { id: string; region: string; p: [number, number, number]; sev: 1 | 2 | 3; from: string; layer?: string; head?: boolean; where?: string | null };
+export type BodyMapMark = { id: string; region: string; p: [number, number, number]; sev: 1 | 2 | 3; from: string; layer?: string; head?: boolean; where?: string | null; note?: string };
 export type BodyMapState = { mine: BodyMapMark[]; hidden: string[]; where: Record<string, string> };
 export const EMPTY_BODY_MAP: BodyMapState = { mine: [], hidden: [], where: {} };
 

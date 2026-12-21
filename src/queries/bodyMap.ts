@@ -37,7 +37,7 @@ export type BodyMapVM = {
   mine: PainMark[];
 };
 /** A spot you tapped, as the page keeps it, and the Journal entry it is saved as. */
-export type PainMark = { id: string; entry: string; ts: number; region: string; p?: BodySpot; head?: true; where?: string | null; layer?: string; sev: 1 | 2 | 3; from: string };
+export type PainMark = { id: string; entry: string; ts: number; region: string; p?: BodySpot; head?: true; where?: string | null; layer?: string; note?: string; sev: 1 | 2 | 3; from: string };
 
 /** How many days of Journal symptoms the figure shows: today and the two before it. */
 export const SYMPTOM_DAYS = 3;
@@ -87,7 +87,7 @@ export function painMarks(entries: readonly Pick<LoggedEntryRow, "id" | "type" |
     const when = `${dayLabel(e.day, today)}, ${clock(e.ts * 1000, timeZone)}`;
     out.push({
       id: b.mark, entry: e.id, ts: e.ts, region: b.region, sev: data.pain && data.pain in SEV ? SEV[data.pain] : 2,
-      ...(b.p && { p: b.p }), ...(b.head && { head: true as const }), ...(b.where !== undefined && { where: b.where }), ...(b.layer && { layer: b.layer }),
+      ...(b.p && { p: b.p }), ...(b.head && { head: true as const }), ...(b.where !== undefined && { where: b.where }), ...(b.layer && { layer: b.layer }), ...(typeof b.note === "string" && b.note && { note: b.note }),
       from: `You, ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
     });
   }
