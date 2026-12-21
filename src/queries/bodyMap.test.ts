@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bmiOf, sleepRow, symptomMarks, vitalRow } from "./bodyMap";
+import { bmiOf, painMarks, sleepRow, symptomMarks, vitalRow } from "./bodyMap";
+import { describeEntry } from "./log";
 import { parseBodyMap } from "@/state/bodyMap";
 
 const ok = (value: number) => ({ value, reason: null, provisional: false });
@@ -29,6 +30,19 @@ describe("symptomMarks", () => {
   });
   it("leaves symptoms with no place off the figure", () => {
     expect(symptomMarks([{ id: "x", type: "symptoms", ts: 0, day: "2026-12-18", data: { symptoms: ["FEVER", "FATIGUE"] } }], "2026-12-18", "UTC")).toEqual([]);
+  });
+});
+
+describe("painMarks", () => {
+  const tapped = { id: "e1", type: "symptoms", ts: 1_766_000_000, day: "2025-12-17", data: { symptoms: [], pain: "SEVERE", body: { mark: "1766000000000", region: "Left knee", p: [0.1, 0.5, 0.05] } } };
+  it("gives back what was tapped on the figure as the page's mark, with its entry", () => {
+    const [m] = painMarks([tapped], "2025-12-17", "UTC");
+    expect(m).toMatchObject({ id: "1766000000000", entry: "e1", region: "Left knee", sev: 3, p: [0.1, 0.5, 0.05] });
+    expect(m.from).toMatch(/^You, today, /);
+  });
+  it("keeps it off the Journal's own symptom marks, and lists it in the Journal by its place", () => {
+    expect(symptomMarks([tapped], "2025-12-17", "UTC")).toEqual([]);
+    expect(describeEntry("symptoms", tapped.data)).toEqual({ title: "Left knee", detail: "Severe · Body map", onMap: true });
   });
 });
 

@@ -1,7 +1,8 @@
 // Body map `/health/body`: what the 3D figure shows for a day. Last night's vitals on the organ they're about (resting
 // heart rate and HRV on the heart, breathing and blood oxygen on the lungs, sleep on the brain, skin temperature on the
 // skin), Recovery for the figure's glow, the build from BMI and body fat, and the symptoms logged in the Journal over
-// the last three days, each at its place on the body. The marks you tap yourself are kept by the screen (state/bodyMap).
+// the last three days, each at its place on the body. What you tap on the figure is a Journal entry too (a symptoms
+// entry with its spot, `body`), so it is listed, exported and read like everything else you log.
 import type { LoggedEntryRow } from "@/data/store";
 import { metricsWithLoggedBody } from "@/data/body";
 import { isVitalConcern } from "@/core/algorithms/healthMonitor";
@@ -11,7 +12,7 @@ import { dayLabel } from "./_lib";
 import { loadDays } from "./common";
 import type { QueryCtx } from "./ctx";
 import { getMonitor } from "./health";
-import type { Severity } from "./log";
+import type { BodyPain, Severity } from "./log";
 import type { Vital, VitalKey } from "./types";
 
 /** One reading in an organ's sheet: its name, the value as shown (null without one), your range, and why it's flagged. */
@@ -32,7 +33,11 @@ export type BodyMapVM = {
   organs: { heart: BodyOrgan; lung: BodyOrgan; brain: BodyOrgan };
   skin: { rows: BodyRow[] };
   journal: BodyMark[];
+  /** What you tapped on the figure, from the Journal: the page's marks, each with the entry it is. */
+  mine: PainMark[];
 };
+/** A spot you tapped, as the page keeps it, and the Journal entry it is saved as. */
+export type PainMark = { id: string; entry: string; ts: number; region: string; p?: BodySpot; head?: true; where?: string | null; layer?: string; note?: string; sev: 1 | 2 | 3; from: string };
 
 /** How many days of Journal symptoms the figure shows: today and the two before it. */
 export const SYMPTOM_DAYS = 3;
@@ -57,7 +62,8 @@ export function symptomMarks(entries: readonly Pick<LoggedEntryRow, "id" | "type
   const out: BodyMark[] = [];
   for (const e of [...entries].sort((a, b) => b.ts - a.ts)) {
     if (e.type !== "symptoms") continue;
-    const data = e.data as { symptoms?: string[]; headache?: Severity };
+    const data = e.data as { symptoms?: string[]; headache?: Severity; body?: unknown };
+    if (data.body) continue;                                                // tapped on the figure: one of `mine`
     for (const s of data.symptoms ?? []) {
       const place = PLACES[s];
       if (!place) continue;
@@ -66,6 +72,24 @@ export function symptomMarks(entries: readonly Pick<LoggedEntryRow, "id" | "type
       const when = `${dayLabel(e.day, today)}, ${clock(e.ts * 1000, timeZone)}`;
       out.push({ id: `${e.id}:${s}`, region: place.region, ...(place.head ? { head: true as const } : { p: place.p }), sev, from: `Journal, ${when.charAt(0).toLowerCase()}${when.slice(1)}` });
     }
+  }
+  return out;
+}
+
+/** What you tapped on the figure over the days shown, from their Journal entries, oldest first (the page adds to the end). */
+export function painMarks(entries: readonly Pick<LoggedEntryRow, "id" | "type" | "ts" | "day" | "data">[], today: string, timeZone: string): PainMark[] {
+  const out: PainMark[] = [];
+  for (const e of [...entries].sort((a, b) => a.ts - b.ts)) {
+    if (e.type !== "symptoms") continue;
+    const data = e.data as { body?: BodyPain; pain?: Severity };
+    const b = data.body;
+    if (!b || typeof b.mark !== "string" || typeof b.region !== "string") continue;
+    const when = `${dayLabel(e.day, today)}, ${clock(e.ts * 1000, timeZone)}`;
+    out.push({
+      id: b.mark, entry: e.id, ts: e.ts, region: b.region, sev: data.pain && data.pain in SEV ? SEV[data.pain] : 2,
+      ...(b.p && { p: b.p }), ...(b.head && { head: true as const }), ...(b.where !== undefined && { where: b.where }), ...(b.layer && { layer: b.layer }), ...(typeof b.note === "string" && b.note && { note: b.note }),
+      from: `You, ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
+    });
   }
   return out;
 }
@@ -133,6 +157,7 @@ export async function getBodyMap(day: string, ctx: QueryCtx): Promise<BodyMapVM>
     },
     skin: { rows: [rowOf("skinTempDev")] },
     journal: symptomMarks(logged, today, ctx.timeZone),
+    mine: painMarks(logged, today, ctx.timeZone),
   };
 }
 

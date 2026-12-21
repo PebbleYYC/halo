@@ -1,11 +1,11 @@
-// The Body map's own marks, kept on this phone only (AsyncStorage), never synced, exported or sent to an AI provider:
-// the places you tapped to say it hurts, the Journal symptoms you hid from the figure, and where on the head a
-// Journal headache sat. The page owns their shape (assets/bodymap/body.html); this only keeps what it sends.
+// The Body map's own choices, kept on this phone only (AsyncStorage): the Journal symptoms you hid from the figure, and
+// where on the head a Journal headache sat. The places you tap are Journal entries (screens/health/BodyMap); `mine`
+// here only holds marks from before that, which the screen logs in the Journal once and then clears. The page owns their shape (assets/bodymap/body.html); this only keeps what it sends.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const BODY_MAP_KEY = "halo.bodymap";
 
-export type BodyMapMark = { id: string; region: string; p: [number, number, number]; sev: 1 | 2 | 3; from: string; layer?: string; head?: boolean; where?: string | null };
+export type BodyMapMark = { id: string; region: string; p: [number, number, number]; sev: 1 | 2 | 3; from: string; layer?: string; head?: boolean; where?: string | null; note?: string };
 export type BodyMapState = { mine: BodyMapMark[]; hidden: string[]; where: Record<string, string> };
 export const EMPTY_BODY_MAP: BodyMapState = { mine: [], hidden: [], where: {} };
 

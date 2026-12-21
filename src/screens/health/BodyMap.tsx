@@ -1,15 +1,18 @@
 // Body map `/health/body?d=`: your body in 3D, with its systems (skin, muscles, bones and joints, nerves) to switch
-// between. Tap where it hurts and it's kept on this phone; the Journal's headaches, back pain and other symptoms show
-// on their own; last night's vitals sit on the heart, lungs and brain. The figure is a page (assets/bodymap/body.html,
+// between. Tap where it hurts and it's logged in the Journal (a symptoms entry with its spot, listed there like the
+// rest); the Journal's headaches, back pain and other symptoms show on their own; last night's vitals sit on the heart, lungs and brain. The figure is a page (assets/bodymap/body.html,
 // three.js) in a WebView, fed from getBodyMap; it runs offline from the APK's own assets, where
 // plugins/withBodyMapAssets.js puts the page, three.js, the anatomy and Inter.
 import * as React from "react";
 import { View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { useDay } from "@/lib/day";
-import { getBodyMap } from "@/queries/bodyMap";
-import { useQuery } from "@/state/app";
-import { loadBodyMap, saveBodyMap, type BodyMapState } from "@/state/bodyMap";
+import { getBodyMap, type PainMark } from "@/queries/bodyMap";
+import { newId, type BodyPain, type Severity } from "@/queries/log";
+import { localDay } from "@/lib/time";
+import { useApp, useQuery, useQueryCtx } from "@/state/app";
+import { loadBodyMap, saveBodyMap, type BodyMapMark, type BodyMapState } from "@/state/bodyMap";
+import { bumpJournal, useJournalVersion } from "@/screens/journal/state";
 import { Txt } from "@/ui";
 import { useCalm } from "@/ui/calm";
 import { DetailHeader } from "@/ui/components/DetailHeader";
@@ -20,6 +23,17 @@ import { BODY_MAP_INFO } from "./info";
 
 /** Where the page and its files are in the APK (plugins/withBodyMapAssets.js). */
 const PAGE = "file:///android_asset/bodymap/body.html";
+const SEVERITY: Record<1 | 2 | 3, Severity> = { 1: "MILD", 2: "MODERATE", 3: "SEVERE" };
+
+/** A mark as its Journal entry's data: an empty symptoms list, how bad, and the spot. */
+function entryData(m: BodyMapMark): { symptoms: []; pain: Severity; body: BodyPain } {
+  return {
+    symptoms: [], pain: SEVERITY[m.sev],
+    body: { mark: m.id, region: m.region, p: m.p, ...(m.head && { head: true as const }), ...(m.where !== undefined && { where: m.where }), ...(m.layer && { layer: m.layer }), ...(typeof m.note === "string" && m.note.trim() && { note: m.note.trim().slice(0, 160) }) },
+  };
+}
+/** What of a mark its entry holds, to tell when it changed. */
+const shape = (m: BodyMapMark) => JSON.stringify(entryData(m));
 
 export default function BodyMapScreen() {
   const c = useCalm();
@@ -27,19 +41,75 @@ export default function BodyMapScreen() {
   const { d } = useDay();
   const bottom = useBottomClearance("detail");
   const [failed, setFailed] = React.useState(false);
-  const { data } = useQuery((ctx) => getBodyMap(d, ctx), [d], `bodymap:${d}`);
+  const journal = useJournalVersion();
+  const { data } = useQuery((ctx) => getBodyMap(d, ctx), [d, journal], `bodymap:${d}:${journal}`);
+  const ctx = useQueryCtx();
+  const app = useApp();
+  // The marks now in the Journal, by the page's id: what the page sends back is compared with these.
+  const saved = React.useRef(new Map<string, { entry: string; ts: number; shape: string }>());
   const web = React.useRef<WebView>(null);
   const [ready, setReady] = React.useState(false);
   const [marks, setMarks] = React.useState<BodyMapState | null>(null);
+  const handed = React.useRef(false);
+  const queue = React.useRef<Promise<void>>(Promise.resolve());
+
+  // The page's own choices stay on this phone (Journal symptoms hidden from the figure, where a headache sat); marks
+  // tapped before they were logged in the Journal are logged now, once, at the time they were tapped.
+  React.useEffect(() => {
+    if (!ctx || marks) return;
+    void loadBodyMap().then(async (s) => {
+      if (s.mine.length) {
+        const rows = s.mine.map((m) => {
+          const ts = /^\d{13}$/.test(m.id) ? Math.floor(Number(m.id) / 1000) : ctx.now;
+          return { id: newId(), type: "symptoms", ts, day: localDay(ts, ctx.timeZone), data: entryData(m), createdAt: ctx.now, source: "pulse" as const };
+        });
+        await ctx.store.addLoggedEntries(rows).catch(() => {});
+        await saveBodyMap({ ...s, mine: [] });
+        bumpJournal();
+      }
+      setMarks({ ...s, mine: [] });
+    });
+  }, [ctx, marks]);
 
   React.useEffect(() => {
-    void loadBodyMap().then(setMarks);
-  }, []);
+    if (!data) return;
+    saved.current = new Map(data.mine.map((m: PainMark) => [m.id, { entry: m.entry, ts: m.ts, shape: shape(m as BodyMapMark) }]));
+  }, [data]);
+
+  // The page's marks as it sends them: new ones logged, removed ones deleted, changed ones saved again in place.
+  const sync = React.useCallback(async (mine: BodyMapMark[]) => {
+    if (!ctx) return;
+    const now = Math.floor(Date.now() / 1000);
+    const next = new Map(mine.map((m) => [m.id, m]));
+    let changed = false;
+    for (const [id, s] of saved.current) {
+      if (next.has(id)) continue;
+      await ctx.store.deleteLoggedEntry(s.entry).catch(() => null);
+      saved.current.delete(id);
+      changed = true;
+    }
+    for (const m of mine) {
+      const was = saved.current.get(m.id), sh = shape(m);
+      if (was && was.shape === sh) continue;
+      if (was) await ctx.store.deleteLoggedEntry(was.entry).catch(() => null);
+      const ts = was?.ts ?? now, entry = was?.entry ?? newId();
+      await ctx.store.addLoggedEntries([{ id: entry, type: "symptoms", ts, day: localDay(ts, ctx.timeZone), data: entryData(m), createdAt: now, source: "pulse" }]).catch(() => {});
+      saved.current.set(m.id, { entry, ts, shape: sh });
+      changed = true;
+    }
+    if (changed) {
+      bumpJournal();
+      app.dataChanged();
+    }
+  }, [ctx, app]);
 
   // Once the page is up and both the data and the saved marks are in, hand them over; again whenever the data changes.
   React.useEffect(() => {
     if (!ready || !data || !marks) return;
-    web.current?.injectJavaScript(`window.haloBody && window.haloBody(${JSON.stringify({ ...data, state: marks })});true;`);
+    // The marks go over with the first data only: after that the page owns them, and what it logs comes back as data.
+    const first = !handed.current;
+    handed.current = true;
+    web.current?.injectJavaScript(`window.haloBody && window.haloBody(${JSON.stringify(first ? { ...data, state: { ...marks, mine: data.mine } } : data)});true;`);
     // The marks go over once; after that the page owns them and sends them back as they change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, data, marks === null]);
@@ -52,10 +122,14 @@ export default function BodyMapScreen() {
       return;
     }
     if (m.type === "ready") setReady(true);
-    else if (m.type === "state" && m.state) void saveBodyMap(m.state);
+    else if (m.type === "state" && m.state) {
+      void saveBodyMap({ ...m.state, mine: [] });
+      const mine = m.state.mine ?? [];
+      queue.current = queue.current.then(() => sync(mine)).catch(() => {});   // one at a time, in the order sent
+    }
     // Only the figure not loading closes the map; a photo it couldn't read is the page's own to say.
     else if (m.type === "error" && (m.what === "three" || m.what === "anatomy")) setFailed(true);
-  }, []);
+  }, [sync]);
 
   // What the page needs before it starts: the theme's colours, the room to leave at the bottom, and whether to hold still.
   const boot = React.useMemo(() => {

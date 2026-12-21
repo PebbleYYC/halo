@@ -11,7 +11,8 @@ import * as React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { CalendarHeart, Droplet, FlaskConical, HeartPulse, Layers, PenLine, Pill, Scale, Smile, Thermometer, Trash2, Utensils, type LucideIcon } from "@/ui/icons";
+import { CalendarHeart, Droplet, FlaskConical, HeartPulse, Layers, PenLine, PersonStanding, Pill, Scale, Smile, Thermometer, Trash2, Utensils, type LucideIcon } from "@/ui/icons";
+import { dayHref } from "@/lib/day";
 import { DAY, FORMATS, formatDay } from "@/lib/format";
 import { flOzToMl, mlToFlOz } from "@/lib/units";
 import { CYCLE_SYMPTOMS, FLOWS, KIND_LABEL, LOG_KINDS, MOODS, OVULATION_RESULTS, SEVERITIES, SYMPTOMS, VALENCES, WATER_STEPS, WATER_STEPS_FL_OZ, type Dose, type LogKind, type LoggedEntry, type LogType, type LogVM } from "@/queries/log";
@@ -142,6 +143,31 @@ function Tile({ kind, today, unit, past, onPress }: { kind: LogKind; today: numb
   );
 }
 
+/** The way to the Body map, a tile like the kinds': tap where it hurts on the figure, and it's logged here. */
+function MapTile({ onPress }: { onPress: () => void }) {
+  const c = useCalm();
+  const press = usePress();
+  const pressed = usePressStyle(press, { dim: 0.85 });
+  return (
+    <PressableView
+      onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel="Body map"
+      accessibilityHint="Tap where it hurts on the body"
+      style={[{ flex: 1, minWidth: 0, minHeight: TILE_HEIGHT, borderRadius: 20, backgroundColor: c.card, padding: 14, gap: 10 }, pressed]}
+    >
+      <View style={{ minHeight: 34, flexDirection: "row", alignItems: "center" }}>
+        <IconTile icon={PersonStanding} tint="peach" size={34} />
+      </View>
+      <Txt size={16} lineHeight={21} weight={600} style={{ color: c.ink }}>
+        Body map
+      </Txt>
+    </PressableView>
+  );
+}
+
 /** A one-tap log: a medicine stack, a usual medicine, or water. */
 type QuickItem = { key: string; label: string; detail?: string; icon: LucideIcon; tint: CalmTint; inputs: LogInput[]; said: string };
 
@@ -257,6 +283,7 @@ export function Log({ vm, day }: LogProps) {
   const schedules = useMedicines();
   const doseOf = (name: string) => schedules.find((m) => m.name.toLowerCase() === name.trim().toLowerCase())?.dose ?? "";
   const router = useRouter();
+  const openMap = () => router.push(dayHref("/health/body", day, vm.today) as Href);
   const openRef = React.useRef(open);
   const doseRef = React.useRef(doseOf);
   React.useEffect(() => {
@@ -390,10 +417,12 @@ export function Log({ vm, day }: LogProps) {
       <AnythingField onPress={() => setAnything(true)} />
       {/* Two columns of tiles: each kind's sheet, then the one-tap logs (stacks, usual medicines) filling the rows after. */}
       <View accessibilityLabel="Log" style={{ gap: TILE_GAP }}>
-        {pairs<LogKind | QuickItem>([...vm.kinds, ...quick]).map((row) => (
+        {pairs<LogKind | QuickItem | "map">([...vm.kinds, "map", ...quick]).map((row) => (
           <View key={row.map((t) => (typeof t === "string" ? t : t.key)).join("-")} style={{ flexDirection: "row", gap: TILE_GAP }}>
             {row.map((k) =>
-              typeof k === "string" ? (
+              k === "map" ? (
+                <MapTile key="map" onPress={openMap} />
+              ) : typeof k === "string" ? (
                 <Tile key={k} kind={k} today={k === "water" ? waterToday : k === "food" ? vm.foodToday.kcal : null} unit={k === "water" ? waterUnit : undefined} past={pastDay} onPress={() => open(k)} />
               ) : (
                 <QuickTile key={k.key} q={k} onLog={(q) => void logQuick(q)} />
@@ -423,19 +452,19 @@ export function Log({ vm, day }: LogProps) {
                       <IconTile icon={TYPE_ICON[e.type]} tint={TYPE_TINT[e.type]} size={30} />
                     </View>
                     <Pressable
-                      // A dose opens its editor: when it was taken, the dose, the medicine.
-                      onPress={e.type === "medication" && !external ? () => setDoseEdit(entryDose(e)) : undefined}
-                      disabled={e.type !== "medication" || external}
-                      accessibilityRole={e.type === "medication" && !external ? "button" : undefined}
-                      accessibilityHint={e.type === "medication" && !external ? "Change the time, dose or medicine" : undefined}
+                      // A dose opens its editor: when it was taken, the dose, the medicine. A spot from the Body map opens the map.
+                      onPress={e.type === "medication" && !external ? () => setDoseEdit(entryDose(e)) : e.onMap ? openMap : undefined}
+                      disabled={(e.type !== "medication" || external) && !e.onMap}
+                      accessibilityRole={(e.type === "medication" && !external) || e.onMap ? "button" : undefined}
+                      accessibilityHint={e.type === "medication" && !external ? "Change the time, dose or medicine" : e.onMap ? "Open the body map" : undefined}
                       style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 2, opacity: pressed ? 0.6 : 1 })}
                     >
                       <Txt size={16} lineHeight={21} style={{ color: c.ink }}>
                         {e.title}
                         <Txt size={15} lineHeight={21} weight={400} style={{ color: c.sub }}>{`  ${e.detail}`}</Txt>
                       </Txt>
-                      <Txt size={13} lineHeight={18} style={{ color: e.type === "medication" && !external ? c.teal : c.sub, fontVariant: ["tabular-nums"] }}>
-                        {external ? `${whenLine} · Logged in Fitbit` : e.type === "medication" ? `${whenLine} · Edit` : whenLine}
+                      <Txt size={13} lineHeight={18} style={{ color: (e.type === "medication" && !external) || e.onMap ? c.teal : c.sub, fontVariant: ["tabular-nums"] }}>
+                        {external ? `${whenLine} · Logged in Fitbit` : e.type === "medication" ? `${whenLine} · Edit` : e.onMap ? `${whenLine} · Show` : whenLine}
                       </Txt>
                     </Pressable>
                     {external ? (
