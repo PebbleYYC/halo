@@ -74,14 +74,14 @@ const FORMAT: Record<VitalKey, FormatKey> = { resp: "decimal1", spo2: "int", res
 const UNIT: Partial<Record<string, string>> = { rpm: " per min", bpm: " bpm", ms: " ms", "%": "%", "°C": " °C", "°F": " °F" };
 const NAME: Record<VitalKey, string> = { resp: "Breathing rate", spo2: "Blood oxygen", restingHr: "Resting heart rate", hrv: "Heart rate variability", skinTempDev: "Skin temperature" };
 
-/** A vital as one reading: the value with its unit, your range beside it, and the chip's words when it's a concern. */
-export function vitalRow(v: Pick<Vital, "key" | "unit" | "metric" | "range" | "status" | "chip">): BodyRow {
+/** A vital as one reading: the value with its unit, your range beside it, and the chip's words when it's a concern. `night` names the night in an empty row: "last night" today, "that night" on a past day. */
+export function vitalRow(v: Pick<Vital, "key" | "unit" | "metric" | "range" | "status" | "chip">, night = "last night"): BodyRow {
   const value = v.metric.value;
   const fmt = FORMAT[v.key];
   const unit = UNIT[v.unit] ?? ` ${v.unit}`;
   const range = v.range ? `Your range ${formatValue(v.key === "skinTempDev" ? "signed1" : "decimal1", v.range.low)}–${formatValue(v.key === "skinTempDev" ? "signed1" : "decimal1", v.range.high)}` : "";
   const flagged = v.status !== "in_range" && v.status !== "no_data" && isVitalConcern(v.key, v.status) && v.chip;
-  return { k: NAME[v.key], v: value === null ? null : `${formatValue(fmt, value)}${unit}`, usual: value === null ? "No reading last night" : range, ...(flagged ? { off: v.chip!.text } : {}) };
+  return { k: NAME[v.key], v: value === null ? null : `${formatValue(fmt, value)}${unit}`, usual: value === null ? `No reading ${night}` : range, ...(flagged ? { off: v.chip!.text } : {}) };
 }
 
 /** BMI from kilograms and centimetres, or null without both. */
@@ -90,9 +90,9 @@ export function bmiOf(kg: number | null | undefined, cm: number | null | undefin
   return Math.round((kg / (cm / 100) ** 2) * 10) / 10;
 }
 
-/** Sleep on the brain: last night's sleep against the night's need, flagged when it fell an hour or more short. */
-export function sleepRow(asleepMin: number | null | undefined, needMin: number | null | undefined): BodyRow {
-  if (asleepMin == null) return { k: "Sleep", v: null, usual: "No sleep recorded last night" };
+/** Sleep on the brain: the night's sleep against its need, flagged when it fell an hour or more short. */
+export function sleepRow(asleepMin: number | null | undefined, needMin: number | null | undefined, night = "last night"): BodyRow {
+  if (asleepMin == null) return { k: "Sleep", v: null, usual: `No sleep recorded ${night}` };
   const short = needMin != null && needMin - asleepMin >= 60;
   return { k: "Sleep", v: durationShort(asleepMin), usual: needMin != null ? `You needed ${durationShort(needMin)}` : "", ...(short ? { off: "Short" } : {}) };
 }
@@ -112,9 +112,11 @@ export async function getBodyMap(day: string, ctx: QueryCtx): Promise<BodyMapVM>
   const latest = (col: "weightKg" | "bodyFatPct") =>
     metrics.filter((m) => m.day <= day && Number.isFinite(m[col])).sort((a, b) => b.day.localeCompare(a.day))[0]?.[col] ?? null;
   const vital = (k: VitalKey) => monitor.vitals.find((v) => v.key === k);
+  // The night in an empty row: the heading below already names a past day's night, so the rows say "that night".
+  const night = day === today ? "last night" : "that night";
   const rowOf = (k: VitalKey) => {
     const v = vital(k);
-    return v ? vitalRow(v) : { k: NAME[k], v: null, usual: "No reading last night" };
+    return v ? vitalRow(v, night) : { k: NAME[k], v: null, usual: `No reading ${night}` };
   };
   const when = day === today ? "Last night" : `The night before ${dayLabel(day, today).toLowerCase()}`;
   const fat = latest("bodyFatPct");
@@ -127,7 +129,7 @@ export async function getBodyMap(day: string, ctx: QueryCtx): Promise<BodyMapVM>
     organs: {
       heart: { title: "Heart", when, rows: [rowOf("restingHr"), rowOf("hrv")], bpm: vital("restingHr")?.metric.value ?? null },
       lung: { title: "Lungs", when, rows: [rowOf("resp"), rowOf("spo2")], rpm: vital("resp")?.metric.value ?? null },
-      brain: { title: "Brain", when, rows: [sleepRow(row?.sleep?.main?.asleepMin, row?.sleep?.needMin ?? (row?.sleep ? row.sleep.needHours * 60 : null))] },
+      brain: { title: "Brain", when, rows: [sleepRow(row?.sleep?.main?.asleepMin, row?.sleep?.needMin ?? (row?.sleep ? row.sleep.needHours * 60 : null), night)] },
     },
     skin: { rows: [rowOf("skinTempDev")] },
     journal: symptomMarks(logged, today, ctx.timeZone),

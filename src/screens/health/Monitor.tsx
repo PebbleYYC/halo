@@ -22,7 +22,7 @@ import { TonePill } from "@/ui/components/Meter";
 import { CalmCard, Sentence } from "@/screens/detail/calmKit";
 import { HeartRhythm, HeartRhythmSkeleton } from "./HeartRhythm";
 import { MONITOR_INFO } from "./info";
-import { monitorTitles } from "./format";
+import { bodyMapContext, monitorTitles } from "./format";
 import { CardHead, HealthCard } from "./kit";
 import { DetailScreen, ErrorState, useDaySwitcher, usePush } from "./shells";
 import { Rows, statIcon } from "./view";
@@ -153,8 +153,8 @@ function Measurements({ rows, open }: { rows: MonitorVM["measurements"] | undefi
 }
 
 /** The way into the Body map: the body in 3D, where it hurts, and these vitals on the heart, lungs and brain. */
-function BodyMapCard({ onPress }: { onPress: () => void }) {
-  const context = "See where it hurts in 3D, with last night’s vitals on your heart, lungs and brain";
+function BodyMapCard({ isToday, onPress }: { isToday: boolean; onPress: () => void }) {
+  const context = bodyMapContext(isToday);
   return <HealthCard tint="sand" icon={PersonStanding} title="Body map" context={context} onPress={onPress} accessibilityLabel={`Body map. ${context}`} />;
 }
 
@@ -187,7 +187,7 @@ export default function MonitorScreen() {
         <View style={{ gap: 20, marginTop: 6 }}>
           {vm ? <HeartRhythm rhythm={vm.heartRhythm} /> : <HeartRhythmSkeleton />}
           <Measurements rows={vm?.measurements} open={(key) => push(dayHref(metricHref(key), d, today))} />
-          <BodyMapCard onPress={() => push(dayHref("/health/body", d, today))} />
+          <BodyMapCard isToday={d === today} onPress={() => push(dayHref("/health/body", d, today))} />
         </View>
       }
     />

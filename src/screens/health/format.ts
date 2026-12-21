@@ -80,6 +80,11 @@ export function monitorTitles(day: string, isToday: boolean): { vitals: string; 
   return { vitals: `Vitals, ${night}`, readings: `Readings, ${night}` };
 }
 
+/** The Body map card's line: today speaks of last night; a past day of that night, which the screen's title names. */
+export function bodyMapContext(isToday: boolean): string {
+  return `See where it hurts in 3D, with ${isToday ? "last" : "that"} night’s vitals on your heart, lungs and brain`;
+}
+
 /** A metric's "This week" card in one duration form: "2 h 15 min" of "2 h 30 min", and the sentence under its bar. */
 export function weeklyText(total: number, target: number, from: string, to: string) {
   return {

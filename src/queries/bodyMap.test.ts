@@ -43,6 +43,11 @@ describe("vitalRow", () => {
   it("says when there's no reading", () => {
     expect(vitalRow({ key: "resp", unit: "rpm", metric: none, range: null, status: "no_data", chip: null })).toEqual({ k: "Breathing rate", v: null, usual: "No reading last night" });
   });
+  it("speaks of that night on a past day", () => {
+    expect(vitalRow({ key: "resp", unit: "rpm", metric: none, range: null, status: "no_data", chip: null }, "that night").usual).toBe("No reading that night");
+    expect(sleepRow(null, 460, "that night").usual).toBe("No sleep recorded that night");
+    expect(sleepRow(null, 460).usual).toBe("No sleep recorded last night");
+  });
 });
 
 describe("bmiOf and sleepRow", () => {
