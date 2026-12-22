@@ -2,14 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import { File } from "expo-file-system";
 import { checkGlb, MODEL_MAX, trialModel } from "./ownModel";
 
+const copied = vi.hoisted(() => ({ size: 0 }));
 vi.mock("expo-file-system", () => ({
   File: class {
-    size = 0; exists = true; deleted = false;
-    copy(to: { size: number }) { to.size = this.size; }
+    exists = true; deleted = false;
+    get size() { return copied.size; }
     delete() { this.deleted = true; }
   },
   Paths: { document: { list: () => [] } },
 }));
+vi.mock("expo-file-system/legacy", () => ({ copyAsync: vi.fn(async () => {}) }));
 
 const header = (magic: number, version: number, length: number) => {
   const b = new Uint8Array(12), v = new DataView(b.buffer);
@@ -35,11 +37,11 @@ describe("checkGlb", () => {
 });
 
 describe("trialModel", () => {
-  const picked = (size: number) => Object.assign(new (File as unknown as new () => File)(), { size });
-  it("copies a pick in as a trial for the page to open", () => {
-    expect(trialModel(picked(38_000_000))).toBeInstanceOf(File);
+  const picked = (size: number) => { copied.size = size; return new (File as unknown as new () => File)(); };
+  it("copies a pick in as a trial for the page to open", async () => {
+    expect(await trialModel(picked(38_000_000))).toBeInstanceOf(File);
   });
-  it("turns away one that's too large", () => {
-    expect(trialModel(picked(MODEL_MAX + 1))).toBe("too-big");
+  it("turns away one that's too large", async () => {
+    expect(await trialModel(picked(MODEL_MAX + 1))).toBe("too-big");
   });
 });
