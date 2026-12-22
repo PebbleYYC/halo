@@ -761,6 +761,19 @@ function cutAt(mat, uniform, test) {
   mat.needsUpdate = true;
 }
 const cutSkin = (mat) => cutAt(mat, CUT, "vCutY > uCut");
+// Your model fades out over the 12 mm above the join, over the figure's neck shaped just inside it, so the two blend.
+const FADE = 0.012;
+function fadeHead(mat) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (before) before(sh, r);
+    sh.uniforms.uLow = LOW;
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying float vLowY;\nvoid main() {\n  vLowY = (modelMatrix * vec4(position, 1.0)).y;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", `uniform float uLow;\nvarying float vLowY;\nvoid main() {\n  float headA = smoothstep(uLow, uLow + ${FADE.toFixed(3)}, vLowY);\n  if (headA <= 0.0) discard;`)
+      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a *= headA;");
+  };
+  mat.transparent = true; mat.needsUpdate = true;
+}
 // The figures' skin, its usual colour (linear), for the body to be tinted to your model's.
 const SKIN_TONE = { male: [0.782, 0.437, 0.28], female: [0.625, 0.359, 0.231] };
 let HEAD = null, headWant = null;
@@ -788,8 +801,8 @@ function fitHead() {
   let b = box(); obj.scale.setScalar((2 * half) / Math.max(1e-6, b.max.x - b.min.x)); obj.updateMatrixWorld(true);
   b = box(); obj.position.set(-(b.min.x + b.max.x) / 2, top - b.max.y, front - b.max.z); obj.updateMatrixWorld(true);
   b = box();
-  const yj = b.min.y + 0.022, wy = (y) => meshes.figure.localToWorld(new T.Vector3(0, y, 0)).y;
-  CUT.value = wy(yj + 0.006); LOW.value = wy(yj - 0.006);
+  const yj = b.min.y + 0.017, wy = (y) => meshes.figure.localToWorld(new T.Vector3(0, y, 0)).y;
+  CUT.value = wy(yj + FADE + 0.004); LOW.value = wy(yj);
   // your model's neck at the join (its middle and half-widths, for the figure's to meet), and the colour of its skin
   // just above (from its texture, leaving out the beard's dark)
   const inv = new T.Matrix4().copy(meshes.figure.matrixWorld).invert(), M = new T.Matrix4(), v = new T.Vector3(), cols = [];
@@ -800,7 +813,8 @@ function fitHead() {
     const a = m.geometry.attributes.position, uv = m.geometry.attributes.uv, px = m.material.map && texels(m.material.map);
     for (let i = 0; i < a.count; i++) {
       v.fromBufferAttribute(a, i).applyMatrix4(M);
-      if (Math.abs(v.y - yj) < 0.005) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); ring.push(v.x, v.z); }
+      if (Math.abs(v.y - yj) < 0.005) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); }
+      for (let h = 0; h < 3; h++) if (Math.abs(v.y - (yj + h * FADE / 2)) < 0.004) ring.push(h, v.x, v.z);
       if (px && uv && v.y > yj && v.y < yj + 0.03) {
         const k = (Math.min(px.h - 1, Math.max(0, Math.floor(uv.getY(i) * px.h))) * px.w + Math.min(px.w - 1, Math.max(0, Math.floor(uv.getX(i) * px.w)))) * 4;
         const c = [px.d[k], px.d[k + 1], px.d[k + 2]].map((x) => Math.pow(x / 255, 2.2));
@@ -811,10 +825,11 @@ function fitHead() {
   NECK = null;
   if (isFinite(x0)) {
     // its outline as a radius every 10°, about its middle
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = new Float32Array(36);
-    for (let i = 0; i < ring.length; i += 2) { const dx = ring[i] - cx, dz = ring[i + 1] - cz, k = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (2 * Math.PI)) * 36) % 36; r[k] = Math.max(r[k], Math.hypot(dx, dz)); }
-    for (let pass = 0; pass < 36 && r.includes(0); pass++) for (let k = 0; k < 36; k++) if (!r[k]) r[k] = Math.max(r[(k + 35) % 36], r[(k + 1) % 36]);
-    NECK = { y: yj, cx, cz, r };
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rs = [0, 1, 2].map(() => new Float32Array(36));
+    for (let i = 0; i < ring.length; i += 3) { const r = rs[ring[i]], dx = ring[i + 1] - cx, dz = ring[i + 2] - cz, k = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (2 * Math.PI)) * 36) % 36; r[k] = Math.max(r[k], Math.hypot(dx, dz)); }
+    for (const r of rs) for (let pass = 0; pass < 36 && r.includes(0); pass++) for (let k = 0; k < 36; k++) if (!r[k]) r[k] = Math.max(r[(k + 35) % 36], r[(k + 1) % 36]);
+    for (let k = 0; k < 36; k++) for (const r of rs.slice(1)) r[k] = Math.min(r[k] || rs[0][k], rs[0][k] * 1.15);   // (not out to the jaw)
+    NECK = { y: yj, cx, cz, rs };
   }
   // the whole body tinted to match: its skin's usual colour brought to your model's
   if (cols.length > 20) {
@@ -838,7 +853,9 @@ function texels(tex) {
 }
 function neckBlend(pos) {
   if (!HEAD || !NECK) return;
-  const n = NECK, span = 0.04, radius = (ang) => { const f = (((ang + Math.PI) / (2 * Math.PI)) * 36) % 36, k = Math.floor(f), t = f - k; return n.r[k] * (1 - t) + n.r[(k + 1) % 36] * t; };
+  // your model's outline at a height in the fade (from the join up), a radius every 10°; the figure's sits just inside it
+  const n = NECK, span = 0.04, at = (r, ang) => { const f = (((ang + Math.PI) / (2 * Math.PI)) * 36) % 36, k = Math.floor(f), t = f - k; return r[k] * (1 - t) + r[(k + 1) % 36] * t; };
+  const radius = (ang, y) => { const h = Math.min(2, Math.max(0, ((y - n.y) / FADE) * 2)), k = Math.min(1, Math.floor(h)), t = h - k; return 0.975 * (at(n.rs[k], ang) * (1 - t) + at(n.rs[k + 1], ang) * t); };
   // the figure's neck at the join: its middle, and its own outline the same way
   let fx0 = Infinity, fx1 = -Infinity, fz0 = Infinity, fz1 = -Infinity;
   for (let i = 0; i < pos.length; i += 3) { if (Math.abs(pos[i + 1] - n.y) > 0.004 || Math.abs(pos[i]) > 0.12) continue; fx0 = Math.min(fx0, pos[i]); fx1 = Math.max(fx1, pos[i]); fz0 = Math.min(fz0, pos[i + 2]); fz1 = Math.max(fz1, pos[i + 2]); }
@@ -853,7 +870,7 @@ function neckBlend(pos) {
     const y = pos[i + 1]; if (y < n.y - span) continue;
     const dx = pos[i] - fcx, dz = pos[i + 2] - fcz, ang = Math.atan2(dz, dx), d = Math.hypot(dx, dz), f0 = fradius(ang);
     if (d > f0 * 1.5) continue;                                              // the neck only, not the shoulders
-    const t = Math.min(1, (y - (n.y - span)) / span), e = t * t * (3 - 2 * t), k = 1 + (radius(ang) / Math.max(1e-4, f0) - 1) * e;
+    const t = Math.min(1, (y - (n.y - span)) / span), e = t * t * (3 - 2 * t), k = 1 + (radius(ang, y) / Math.max(1e-4, f0) - 1) * e;
     pos[i] = fcx + (n.cx - fcx) * e + dx * k;
     pos[i + 2] = fcz + (n.cz - fcz) * e + dz * k;
   }
@@ -866,7 +883,7 @@ async function loadHead(uri) {
     await gltfLib();
     const buf = await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", uri); x.responseType = "arraybuffer"; x.onload = () => (x.status === 0 || x.status === 200) && x.response ? ok(x.response) : no(new Error("read")); x.onerror = () => no(new Error("read")); x.send(); });
     const gl = await new Promise((ok, no) => new T.GLTFLoader().parse(buf, "", ok, no));
-    gl.scene.traverse((m) => { if (!m.isMesh) return; if (/^base$/i.test(m.name)) m.visible = false; for (const mat of [].concat(m.material)) { studio(mat); cutAt(mat, LOW, "vCutY < uCut"); } });
+    gl.scene.traverse((m) => { if (!m.isMesh) return; if (/^base$/i.test(m.name)) m.visible = false; for (const mat of [].concat(m.material)) { studio(mat); fadeHead(mat); } });
     HEAD = gl.scene; meshes.figure.add(HEAD);
   }
   fitHead();
