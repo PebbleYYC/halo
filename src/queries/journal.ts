@@ -159,7 +159,10 @@ export async function getJournal(day: string, ctx: QueryCtx): Promise<JournalVM>
         // The clearest effect, as an average rather than a cause (Insights' footer: "Averages, not proof of cause.").
         text: `${label.get(strongest.tag) ?? strongest.tag}: next-day Recovery ${Math.abs(Math.round(strongest.effects.recovery.delta!))}% ${strongest.effects.recovery.delta! < 0 ? "lower" : "higher"} on average.`,
       }
-    : { ready: false, text: "Insights appear once a behaviour has 5 Yes and 5 No days." };
+    : impact?.impacts.some((t) => t.effects.recovery.label === "no_clear_effect")
+      ? // Behaviours have enough days, but none moves Recovery clearly: don't ask for days already logged.
+        { ready: true, text: "No clear effect on next-day Recovery yet." }
+      : { ready: false, text: "Insights appear once a behaviour has 5 Yes and 5 No days." };
 
   const history: JournalVM["history"] = [];
   for (let d = today; d >= addDays(today, -29); d = addDays(d, -1)) {
