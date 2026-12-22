@@ -62,6 +62,10 @@ jobs:
       - name: Bump the version
         if: github.event_name == 'push' || inputs.bump
         run: |
+          # From the newest main, not the commit that started this run: when two merges land close together, the
+          # first run has already bumped and released, and bumping its parent again gives the same version.
+          git fetch origin main
+          git checkout -B main origin/main
           node scripts/bump-version.mjs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
