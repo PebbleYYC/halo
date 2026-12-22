@@ -5,6 +5,7 @@
 // A pick is a trial until the Body map has opened it (the page's own glTF loader is the check); only then is the one
 // before it deleted. So a wrong file never loses the one that worked.
 import { File, Paths } from "expo-file-system";
+import { copyAsync } from "expo-file-system/legacy";
 
 const PREFIX = "bodymap-model-";
 /** The largest model kept: a head with every hair as a strand is about 40 MB. */
@@ -37,9 +38,10 @@ export function currentModel(): File | null {
 }
 
 /** A picked file copied in as a trial, unless it's too large (then nothing is left behind). */
-export function trialModel(picked: File): File | "too-big" {
+export async function trialModel(picked: File): Promise<File | "too-big"> {
   const trial = new File(Paths.document, `${PREFIX}${Date.now()}.glb`);
-  picked.copy(trial);
+  // (copied the old way: the picker hands over a content:// address, which File.copy leaves empty on some phones)
+  await copyAsync({ from: picked.uri, to: trial.uri });
   let size = 0;
   try {
     size = trial.size ?? 0;
