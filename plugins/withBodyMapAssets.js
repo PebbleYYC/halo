@@ -20,6 +20,7 @@ const FILES = [
   ["assets/bodymap/lashes-female.png", "lashes-female.png"],
   ["assets/bodymap/eyes-male.jpg", "eyes-male.jpg"],
   ["assets/bodymap/eyes-female.jpg", "eyes-female.jpg"],
+  ["assets/bodymap/gltf.bmjs", "gltf.js"],
   ["node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf", "inter-400.ttf"],
   ["node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf", "inter-600.ttf"],
   ["node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf", "inter-700.ttf"],

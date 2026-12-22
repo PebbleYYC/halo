@@ -84,6 +84,11 @@ describe("parseBodyMap", () => {
     expect(s.hidden).toEqual(["a"]);
     expect(s.where).toEqual({ a: "Forehead" });
   });
+  it("keeps the build a whole-body model was chosen at, and only a valid one", () => {
+    expect(parseBodyMap(JSON.stringify({ mine: [], hidden: [], where: {}, base: { bmi: 24.1, fat: 18 } })).base).toEqual({ bmi: 24.1, fat: 18 });
+    expect(parseBodyMap(JSON.stringify({ base: { bmi: "x", fat: 18 } })).base).toBeUndefined();
+    expect(parseBodyMap(JSON.stringify({ mine: [] }))).not.toHaveProperty("base");
+  });
   it("starts empty from nothing or junk", () => {
     expect(parseBodyMap(null)).toEqual({ mine: [], hidden: [], where: {} });
     expect(parseBodyMap("{")).toEqual({ mine: [], hidden: [], where: {} });

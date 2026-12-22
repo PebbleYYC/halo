@@ -10,6 +10,8 @@ import { useDay } from "@/lib/day";
 import { getBodyMap, type PainMark } from "@/queries/bodyMap";
 import { newId, type BodyPain, type Severity } from "@/queries/log";
 import { localDay } from "@/lib/time";
+import { File } from "expo-file-system";
+import { currentModel, dropAllModels, dropModel, keepModel, MODEL_PROBLEM, trialModel } from "@/state/ownModel";
 import { useApp, useQuery, useQueryCtx } from "@/state/app";
 import { loadBodyMap, saveBodyMap, type BodyMapMark, type BodyMapState } from "@/state/bodyMap";
 import { bumpJournal, useJournalVersion } from "@/screens/journal/state";
@@ -51,6 +53,50 @@ export default function BodyMapScreen() {
   const [ready, setReady] = React.useState(false);
   const [marks, setMarks] = React.useState<BodyMapState | null>(null);
   const handed = React.useRef(false);
+  // Your own 3D model (state/ownModel): the one in use, and one being tried. The page is told to show a model, and
+  // says when it has (or couldn't); a tried one is kept only then, and the one before it goes back on if not.
+  const model = React.useRef<File | null>(currentModel());
+  const trial = React.useRef<File | null>(null);
+  const showModel = React.useCallback((uri: string | null, note?: string) => {
+    web.current?.injectJavaScript(`window.haloHead && window.haloHead(${JSON.stringify(uri)}, ${JSON.stringify(note ?? null)});true;`);
+  }, []);
+  const pickModel = React.useCallback(async (pick: boolean) => {
+    try {
+      if (!pick) {
+        dropAllModels();
+        model.current = null;
+        showModel(null);
+        return;
+      }
+      const r = await File.pickFileAsync({ mimeTypes: ["model/gltf-binary", "application/octet-stream", "*/*"] });
+      if (r.canceled || !r.result) return;
+      const t = trialModel(r.result);
+      if (typeof t === "string") {
+        showModel(model.current?.uri ?? null, MODEL_PROBLEM[t]);
+        return;
+      }
+      if (trial.current) dropModel(trial.current);
+      trial.current = t;
+      showModel(t.uri);
+    } catch (e) {
+      console.warn(`[bodymap] model failed: ${e instanceof Error ? e.name : "error"}`);
+    }
+  }, [showModel]);
+  const modelShown = React.useCallback((uri: string | null, ok: boolean) => {
+    const t = trial.current;
+    if (!t || t.uri !== uri) return;
+    trial.current = null;
+    if (ok) {
+      keepModel(t);
+      model.current = t;
+    } else {
+      dropModel(t);
+      showModel(model.current?.uri ?? null, "That model couldn't be opened. Your current one is unchanged.");
+    }
+  }, [showModel]);
+  React.useEffect(() => {
+    if (ready) showModel(model.current?.uri ?? null);
+  }, [ready, showModel]);
   const queue = React.useRef<Promise<void>>(Promise.resolve());
 
   // The page's own choices stay on this phone (Journal symptoms hidden from the figure, where a headache sat); marks
@@ -115,13 +161,15 @@ export default function BodyMapScreen() {
   }, [ready, data, marks === null]);
 
   const onMessage = React.useCallback((e: WebViewMessageEvent) => {
-    let m: { type?: string; what?: string; state?: BodyMapState };
+    let m: { type?: string; what?: string; state?: BodyMapState; pick?: boolean; uri?: string; ok?: boolean };
     try {
       m = JSON.parse(e.nativeEvent.data);
     } catch {
       return;
     }
     if (m.type === "ready") setReady(true);
+    else if (m.type === "head" && m.pick !== undefined) void pickModel(m.pick);
+    else if (m.type === "head") modelShown(m.uri ?? null, !!m.ok);
     else if (m.type === "state" && m.state) {
       void saveBodyMap({ ...m.state, mine: [] });
       const mine = m.state.mine ?? [];
@@ -129,7 +177,7 @@ export default function BodyMapScreen() {
     }
     // Only the figure not loading closes the map; a photo it couldn't read is the page's own to say.
     else if (m.type === "error" && (m.what === "three" || m.what === "anatomy")) setFailed(true);
-  }, [sync]);
+  }, [sync, pickModel, modelShown]);
 
   // What the page needs before it starts: the theme's colours, the room to leave at the bottom, and whether to hold still.
   const boot = React.useMemo(() => {
