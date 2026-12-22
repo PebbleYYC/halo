@@ -921,16 +921,19 @@ async function loadHead(uri) {
 // From the app: a file:// address of the head to use, or null for the figure's own.
 document.getElementById("headPick").addEventListener("click", () => post({ type: "head", pick: true }));
 document.getElementById("headOff").addEventListener("click", () => post({ type: "head", pick: false }));
-window.haloHead = (uri) => {
+// From the app: a file:// address of the model to show (or null for the figure's own), and a note to show with it.
+// The page says back whether it could ({ type: "head", uri, ok }), so the app keeps a new one only once it opens.
+const HEAD_NOTE = "Use a 3D model of yourself, your head or your whole body (a .glb file). It stays on this phone.";
+window.haloHead = (uri, note) => {
   headWant = uri || null;
   document.getElementById("headOff").hidden = !headWant;
   document.getElementById("headPick").textContent = headWant ? "Choose another" : "Choose a file";
+  document.getElementById("headNote").textContent = note || HEAD_NOTE;
   if (!meshes.figure) return;                                            // (picked up once the figure is built)
-  document.getElementById("headNote").textContent = "Use a 3D model of yourself, your head or your whole body (a .glb file). It stays on this phone.";
-  loadHead(headWant).catch((e) => {
-    HEAD = null; fitHead();
-    document.getElementById("headNote").textContent = "That file couldn't be opened. It needs to be a .glb 3D model of you.";
-    post({ type: "error", what: "head", detail: String(e && e.message || e) });
+  const want = headWant;
+  loadHead(want).then(() => { if (want) post({ type: "head", uri: want, ok: true }); }).catch((e) => {
+    HEAD = null; BODY = null; fitHead();
+    if (want) post({ type: "head", uri: want, ok: false, detail: String((e && e.message) || e) });
   });
 };
 // The eyes' texture coordinates, made afresh: each eyeball seen from straight in front, as the eye picture in the
