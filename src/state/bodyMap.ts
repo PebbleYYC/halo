@@ -6,7 +6,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 export const BODY_MAP_KEY = "halo.bodymap";
 
 export type BodyMapMark = { id: string; region: string; p: [number, number, number]; sev: 1 | 2 | 3; from: string; layer?: string; head?: boolean; where?: string | null; note?: string };
-export type BodyMapState = { mine: BodyMapMark[]; hidden: string[]; where: Record<string, string> };
+/** `base`: with a whole body of your own chosen, the build (BMI, body fat) you had then; the figure changes from there. */
+export type BodyMapState = { mine: BodyMapMark[]; hidden: string[]; where: Record<string, string>; base?: { bmi: number; fat: number } };
 export const EMPTY_BODY_MAP: BodyMapState = { mine: [], hidden: [], where: {} };
 
 const spot = (p: unknown): p is [number, number, number] => Array.isArray(p) && p.length === 3 && p.every((v) => typeof v === "number" && Number.isFinite(v));
@@ -18,7 +19,9 @@ export function parseBodyMap(raw: string | null): BodyMapState {
     const mine = Array.isArray(o.mine) ? o.mine.filter((m) => m && typeof m.id === "string" && typeof m.region === "string" && spot(m.p) && [1, 2, 3].includes(m.sev)) : [];
     const hidden = Array.isArray(o.hidden) ? o.hidden.filter((h): h is string => typeof h === "string") : [];
     const where = o.where && typeof o.where === "object" ? Object.fromEntries(Object.entries(o.where).filter(([, v]) => typeof v === "string")) : {};
-    return { mine, hidden, where };
+    const b = o.base;
+    const base = b && typeof b === "object" && Number.isFinite(b.bmi) && Number.isFinite(b.fat) ? { bmi: b.bmi, fat: b.fat } : undefined;
+    return { mine, hidden, where, ...(base && { base }) };
   } catch {
     return EMPTY_BODY_MAP;
   }
