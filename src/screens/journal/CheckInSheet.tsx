@@ -23,7 +23,7 @@ import { CalmButton, IconTile, TintPill, useCalm, type CalmTint } from "../setti
 import { addCustomTag, loadCheckIn, saveJournalEntry } from "./actions";
 import { AddBehaviour, useActionCtx } from "./AddBehaviour";
 import { Chips, ConfirmDialog, DialogAction, ErrorAlert, haptic, TagBadge, toast, YesNo } from "./controls";
-import { changedEntries, checkInPrompt, wallNow, type Values } from "./forms";
+import { changedEntries, checkInPrompt, sorenessHeader, wallNow, type Values } from "./forms";
 import { DoseEditor } from "./DoseEditor";
 import { dosesOn, type Dose } from "@/queries/log";
 import type { ActionCtx } from "./actions";
@@ -327,7 +327,7 @@ export function CheckInSheetHost() {
         </View>
         {data && (trained || values[SORENESS_TAG] !== undefined) && (
           <View style={{ marginTop: 22, gap: 8 }}>
-            <SheetSection>After yesterday’s workout</SheetSection>
+            <SheetSection>{sorenessHeader(data.day, app.today)}</SheetSection>
             <View style={{ borderRadius: 14, backgroundColor: c.sheetFill, padding: 14, gap: 12 }}>
               <Txt size={16} lineHeight={21} style={{ color: c.ink }}>
                 How do your muscles feel?
