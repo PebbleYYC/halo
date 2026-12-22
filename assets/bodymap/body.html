@@ -1569,7 +1569,7 @@ function health() {
   const build = [DATA.bmi != null && `BMI ${DATA.bmi.toFixed(1)}`, DATA.fat != null && `body fat ${DATA.fat.toFixed(1)}%`].filter(Boolean).join(" · ");
   const skin = DATA.skin && DATA.skin.rows.length ? `<li><span class="dot" style="background:${DATA.skin.rows.some((r) => r.off) ? "#ffd60a" : DATA.skin.rows.some((r) => r.v) ? "#30d158" : "#8e8e93"}"></span><span class="t">Skin<small>${line(DATA.skin.rows)}</small></span></li>` : "";
   $("health").innerHTML = `<li><span class="dot" style="background:#a9b7bb"></span><span class="t">Build<small>${build ? `${esc(build)}. The figure fills out or slims down with them.` : "No weight or body fat yet. Log them in the Journal and the figure takes your shape."}</small></span></li>`
-    + `<li><span class="dot" style="background:${DATA.recovery != null ? recColor(DATA.recovery) : "#8e8e93"}"></span><span class="t">Recovery<small>${DATA.recovery != null ? `${DATA.recovery}%, the glow around the figure` : "No Recovery today yet"}</small></span></li>` + vit + skin;
+    + `<li><span class="dot" style="background:${DATA.recovery != null ? recColor(DATA.recovery) : "#8e8e93"}"></span><span class="t">Recovery<small>${DATA.recovery != null ? `${Math.round(DATA.recovery)}%, the glow around the figure` : "No Recovery today yet"}</small></span></li>` + vit + skin;
 }
 $("health").addEventListener("click", (e) => {
   const r = e.target.closest("button[data-organ]"); if (!r) return;

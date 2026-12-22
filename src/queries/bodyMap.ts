@@ -147,7 +147,7 @@ export async function getBodyMap(day: string, ctx: QueryCtx): Promise<BodyMapVM>
   return {
     day,
     sex: ctx.profile.sex === "female" ? "female" : "male",
-    recovery: row?.recovery?.value ?? null,
+    recovery: row?.recovery?.value != null ? Math.round(row.recovery.value) : null,
     bmi: bmiOf(latest("weightKg"), heightCm),
     fat: fat === null ? null : Math.round(fat * 10) / 10,
     organs: {
