@@ -69,6 +69,16 @@ describe("getJournal", () => {
     expect((await getJournal(TODAY, ctx())).teaser).toEqual({ ready: true, text: "Alcohol: next-day Recovery 12% lower on average." });
   });
 
+  it("says no clear effect yet when behaviours have enough days but none is clear", async () => {
+    await putImpact("2026-10-02", [impact("meditation", { recovery: fx(2, "no_clear_effect") }), impact("travel", {})]);
+    expect((await getJournal(TODAY, ctx())).teaser).toEqual({ ready: true, text: "No clear effect on next-day Recovery yet." });
+  });
+
+  it("keeps the not-ready text while no behaviour has enough days", async () => {
+    await putImpact("2026-10-02", [impact("travel", {})]);
+    expect((await getJournal(TODAY, ctx())).teaser).toEqual({ ready: false, text: "Insights appear once a behaviour has 5 Yes and 5 No days." });
+  });
+
   it("finds an impact stored more than two weeks ago", async () => {
     await putImpact("2026-09-01", [impact("sauna", { recovery: fx(9, "positive") })]);
     expect((await getJournal(TODAY, ctx())).teaser.ready).toBe(true);
