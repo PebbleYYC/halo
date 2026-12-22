@@ -10,6 +10,7 @@ import { useDay } from "@/lib/day";
 import { getBodyMap, type PainMark } from "@/queries/bodyMap";
 import { newId, type BodyPain, type Severity } from "@/queries/log";
 import { localDay } from "@/lib/time";
+import { File, Paths } from "expo-file-system";
 import { useApp, useQuery, useQueryCtx } from "@/state/app";
 import { loadBodyMap, saveBodyMap, type BodyMapMark, type BodyMapState } from "@/state/bodyMap";
 import { bumpJournal, useJournalVersion } from "@/screens/journal/state";
@@ -23,6 +24,16 @@ import { BODY_MAP_INFO } from "./info";
 
 /** Where the page and its files are in the APK (plugins/withBodyMapAssets.js). */
 const PAGE = "file:///android_asset/bodymap/body.html";
+// Your own head for the figure, if you've chosen one: a .glb copied into the app's own files, on this phone only.
+const headFile = () => new File(Paths.document, "bodymap-head.glb");
+const headNow = () => {
+  try {
+    const f = headFile();
+    return f.exists ? f.uri : null;
+  } catch {
+    return null;
+  }
+};
 const SEVERITY: Record<1 | 2 | 3, Severity> = { 1: "MILD", 2: "MODERATE", 3: "SEVERE" };
 
 /** A mark as its Journal entry's data: an empty symptoms list, how bad, and the spot. */
@@ -51,6 +62,28 @@ export default function BodyMapScreen() {
   const [ready, setReady] = React.useState(false);
   const [marks, setMarks] = React.useState<BodyMapState | null>(null);
   const handed = React.useRef(false);
+  const [head, setHead] = React.useState<{ uri: string | null; n: number }>(() => ({ uri: headNow(), n: 0 }));
+  const pickHead = React.useCallback(async (pick: boolean) => {
+    try {
+      const dest = headFile();
+      if (!pick) {
+        if (dest.exists) dest.delete();
+        setHead((h) => ({ uri: null, n: h.n + 1 }));
+        return;
+      }
+      const r = await File.pickFileAsync({ mimeTypes: ["model/gltf-binary", "application/octet-stream", "*/*"] });
+      if (r.canceled || !r.result) return;
+      if (dest.exists) dest.delete();
+      r.result.copy(dest);
+      setHead((h) => ({ uri: dest.uri, n: h.n + 1 }));
+    } catch (e) {
+      console.warn(`[bodymap] head failed: ${e instanceof Error ? e.name : "error"}`);
+    }
+  }, []);
+  React.useEffect(() => {
+    if (!ready) return;
+    web.current?.injectJavaScript(`window.haloHead && window.haloHead(${JSON.stringify(head.uri)});true;`);
+  }, [ready, head]);
   const queue = React.useRef<Promise<void>>(Promise.resolve());
 
   // The page's own choices stay on this phone (Journal symptoms hidden from the figure, where a headache sat); marks
@@ -115,13 +148,14 @@ export default function BodyMapScreen() {
   }, [ready, data, marks === null]);
 
   const onMessage = React.useCallback((e: WebViewMessageEvent) => {
-    let m: { type?: string; what?: string; state?: BodyMapState };
+    let m: { type?: string; what?: string; state?: BodyMapState; pick?: boolean };
     try {
       m = JSON.parse(e.nativeEvent.data);
     } catch {
       return;
     }
     if (m.type === "ready") setReady(true);
+    else if (m.type === "head") void pickHead(!!m.pick);
     else if (m.type === "state" && m.state) {
       void saveBodyMap({ ...m.state, mine: [] });
       const mine = m.state.mine ?? [];
@@ -129,7 +163,7 @@ export default function BodyMapScreen() {
     }
     // Only the figure not loading closes the map; a photo it couldn't read is the page's own to say.
     else if (m.type === "error" && (m.what === "three" || m.what === "anatomy")) setFailed(true);
-  }, [sync]);
+  }, [sync, pickHead]);
 
   // What the page needs before it starts: the theme's colours, the room to leave at the bottom, and whether to hold still.
   const boot = React.useMemo(() => {

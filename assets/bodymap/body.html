@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Body map</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'self' file:; style-src 'unsafe-inline'; font-src 'self' file:; connect-src 'self' file:; img-src 'self' file: data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'self' file:; style-src 'unsafe-inline'; font-src 'self' file:; connect-src 'self' file: blob:; img-src 'self' file: data: blob:">
 <style>
 :root{--bg:#000;--card:#1c1c1e;--ink:#fff;--sub:#98989f;--line:#38383a;--blue:#0a84ff}
 *{box-sizing:border-box;min-width:0}
@@ -125,6 +125,12 @@ body.sheeting #stage{height:min(44vh,380px)}
   <h2>From your health data</h2>
   <ul class="list" id="health"></ul>
   <p class="note">Last night's readings against your own usual range. Headaches, back pain and other symptoms you log in the Journal show on the figure by themselves for three days.</p>
+</section>
+
+<section class="card">
+  <h2>Your head</h2>
+  <p class="note" id="headNote">Use a 3D model of your own head (a .glb file). It stays on this phone.</p>
+  <div class="row"><button class="ghost" id="headOff" type="button" hidden>Remove</button><button class="primary" id="headPick" type="button">Choose a file</button></div>
 </section>
 
 <style>
@@ -625,7 +631,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     L.skin = first.L;
     const detail = skinDetail();
     const skinMat = studio(new T.MeshPhysicalMaterial({ map: first.tex.skin, vertexColors: true, roughness: 0.68, roughnessMap: detail.rough, normalMap: detail.normal, normalScale: new T.Vector2(0.12, 0.12), metalness: 0, side: T.DoubleSide, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new T.Color(0xffb8a0), envMapIntensity: 0.3 }), { sss: 0.05 });
-    meshes.skin = new T.Mesh(first.skin, skinMat);
+    meshes.skin = new T.Mesh(first.skin, skinMat); cutSkin(skinMat);
     meshes.hair = new T.Mesh(first.hair, studio(strands(new T.MeshStandardMaterial({ map: first.tex.hair, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.7 }), [0.5, 0.35, 0.25])));
     // the hair's fine edges and wisps, blended over it in a second pass, so the hairline is soft rather than cut out
     meshes.hairSoft = new T.Mesh(first.hair, studio(strands(new T.MeshStandardMaterial({ map: first.tex.hair, transparent: true, alphaTest: 0.03, depthWrite: false, side: T.DoubleSide, roughness: 0.7 }), [0.5, 0.35, 0.25])));
@@ -639,6 +645,7 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
     meshes.brows.renderOrder = meshes.lashes.renderOrder = 6;
     meshes.beard = FIG.male ? makeBodyHair(FIG.male) : null;
     meshes.figure = new T.Group(); if (meshes.beard) meshes.figure.add(meshes.beard); meshes.figure.add(meshes.skin, meshes.hair, meshes.hairSoft, meshes.brows, meshes.lashes, meshes.eyes, ...meshes.cornea);
+    if (headWant) window.haloHead(headWant);
     meshes.strands = FIG.male ? { male: makeStrands(FIG.male, "male") } : {};   // (the man only: the woman keeps her hair as it was)
     for (const m of Object.values(meshes.strands)) meshes.figure.add(m);
 
@@ -732,8 +739,104 @@ function setSex(next) {
   if (wantDist >= FULL - 0.01) zoomTo(FULL);
   corneas();
   prepShape(); shape(); drawMarkers();
+  fitHead();
   if (ready) setLayer(layer);
 }
+
+// Your own head, if you've chosen one in the app (a .glb kept on your phone, never in the app itself): it takes the
+// place of the figure's head, sized to it (ear to ear), crown and nose where the figure's are. The figure's skin above
+// where its neck ends is left out, and the figure's own hair, brows, lashes, eyes and beard are hidden; the body,
+// and taps on the head, are as before.
+const CUT = { value: 1e9 };
+function cutSkin(mat) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (before) before(sh, r);
+    sh.uniforms.uCut = CUT;
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying float vCutY;\nvoid main() {\n  vCutY = position.y;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", "uniform float uCut;\nvarying float vCutY;\nvoid main() {\n  if (vCutY > uCut) discard;");
+  };
+}
+let HEAD = null, headWant = null;
+function showFace(on) {
+  for (const k of ["hair", "hairSoft", "brows", "lashes", "eyes"]) if (meshes[k]) meshes[k].visible = on;
+  for (const c of meshes.cornea || []) c.visible = on;
+  const st = meshes.strands && meshes.strands[sex]; if (st) st.visible = on;
+  if (meshes.beard && sex === "male" && meshes.beard.children[0]) meshes.beard.children[0].visible = on;
+}
+function fitHead() {
+  if (!meshes.figure || !FIG[sex]) return;
+  if (!HEAD) { CUT.value = 1e9; showFace(true); if (NECK) { NECK = null; shape(); } return; }
+  const sk = FIG[sex].skin.attributes.position.array;
+  let top = -Infinity; for (let i = 1; i < sk.length; i += 3) top = Math.max(top, sk[i]);
+  let half = 0, front = -Infinity;
+  for (let i = 0; i < sk.length; i += 3) { const y = sk[i + 1]; if (y < top - 0.17 || y > top - 0.04) continue; half = Math.max(half, Math.abs(sk[i])); if (Math.abs(sk[i]) < 0.02) front = Math.max(front, sk[i + 2]); }
+  const obj = HEAD; obj.position.set(0, 0, 0); obj.scale.setScalar(1); obj.updateMatrixWorld(true);
+  // its bounds in the figure's own space (the skin's), from its points
+  const box = () => {
+    const b = new T.Box3(), inv = new T.Matrix4().copy(meshes.figure.matrixWorld).invert(), M = new T.Matrix4(), v = new T.Vector3();
+    obj.updateMatrixWorld(true);
+    obj.traverse((m) => { if (!m.isMesh || !m.visible) return; M.multiplyMatrices(inv, m.matrixWorld); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) b.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(M)); });
+    return b;
+  };
+  let b = box(); obj.scale.setScalar((2 * half) / Math.max(1e-6, b.max.x - b.min.x)); obj.updateMatrixWorld(true);
+  b = box(); obj.position.set(-(b.min.x + b.max.x) / 2, top - b.max.y, front - b.max.z); obj.updateMatrixWorld(true);
+  b = box(); CUT.value = b.min.y + 0.012;
+  // the neck where it ends: its middle and its half-widths, for the figure's neck to taper into
+  const pts = [], inv = new T.Matrix4().copy(meshes.figure.matrixWorld).invert(), M = new T.Matrix4(), v = new T.Vector3();
+  obj.traverse((m) => { if (!m.isMesh || !m.visible) return; M.multiplyMatrices(inv, m.matrixWorld); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(M); if (v.y < b.min.y + 0.015) pts.push(v.x, v.z); } });
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
+  NECK = pts.length ? { y: CUT.value, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, rx: (x1 - x0) / 2, rz: (z1 - z0) / 2 } : null;
+  showFace(false);
+  shape();
+}
+// The figure's neck, from a few centimetres below where your head's ends, narrowed and moved to meet it, so there's
+// no ledge at the join.
+let NECK = null;
+function neckBlend(pos) {
+  if (!HEAD || !NECK) return;
+  const n = NECK, span = 0.05;
+  let fx0 = Infinity, fx1 = -Infinity, fz0 = Infinity, fz1 = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1]; if (Math.abs(y - n.y) > 0.004 || Math.abs(pos[i]) > 0.12) continue; fx0 = Math.min(fx0, pos[i]); fx1 = Math.max(fx1, pos[i]); fz0 = Math.min(fz0, pos[i + 2]); fz1 = Math.max(fz1, pos[i + 2]); }
+  if (!isFinite(fx0)) return;
+  const fcx = (fx0 + fx1) / 2, fcz = (fz0 + fz1) / 2, frx = (fx1 - fx0) / 2, frz = (fz1 - fz0) / 2;
+  for (let i = 0; i < pos.length; i += 3) {
+    const y = pos[i + 1]; if (y < n.y - span) continue;
+    const dx = pos[i] - fcx, dz = pos[i + 2] - fcz;
+    if ((dx / (frx * 1.6)) ** 2 + (dz / (frz * 1.6)) ** 2 > 1) continue;          // the neck only, not the shoulders
+    const t = Math.min(1, (y - (n.y - span)) / span), e = t * t * (3 - 2 * t);
+    pos[i] = fcx + (n.cx - fcx) * e + dx * (1 + (n.rx / frx - 1) * e);
+    pos[i + 2] = fcz + (n.cz - fcz) * e + dz * (1 + (n.rz / frz - 1) * e);
+  }
+}
+let gltfReady = null;
+const gltfLib = () => (gltfReady ||= new Promise((ok, no) => readFile((window.HALO || {}).gltf || "gltf.js", (src) => { const sc = document.createElement("script"); sc.textContent = src; document.head.appendChild(sc); ok(); }, () => no(new Error("gltf")))));
+async function loadHead(uri) {
+  if (HEAD) { HEAD.parent && HEAD.parent.remove(HEAD); HEAD = null; }
+  if (uri) {
+    await gltfLib();
+    const buf = await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", uri); x.responseType = "arraybuffer"; x.onload = () => (x.status === 0 || x.status === 200) && x.response ? ok(x.response) : no(new Error("read")); x.onerror = () => no(new Error("read")); x.send(); });
+    const gl = await new Promise((ok, no) => new T.GLTFLoader().parse(buf, "", ok, no));
+    gl.scene.traverse((m) => { if (!m.isMesh) return; if (/^base$/i.test(m.name)) m.visible = false; for (const mat of [].concat(m.material)) studio(mat); });
+    HEAD = gl.scene; meshes.figure.add(HEAD);
+  }
+  fitHead();
+}
+// From the app: a file:// address of the head to use, or null for the figure's own.
+document.getElementById("headPick").addEventListener("click", () => post({ type: "head", pick: true }));
+document.getElementById("headOff").addEventListener("click", () => post({ type: "head", pick: false }));
+window.haloHead = (uri) => {
+  headWant = uri || null;
+  document.getElementById("headOff").hidden = !headWant;
+  document.getElementById("headPick").textContent = headWant ? "Choose another" : "Choose a file";
+  if (!meshes.figure) return;                                            // (picked up once the figure is built)
+  document.getElementById("headNote").textContent = "Use a 3D model of your own head (a .glb file). It stays on this phone.";
+  loadHead(headWant).catch((e) => {
+    HEAD = null; fitHead();
+    document.getElementById("headNote").textContent = "That file couldn't be opened. It needs to be a .glb 3D model of a head.";
+    post({ type: "error", what: "head", detail: String(e && e.message || e) });
+  });
+};
 // The eyes' texture coordinates, made afresh: each eyeball seen from straight in front, as the eye picture in the
 // texture is (an iris with its pupil in the middle of a white with its veins), so each point takes the colour the
 // picture has where it would appear from the front. Points facing back sit at the white's edge (behind the lids).
@@ -938,6 +1041,7 @@ function shape() {
     const k = Math.min(1.5, Math.max(0.9, 1 + g));
     for (let c = 0; c < 3; c++) { const j = i * 3 + c; pos[j] = axis[j] + (rest[j] - axis[j]) * (c === 1 ? 1 : k); }
   }
+  neckBlend(pos);
   L.skin.g.attributes.position.needsUpdate = true;
   smoothNormals(L.skin.g);
   hairFollow();
@@ -1415,7 +1519,7 @@ function readFile(uri, done, failed) {
 }
 // The files sit beside the page (file:///android_asset/bodymap/ in the app). The app's settings (window.HALO) can land
 // a moment after the page starts, so wait up to a second for them, then go with the defaults.
-const FILES = { three: "three.js", anatomy: "anatomy.json", fonts: { 400: "inter-400.ttf", 600: "inter-600.ttf", 700: "inter-700.ttf" } };
+const FILES = { three: "three.js", gltf: "gltf.js", anatomy: "anatomy.json", fonts: { 400: "inter-400.ttf", 600: "inter-600.ttf", 700: "inter-700.ttf" } };
 let started = false;
 function start() {
   if (started) return; started = true;
