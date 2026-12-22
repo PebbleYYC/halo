@@ -1,7 +1,7 @@
 // The check-in and log sheets' form logic, ported from the web's CheckIn.tsx and Log.tsx. Plain TypeScript (no React
 // Native) so the tests run in node.
 import { DAY, dayLabel, formatDay } from "@/lib/format";
-import { wall } from "@/lib/time";
+import { addDays, daysBetween, wall } from "@/lib/time";
 import { fluidFromInput, METRIC, type Units, weightFromInput } from "@/lib/units";
 import type { LogKind, Meal } from "@/queries/log";
 import { isCountedTag, isScaleTag } from "@/lib/behaviours";
@@ -15,6 +15,17 @@ export function checkInPrompt(day: string, today: string): string {
   if (word === "Today") return "Log what you did today. Halo compares it with tomorrow’s Recovery.";
   if (word === "Yesterday") return "Log what you did yesterday. Halo compares it with today’s Recovery.";
   return "Log what you did that day. Halo compares it with the next day’s Recovery.";
+}
+
+/**
+ * The soreness section's header: it asks about a workout the day before the check-in's day, named by that day:
+ * "yesterday’s", its weekday within the past week, else its date.
+ */
+export function sorenessHeader(day: string, today: string): string {
+  const workout = addDays(day, -1);
+  if (workout === addDays(today, -1)) return "After yesterday’s workout";
+  if (daysBetween(workout, today) < 7) return `After ${formatDay(workout, { weekday: "long" })}’s workout`;
+  return `After the workout on ${formatDay(workout, DAY.short)}`;
 }
 
 /**

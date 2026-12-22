@@ -1,7 +1,7 @@
 // Ported from Halo's src/app/(app)/journal/CheckIn.test.tsx (changedEntries) plus the Log sheet's form parsing.
 import { describe, expect, it } from "vitest";
 import { METRIC } from "@/lib/units";
-import { changedEntries, checkInPrompt, EMPTY, EMPTY_FOOD, foodFormOf, foodItemOf, mealAt, toInput, wallNow, when } from "./forms";
+import { changedEntries, checkInPrompt, sorenessHeader, EMPTY, EMPTY_FOOD, foodFormOf, foodItemOf, mealAt, toInput, wallNow, when } from "./forms";
 
 const TZ = "Asia/Kolkata";
 const T = Date.parse("2026-10-02T06:05:00Z") / 1000; // Fri Oct 2, 11:35 local
@@ -145,5 +145,19 @@ describe("checkInPrompt", () => {
     expect(checkInPrompt("2026-11-28", "2026-11-28")).toBe("Log what you did today. Halo compares it with tomorrow’s Recovery.");
     expect(checkInPrompt("2026-11-27", "2026-11-28")).toBe("Log what you did yesterday. Halo compares it with today’s Recovery.");
     expect(checkInPrompt("2026-11-20", "2026-11-28")).toBe("Log what you did that day. Halo compares it with the next day’s Recovery.");
+  });
+});
+
+describe("sorenessHeader", () => {
+  const today = "2026-12-22"; // Tuesday
+  it("today's check-in asks about yesterday's workout", () => {
+    expect(sorenessHeader(today, today)).toBe("After yesterday’s workout");
+  });
+  it("a past day's names the workout's weekday", () => {
+    expect(sorenessHeader("2026-12-21", today)).toBe("After Sunday’s workout");
+    expect(sorenessHeader("2026-12-17", today)).toBe("After Wednesday’s workout");
+  });
+  it("an older one names its date", () => {
+    expect(sorenessHeader("2026-12-16", today)).toBe("After the workout on Tue, Dec 15");
   });
 });
