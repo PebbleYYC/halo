@@ -762,7 +762,7 @@ function cutAt(mat, uniform, test) {
 }
 const cutSkin = (mat) => cutAt(mat, CUT, "vCutY > uCut");
 // Your model fades out over the 12 mm above the join, over the figure's neck shaped just inside it, so the two blend.
-const FADE = 0.012;
+const FADE = 0.007;
 function fadeHead(mat) {
   const before = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
@@ -777,6 +777,8 @@ function fadeHead(mat) {
 // The figures' skin, its usual colour (linear), for the body to be tinted to your model's.
 const SKIN_TONE = { male: [0.782, 0.437, 0.28], female: [0.625, 0.359, 0.231] };
 let HEAD = null, headWant = null;
+// The model's skin (its textured parts, not its eyes): what it's sized and joined by. Hair, a beard or eyes are left out.
+const isSkin = (m) => m.isMesh && m.visible && !!m.material.map && !/eye/i.test(m.name);
 function showFace(on) {
   for (const k of ["hair", "hairSoft", "brows", "lashes", "eyes"]) if (meshes[k]) meshes[k].visible = on;
   for (const c of meshes.cornea || []) c.visible = on;
@@ -795,20 +797,20 @@ function fitHead() {
   const box = () => {
     const b = new T.Box3(), inv = new T.Matrix4().copy(meshes.figure.matrixWorld).invert(), M = new T.Matrix4(), v = new T.Vector3();
     obj.updateMatrixWorld(true);
-    obj.traverse((m) => { if (!m.isMesh || !m.visible) return; M.multiplyMatrices(inv, m.matrixWorld); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) b.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(M)); });
+    obj.traverse((m) => { if (!isSkin(m)) return; M.multiplyMatrices(inv, m.matrixWorld); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) b.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(M)); });
     return b;
   };
   let b = box(); obj.scale.setScalar((2 * half) / Math.max(1e-6, b.max.x - b.min.x)); obj.updateMatrixWorld(true);
   b = box(); obj.position.set(-(b.min.x + b.max.x) / 2, top - b.max.y, front - b.max.z); obj.updateMatrixWorld(true);
   b = box();
-  const yj = b.min.y + 0.017, wy = (y) => meshes.figure.localToWorld(new T.Vector3(0, y, 0)).y;
+  const yj = b.min.y + 0.004, wy = (y) => meshes.figure.localToWorld(new T.Vector3(0, y, 0)).y;
   CUT.value = wy(yj + FADE + 0.004); LOW.value = wy(yj);
   // your model's neck at the join (its middle and half-widths, for the figure's to meet), and the colour of its skin
   // just above (from its texture, leaving out the beard's dark)
   const inv = new T.Matrix4().copy(meshes.figure.matrixWorld).invert(), M = new T.Matrix4(), v = new T.Vector3(), cols = [];
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; const ring = [];
   obj.traverse((m) => {
-    if (!m.isMesh || !m.visible) return;
+    if (!isSkin(m)) return;
     M.multiplyMatrices(inv, m.matrixWorld);
     const a = m.geometry.attributes.position, uv = m.geometry.attributes.uv, px = m.material.map && texels(m.material.map);
     for (let i = 0; i < a.count; i++) {
@@ -889,6 +891,13 @@ async function loadHead(uri) {
   // what the file says of the rest of you (glTF extras, `halo`): chestHair "full" or "light"
   const look = (HEAD && HEAD.userData && HEAD.userData.halo) || {}, hair = meshes.beard && meshes.beard.children;
   if (hair && hair[3]) { const full = look.chestHair === "full"; hair[2].visible = !full; hair[3].visible = full; }
+  // eyes: "blue" or "green" gives the model the figures' eyes (an iris drawn on each eyeball) instead of its own
+  const eyeTex = look.eyes === "blue" ? FIG.male && FIG.male.tex.eyes : look.eyes === "green" ? FIG.female && FIG.female.tex.eyes : null;
+  if (HEAD && eyeTex) HEAD.traverse((m) => {
+    if (!m.isMesh || !/^eyes?$/i.test(m.name)) return;
+    m.geometry = eyeUV(m.geometry.clone());
+    m.material = studio(new T.MeshStandardMaterial({ map: eyeTex, color: new T.Color(0.86, 0.8, 0.76), roughness: 0.3, envMapIntensity: 0.4 }));
+  });
   fitHead();
 }
 // From the app: a file:// address of the head to use, or null for the figure's own.
