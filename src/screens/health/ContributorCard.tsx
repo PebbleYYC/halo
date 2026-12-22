@@ -139,12 +139,12 @@ export function ContributorList({ title, items }: { title: string; items: Health
             <View style={{ gap: 8 }}>
               <RangeTrack value={value === null ? null : frac(value, lo, hi)} color={dot} range={item.higherIsBetter ? [t, 1] : [0, t]} rangeColor={alpha(c.tintInk.mint, 0.22)} tick={t} height={8} style={{ marginVertical: 3 }} />
               <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-                <Num value={formatValue(show.format, lo)} size={12} color={c.faint} />
+                <Num value={formatValue(show.format, lo)} size={12} color={c.sub} />
                 <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4, flexShrink: 1 }}>
                   <Sentence size={13}>Target</Sentence>
                   <Num value={withUnit(formatValue(show.format, scale(item.target)), show.unit)} size={13} color={c.sub} />
                 </View>
-                <Num value={formatValue(show.format, hi)} size={12} color={c.faint} />
+                <Num value={formatValue(show.format, hi)} size={12} color={c.sub} />
               </View>
             </View>
             {value !== null && <MetricTags provisional={item.metric.provisional} tags={item.metric.tags} align="flex-start" />}

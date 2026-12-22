@@ -119,7 +119,7 @@ function LiveHero({ vm, zoneSet }: { vm: HeartRateVM | undefined; zoneSet: HrZon
             accessibilityLabel={`${lost ? "Reconnecting. Last live reading" : "Live heart rate"} ${bpm ?? "unknown"} beats per minute${live.device?.name ? ` from ${live.device.name}` : ""}`}
           >
             <BeatingHeart bpm={bpm ?? 60} live={!lost} color={calm.tintInk.rose} size={30} />
-            <Num value={bpm === null ? MISSING : String(bpm)} unit="bpm" size={56} color={lost ? calm.faint : calm.ink} />
+            <Num value={bpm === null ? MISSING : String(bpm)} unit="bpm" size={56} color={lost ? calm.sub : calm.ink} />
           </View>
           <LivePill name={live.device?.name ?? null} lost={lost} />
           {live.contact === false && <Sentence color={calm.tintInk.rose}>No skin contact: wear the band snug.</Sentence>}
