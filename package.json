@@ -1,6 +1,6 @@
 {
   "name": "pulse",
-  "version": "1.26.231",
+  "version": "1.26.232",
   "main": "index.ts",
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.71",
