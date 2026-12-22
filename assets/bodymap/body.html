@@ -886,6 +886,9 @@ async function loadHead(uri) {
     gl.scene.traverse((m) => { if (!m.isMesh) return; if (/^base$/i.test(m.name)) m.visible = false; for (const mat of [].concat(m.material)) { studio(mat); fadeHead(mat); } });
     HEAD = gl.scene; meshes.figure.add(HEAD);
   }
+  // what the file says of the rest of you (glTF extras, `halo`): chestHair "full" or "light"
+  const look = (HEAD && HEAD.userData && HEAD.userData.halo) || {}, hair = meshes.beard && meshes.beard.children;
+  if (hair && hair[3]) { const full = look.chestHair === "full"; hair[2].visible = !full; hair[3].visible = full; }
   fitHead();
 }
 // From the app: a file:// address of the head to use, or null for the figure's own.
@@ -978,7 +981,16 @@ function bodyHairMasks(g) {
       chest[i] = 0.9 * smooth(1.33 - y, 0.05) * smooth(y - 1.09, 0.05) * smooth(hw - ax, 0.05);
     }
   }
-  return { pubic, chest };
+  // a full chest (when your own head's file asks for it): across the pecs out to the nipples, and down the middle
+  const full = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], ax = Math.abs(x);
+    if (z < 0.04 || y < 1.05 || y > 1.37) continue;
+    const pecs = smooth(1.335 - y, 0.05) * smooth(y - 1.17, 0.05) * smooth(0.03 + 0.06 * smooth(y - 1.19, 0.06) - ax, 0.05) * (1 - 0.35 * smooth(ax - 0.02, 0.06));
+    const line = 0.6 * smooth(1.22 - y, 0.04) * smooth(y - 1.08, 0.05) * smooth(0.008 + 0.018 * smooth(y - 1.12, 0.1) - ax, 0.012);
+    full[i] = Math.max(pecs, line);
+  }
+  return { pubic, chest, full };
 }
 let shellSeed = 11; const shellRnd = () => ((shellSeed = (shellSeed * 16807) % 2147483647) / 2147483647);
 // Strands drawn into a tile: dark, each its own shade, a rare grey; curl bends them, spread scatters their direction.
@@ -1005,7 +1017,7 @@ function hairShell(F, w, o) {
     const f = o.layers > 1 ? L / (o.layers - 1) : 0, geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.BufferAttribute(new Float32Array(src.length * 3), 3)); geo.setAttribute("uv", new T.BufferAttribute(new Float32Array(src.length * 2), 2));
     geo.setAttribute("fade", new T.BufferAttribute(Float32Array.from(src, (v) => w[v]), 1)); geo.setIndex(keep);
-    const mat = studio(strands(new T.MeshStandardMaterial({ map: L < o.layers / 2 ? o.dense : o.loose, color: new T.Color(0.7, 0.62, 0.56), transparent: true, alphaTest: 0.1, depthWrite: false, side: T.DoubleSide, roughness: 0.75 }), [0.16, 0.12, 0.1]));
+    const mat = studio(strands(new T.MeshStandardMaterial({ map: L < o.layers / 2 ? o.dense : o.loose, color: new T.Color(...(o.color || [0.7, 0.62, 0.56])), transparent: true, alphaTest: 0.1, depthWrite: false, side: T.DoubleSide, roughness: 0.75 }), [0.16, 0.12, 0.1]));
     const before = mat.onBeforeCompile, lo = (0.55 * f).toFixed(3), hi = (0.55 * f + o.ramp).toFixed(3);
     mat.onBeforeCompile = (sh, r) => { before(sh, r); sh.vertexShader = sh.vertexShader.replace("void main() {", "attribute float fade;\nvarying float vFade;\nvoid main() {\n  vFade = fade;"); sh.fragmentShader = sh.fragmentShader.replace("void main() {", "varying float vFade;\nvoid main() {").replace("#include <alphatest_fragment>", `diffuseColor.a *= smoothstep(${lo}, ${hi}, vFade);\n#include <alphatest_fragment>`); };
     mat.customProgramCacheKey = () => o.key + L;
@@ -1021,6 +1033,8 @@ function makeBodyHair(F) {
   group.add(hairShell(F, beardMask(F.skin), { key: "beard", ramp: 0.4, layers: 6, depth: 0.006, dense: strandTex(30000, 6, 1), loose: strandTex(9000, 11, 0.9), darken: 0.85 }));
   group.add(hairShell(F, m.pubic, { key: "pubic", ramp: 0.7, layers: 4, depth: 0.0035, dense: strandTex(22000, 7, 1, 1.4, 3), loose: strandTex(7000, 10, 0.9, 1.6, 3.5), darken: 0.7 }));
   group.add(hairShell(F, m.chest, { key: "chest", ramp: 0.9, layers: 1, depth: 0.0015, dense: strandTex(1800, 13, 0.9, 0.9, 2.2), loose: null, darken: 0.12 }));
+  const full = hairShell(F, m.full, { key: "chestFull", color: [0.42, 0.34, 0.28], ramp: 1.1, layers: 2, depth: 0.003, dense: strandTex(4200, 15, 1, 1.3, 2.6), loose: strandTex(1600, 17, 0.9, 1.4, 2.8), darken: 0.1 });
+  full.visible = false; group.add(full);
   return group;
 }
 // Keeps the hair on the skin (it moves with the build): each shell further out along the skin's normals.
