@@ -70,7 +70,7 @@ export default function BodyMapScreen() {
       }
       const r = await File.pickFileAsync({ mimeTypes: ["model/gltf-binary", "application/octet-stream", "*/*"] });
       if (r.canceled || !r.result) return;
-      const t = await trialModel(r.result);
+      const t = trialModel(r.result);
       if (typeof t === "string") {
         showModel(model.current?.uri ?? null, MODEL_PROBLEM[t]);
         return;

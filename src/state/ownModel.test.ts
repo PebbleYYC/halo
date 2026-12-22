@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkGlb, fromBase64, MODEL_MAX } from "./ownModel";
+import { File } from "expo-file-system";
+import { checkGlb, MODEL_MAX, trialModel } from "./ownModel";
 
-vi.mock("expo-file-system", () => ({ File: class {}, Paths: { document: { list: () => [] } } }));
-vi.mock("expo-file-system/legacy", () => ({ readAsStringAsync: vi.fn(), getInfoAsync: vi.fn() }));
+vi.mock("expo-file-system", () => ({
+  File: class {
+    size = 0; exists = true; deleted = false;
+    copy(to: { size: number }) { to.size = this.size; }
+    delete() { this.deleted = true; }
+  },
+  Paths: { document: { list: () => [] } },
+}));
 
 const header = (magic: number, version: number, length: number) => {
   const b = new Uint8Array(12), v = new DataView(b.buffer);
@@ -27,11 +34,12 @@ describe("checkGlb", () => {
   });
 });
 
-describe("fromBase64", () => {
-  it("reads a .glb's first 12 bytes as base64 gives them", () => {
-    // "glTF", version 2, length 4096, as the phone reads them
-    const b = fromBase64(Buffer.from(header(GLTF, 2, 4096)).toString("base64"));
-    expect(checkGlb(b, 4096)).toBe("ok");
-    expect(Array.from(fromBase64("Z2xURg=="))).toEqual([0x67, 0x6c, 0x54, 0x46]);
+describe("trialModel", () => {
+  const picked = (size: number) => Object.assign(new (File as unknown as new () => File)(), { size });
+  it("copies a pick in as a trial for the page to open", () => {
+    expect(trialModel(picked(38_000_000))).toBeInstanceOf(File);
+  });
+  it("turns away one that's too large", () => {
+    expect(trialModel(picked(MODEL_MAX + 1))).toBe("too-big");
   });
 });
