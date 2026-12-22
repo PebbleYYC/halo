@@ -122,7 +122,7 @@ export function Behaviours({ vm }: { vm: BehavioursVM }) {
                         </Txt>
                       </Pressable>
                       {group.length > 1 && (
-                        <View style={{ flexDirection: "row", marginTop: (ROW_BAND - 44) / 2 }}>
+                        <View style={{ flexDirection: "row", gap: 8, marginTop: (ROW_BAND - 44) / 2 }}>
                           <MoveButton dir="up" label={`Move ${t.label} up`} disabled={i === 0} onPress={() => void move(group, i, -1)} />
                           <MoveButton dir="down" label={`Move ${t.label} down`} disabled={i === group.length - 1} onPress={() => void move(group, i, 1)} />
                         </View>
@@ -149,7 +149,7 @@ export function Behaviours({ vm }: { vm: BehavioursVM }) {
   );
 }
 
-/** A 40 px blue arrow that moves a behaviour within its group (a selection tick); faint when it can't move further. */
+/** A 44 px blue arrow that moves a behaviour within its group (a selection tick); faint when it can't move further. */
 function MoveButton({ dir, label, disabled, onPress }: { dir: "up" | "down"; label: string; disabled: boolean; onPress: () => void }) {
   const c = useCalm();
   const Icon = dir === "up" ? ArrowUp : ArrowDown;
@@ -163,8 +163,7 @@ function MoveButton({ dir, label, disabled, onPress }: { dir: "up" | "down"; lab
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      hitSlop={2}
-      style={({ pressed }) => ({ width: 40, height: 44, borderRadius: 20, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.25 : pressed ? 0.45 : 1 })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.25 : pressed ? 0.45 : 1 })}
     >
       <Icon size={20} color={c.teal} strokeWidth={2.2} />
     </Pressable>
@@ -196,7 +195,7 @@ function BehavioursSkeleton() {
                     <SkeletonText size={16} lineHeight={21} width={112} />
                     <SkeletonText size={13} lineHeight={18} width={96} />
                   </View>
-                  <View style={{ width: 80 }} />
+                  <View style={{ width: 96 }} />
                   <Skeleton radius={16} style={{ height: 31, width: 51, marginTop: onBand(ROW_BAND, 31) }} />
                 </View>
               </React.Fragment>
