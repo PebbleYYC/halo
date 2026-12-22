@@ -747,16 +747,22 @@ function setSex(next) {
 // place of the figure's head, sized to it (ear to ear), crown and nose where the figure's are. The figure's skin above
 // where its neck ends is left out, and the figure's own hair, brows, lashes, eyes and beard are hidden; the body,
 // and taps on the head, are as before.
-const CUT = { value: 1e9 };
-function cutSkin(mat) {
+// The join is partway up your model's neck, where both necks are plain: the figure is drawn up to just above it, your
+// model from just below it (heights in the world, as the figure only ever turns about its upright).
+const CUT = { value: 1e9 }, LOW = { value: -1e9 };
+function cutAt(mat, uniform, test) {
   const before = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     if (before) before(sh, r);
-    sh.uniforms.uCut = CUT;
-    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying float vCutY;\nvoid main() {\n  vCutY = position.y;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", "uniform float uCut;\nvarying float vCutY;\nvoid main() {\n  if (vCutY > uCut) discard;");
+    sh.uniforms.uCut = uniform;
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying float vCutY;\nvoid main() {\n  vCutY = (modelMatrix * vec4(position, 1.0)).y;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", `uniform float uCut;\nvarying float vCutY;\nvoid main() {\n  if (${test}) discard;`);
   };
+  mat.needsUpdate = true;
 }
+const cutSkin = (mat) => cutAt(mat, CUT, "vCutY > uCut");
+// The figures' skin, its usual colour (linear), for the body to be tinted to your model's.
+const SKIN_TONE = { male: [0.782, 0.437, 0.28], female: [0.625, 0.359, 0.231] };
 let HEAD = null, headWant = null;
 function showFace(on) {
   for (const k of ["hair", "hairSoft", "brows", "lashes", "eyes"]) if (meshes[k]) meshes[k].visible = on;
@@ -766,7 +772,7 @@ function showFace(on) {
 }
 function fitHead() {
   if (!meshes.figure || !FIG[sex]) return;
-  if (!HEAD) { CUT.value = 1e9; showFace(true); if (NECK) { NECK = null; shape(); } return; }
+  if (!HEAD) { CUT.value = 1e9; meshes.skin.material.color.setRGB(1, 1, 1); showFace(true); if (NECK) { NECK = null; shape(); } return; }
   const sk = FIG[sex].skin.attributes.position.array;
   let top = -Infinity; for (let i = 1; i < sk.length; i += 3) top = Math.max(top, sk[i]);
   let half = 0, front = -Infinity;
@@ -781,32 +787,75 @@ function fitHead() {
   };
   let b = box(); obj.scale.setScalar((2 * half) / Math.max(1e-6, b.max.x - b.min.x)); obj.updateMatrixWorld(true);
   b = box(); obj.position.set(-(b.min.x + b.max.x) / 2, top - b.max.y, front - b.max.z); obj.updateMatrixWorld(true);
-  b = box(); CUT.value = b.min.y + 0.012;
-  // the neck where it ends: its middle and its half-widths, for the figure's neck to taper into
-  const pts = [], inv = new T.Matrix4().copy(meshes.figure.matrixWorld).invert(), M = new T.Matrix4(), v = new T.Vector3();
-  obj.traverse((m) => { if (!m.isMesh || !m.visible) return; M.multiplyMatrices(inv, m.matrixWorld); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(M); if (v.y < b.min.y + 0.015) pts.push(v.x, v.z); } });
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
-  NECK = pts.length ? { y: CUT.value, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, rx: (x1 - x0) / 2, rz: (z1 - z0) / 2 } : null;
+  b = box();
+  const yj = b.min.y + 0.022, wy = (y) => meshes.figure.localToWorld(new T.Vector3(0, y, 0)).y;
+  CUT.value = wy(yj + 0.006); LOW.value = wy(yj - 0.006);
+  // your model's neck at the join (its middle and half-widths, for the figure's to meet), and the colour of its skin
+  // just above (from its texture, leaving out the beard's dark)
+  const inv = new T.Matrix4().copy(meshes.figure.matrixWorld).invert(), M = new T.Matrix4(), v = new T.Vector3(), cols = [];
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; const ring = [];
+  obj.traverse((m) => {
+    if (!m.isMesh || !m.visible) return;
+    M.multiplyMatrices(inv, m.matrixWorld);
+    const a = m.geometry.attributes.position, uv = m.geometry.attributes.uv, px = m.material.map && texels(m.material.map);
+    for (let i = 0; i < a.count; i++) {
+      v.fromBufferAttribute(a, i).applyMatrix4(M);
+      if (Math.abs(v.y - yj) < 0.005) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); ring.push(v.x, v.z); }
+      if (px && uv && v.y > yj && v.y < yj + 0.03) {
+        const k = (Math.min(px.h - 1, Math.max(0, Math.floor(uv.getY(i) * px.h))) * px.w + Math.min(px.w - 1, Math.max(0, Math.floor(uv.getX(i) * px.w)))) * 4;
+        const c = [px.d[k], px.d[k + 1], px.d[k + 2]].map((x) => Math.pow(x / 255, 2.2));
+        if (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.12) cols.push(c);
+      }
+    }
+  });
+  NECK = null;
+  if (isFinite(x0)) {
+    // its outline as a radius every 10°, about its middle
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = new Float32Array(36);
+    for (let i = 0; i < ring.length; i += 2) { const dx = ring[i] - cx, dz = ring[i + 1] - cz, k = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (2 * Math.PI)) * 36) % 36; r[k] = Math.max(r[k], Math.hypot(dx, dz)); }
+    for (let pass = 0; pass < 36 && r.includes(0); pass++) for (let k = 0; k < 36; k++) if (!r[k]) r[k] = Math.max(r[(k + 35) % 36], r[(k + 1) % 36]);
+    NECK = { y: yj, cx, cz, r };
+  }
+  // the whole body tinted to match: its skin's usual colour brought to your model's
+  if (cols.length > 20) {
+    const med = [0, 1, 2].map((c) => cols.map((x) => x[c]).sort((p, q) => p - q)[cols.length >> 1]), base = SKIN_TONE[sex] || SKIN_TONE.male;
+    meshes.skin.material.color.setRGB(...med.map((m, c) => Math.min(1.5, Math.max(0.5, m / base[c]))));
+  }
   showFace(false);
   shape();
 }
 // The figure's neck, from a few centimetres below where your head's ends, narrowed and moved to meet it, so there's
 // no ledge at the join.
 let NECK = null;
+// A texture's pixels, read once.
+function texels(tex) {
+  if (tex.userData.px) return tex.userData.px;
+  try {
+    const img = tex.image, cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+    const cg = cv.getContext("2d"); cg.drawImage(img, 0, 0);
+    return (tex.userData.px = { w: cv.width, h: cv.height, d: cg.getImageData(0, 0, cv.width, cv.height).data });
+  } catch (e) { return null; }
+}
 function neckBlend(pos) {
   if (!HEAD || !NECK) return;
-  const n = NECK, span = 0.05;
+  const n = NECK, span = 0.04, radius = (ang) => { const f = (((ang + Math.PI) / (2 * Math.PI)) * 36) % 36, k = Math.floor(f), t = f - k; return n.r[k] * (1 - t) + n.r[(k + 1) % 36] * t; };
+  // the figure's neck at the join: its middle, and its own outline the same way
   let fx0 = Infinity, fx1 = -Infinity, fz0 = Infinity, fz1 = -Infinity;
-  for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1]; if (Math.abs(y - n.y) > 0.004 || Math.abs(pos[i]) > 0.12) continue; fx0 = Math.min(fx0, pos[i]); fx1 = Math.max(fx1, pos[i]); fz0 = Math.min(fz0, pos[i + 2]); fz1 = Math.max(fz1, pos[i + 2]); }
+  for (let i = 0; i < pos.length; i += 3) { if (Math.abs(pos[i + 1] - n.y) > 0.004 || Math.abs(pos[i]) > 0.12) continue; fx0 = Math.min(fx0, pos[i]); fx1 = Math.max(fx1, pos[i]); fz0 = Math.min(fz0, pos[i + 2]); fz1 = Math.max(fz1, pos[i + 2]); }
   if (!isFinite(fx0)) return;
-  const fcx = (fx0 + fx1) / 2, fcz = (fz0 + fz1) / 2, frx = (fx1 - fx0) / 2, frz = (fz1 - fz0) / 2;
+  const fcx = (fx0 + fx1) / 2, fcz = (fz0 + fz1) / 2, fr = new Float32Array(36);
+  for (let i = 0; i < pos.length; i += 3) { if (Math.abs(pos[i + 1] - n.y) > 0.004 || Math.abs(pos[i]) > 0.12) continue; const dx = pos[i] - fcx, dz = pos[i + 2] - fcz, k = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (2 * Math.PI)) * 36) % 36; fr[k] = Math.max(fr[k], Math.hypot(dx, dz)); }
+  for (let pass = 0; pass < 36 && fr.includes(0); pass++) for (let k = 0; k < 36; k++) if (!fr[k]) fr[k] = Math.max(fr[(k + 35) % 36], fr[(k + 1) % 36]);
+  const fradius = (ang) => { const f = (((ang + Math.PI) / (2 * Math.PI)) * 36) % 36, k = Math.floor(f), t = f - k; return fr[k] * (1 - t) + fr[(k + 1) % 36] * t; };
+  // each point from `span` below the join up: moved toward your model's middle, and its distance from the middle
+  // scaled so that at the join the outline is your model's
   for (let i = 0; i < pos.length; i += 3) {
     const y = pos[i + 1]; if (y < n.y - span) continue;
-    const dx = pos[i] - fcx, dz = pos[i + 2] - fcz;
-    if ((dx / (frx * 1.6)) ** 2 + (dz / (frz * 1.6)) ** 2 > 1) continue;          // the neck only, not the shoulders
-    const t = Math.min(1, (y - (n.y - span)) / span), e = t * t * (3 - 2 * t);
-    pos[i] = fcx + (n.cx - fcx) * e + dx * (1 + (n.rx / frx - 1) * e);
-    pos[i + 2] = fcz + (n.cz - fcz) * e + dz * (1 + (n.rz / frz - 1) * e);
+    const dx = pos[i] - fcx, dz = pos[i + 2] - fcz, ang = Math.atan2(dz, dx), d = Math.hypot(dx, dz), f0 = fradius(ang);
+    if (d > f0 * 1.5) continue;                                              // the neck only, not the shoulders
+    const t = Math.min(1, (y - (n.y - span)) / span), e = t * t * (3 - 2 * t), k = 1 + (radius(ang) / Math.max(1e-4, f0) - 1) * e;
+    pos[i] = fcx + (n.cx - fcx) * e + dx * k;
+    pos[i + 2] = fcz + (n.cz - fcz) * e + dz * k;
   }
 }
 let gltfReady = null;
@@ -817,7 +866,7 @@ async function loadHead(uri) {
     await gltfLib();
     const buf = await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", uri); x.responseType = "arraybuffer"; x.onload = () => (x.status === 0 || x.status === 200) && x.response ? ok(x.response) : no(new Error("read")); x.onerror = () => no(new Error("read")); x.send(); });
     const gl = await new Promise((ok, no) => new T.GLTFLoader().parse(buf, "", ok, no));
-    gl.scene.traverse((m) => { if (!m.isMesh) return; if (/^base$/i.test(m.name)) m.visible = false; for (const mat of [].concat(m.material)) studio(mat); });
+    gl.scene.traverse((m) => { if (!m.isMesh) return; if (/^base$/i.test(m.name)) m.visible = false; for (const mat of [].concat(m.material)) { studio(mat); cutAt(mat, LOW, "vCutY < uCut"); } });
     HEAD = gl.scene; meshes.figure.add(HEAD);
   }
   fitHead();
