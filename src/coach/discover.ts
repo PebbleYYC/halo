@@ -143,9 +143,10 @@ export function whyFailed(e: unknown): string {
   if (status === 429) return "the provider’s rate limit";
   if (status === 401 || status === 403) return "the key was refused";
   if (status != null && status >= 500) return "the provider had an error";
+  if (status != null && status >= 400) return "the provider turned the request down";
   if (/network|failed to fetch|connection/i.test(e.message)) return "no connection";
   if (e.message === "no answer") return "no answer";
-  return `${e.name}: ${e.message}`.slice(0, 80);
+  return "something went wrong";
 }
 
 /** Keys dismissed and still inside their DISMISS_DAYS, with when each ends (unix seconds). */
