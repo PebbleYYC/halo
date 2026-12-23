@@ -721,6 +721,7 @@ function setLayer(l) {
   const on = { figure: !x, xroot: x };
   for (const k of Object.keys(J0)) J[k] = body(J0[k]);
   for (const [k, v] of Object.entries(on)) meshes[k].visible = v;
+  if (BODY) fitHead();
   heat(); hint(); drawMarkers();
 }
 $("layers").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setLayer(b.dataset.l); });
@@ -810,16 +811,17 @@ function showFace(on) {
 }
 function fitHead() {
   if (!meshes.figure || !FIG[sex]) return;
-  const F = FIG[sex], bodyOn = !!(BODY && BODY.sx === sex);
-  // the figure's shape and skin: a whole body's, or its own
+  // the figure's shape and skin: a whole body's, or its own. The x-ray keeps its own (it shares the skin's shape, and
+  // a whole body's head is tucked in under the one it brings, which the x-ray doesn't show).
+  const F = FIG[sex], mine = !!(BODY && BODY.sx === sex), bodyOn = mine && layer !== "xray";
   const rest = bodyOn ? BODY.rest : F.L.rest0 || F.L.rest;
   if (!F.L.rest0) F.L.rest0 = F.L.rest;
   if (F.L.rest !== rest) { F.L.rest = rest; L.skin.rest = rest; prepShape(); }
   const map = bodyOn ? BODY.map : F.tex.skin;
   if (meshes.skin.material.map !== map) { meshes.skin.material.map = map; meshes.skin.material.needsUpdate = true; }
-  if (BODY && !bodyOn) { if (HEAD) HEAD.visible = false; }                 // (a body made for the other figure)
+  if (BODY && !mine) { if (HEAD) HEAD.visible = false; }                   // (a body made for the other figure)
   else if (HEAD) HEAD.visible = true;
-  if (!HEAD || bodyOn || !HEAD.visible) {
+  if (!HEAD || mine || !HEAD.visible) {
     CUT.value = 1e9; meshes.skin.material.color.setRGB(1, 1, 1); showFace(!(HEAD && HEAD.visible)); NECK = null; shape(); return;
   }
   const sk = FIG[sex].skin.attributes.position.array;
