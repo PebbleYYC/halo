@@ -87,8 +87,7 @@ export default function CoachScreen() {
     // A focused key or model field keeps "Test and save" (under the field's note) above the keyboard.
     return <DetailShell title="Coach" onBack={onBack} bottomInset={40} keyboardOffset={128} primary={<View style={{ paddingBottom: 40 }}>{!setup.consent ? <Consent /> : <ConnectProvider current={setup} />}</View>} />;
 
-  const newChat = () => router.setParams({ c: undefined, q: undefined, brief: undefined, n: generateId() });
-  const bar: ChatBarProps = { onBack, chatCount: chatCount ?? 0, chatOpen: !!c, onNew: newChat, providerLabel: providerLabel(setup.provider) };
+  const bar: ChatBarProps = { onBack, chatCount: chatCount ?? 0, providerLabel: providerLabel(setup.provider) };
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       {chat ? (

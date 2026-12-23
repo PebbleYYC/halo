@@ -20,7 +20,7 @@ import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { Activity, ArrowUp, Copy, Dumbbell, History, MessageSquarePlus, Moon, NotebookPen, RefreshCw, RotateCcw, Settings2, Share2, Square, type LucideIcon } from "@/ui/icons";
+import { Activity, ArrowUp, Copy, Dumbbell, History, Moon, NotebookPen, RefreshCw, RotateCcw, Settings2, Share2, Square, type LucideIcon } from "@/ui/icons";
 import type { CoachSuggestion } from "@/core/algorithms/coachSuggestions";
 import { plainText } from "@/coach/chats";
 import { deviceTransport, setCoachContext } from "@/coach/session";
@@ -396,18 +396,21 @@ function Empty({ providerLabel, suggestions, onAsk, style, onLayout }: { provide
 
 // The bar
 
-/** One glyph in the bar's glass capsule. */
-const BAR_SLOT = 34;
+/** One glyph's target in the bar's glass capsule: 44 px wide, 44 px tall with its hit slop (DESIGN.md). */
+const BAR_SLOT = 44;
+/** The air between the two targets (DESIGN.md: never closer than 8 px). */
+const BAR_GAP = 8;
 
-/** The bar capsule's width for its glyphs: Chats and Coach settings, plus New chat while a saved chat is open. */
-const barActionsWidth = (chatOpen: boolean) => 8 + BAR_SLOT * (chatOpen ? 3 : 2);
+/** The bar capsule's width: Chats and Coach settings, 8 px apart. */
+const BAR_ACTIONS_WIDTH = BAR_SLOT * 2 + BAR_GAP;
 
 function BarIcon({ label, onPress, icon: Icon }: { label: string; onPress: () => void; icon: LucideIcon }) {
   const c = useCalm();
   const press = usePress(0.86);
   const pressed = usePressStyle(press, { dim: 0.6 });
+  const slop = (44 - BAR_BUTTON) / 2;
   return (
-    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: 6, bottom: 6 }}>
+    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: slop, bottom: slop }}>
       <Reanimated.View style={[{ width: BAR_SLOT, height: BAR_BUTTON, alignItems: "center", justifyContent: "center" }, pressed]}>
         <Icon size={19} color={c.ink} strokeWidth={2} />
       </Reanimated.View>
@@ -416,35 +419,34 @@ function BarIcon({ label, onPress, icon: Icon }: { label: string; onPress: () =>
 }
 
 /**
- * The bar's right side, iOS 26's grouped bar buttons: one Liquid Glass capsule holding Chats (its count read out),
- * New chat while a saved chat is open, and Coach settings.
+ * The bar's right side, iOS 26's grouped bar buttons: one Liquid Glass capsule holding Chats (its count read out) and
+ * Coach settings. New chat lives at the top of Chats.
  */
-export function CoachBarActions({ chatCount, chatOpen, onNew }: { chatCount: number; chatOpen: boolean; onNew: () => void }) {
+export function CoachBarActions({ chatCount }: { chatCount: number }) {
   const router = useRouter();
   return (
-    <View style={{ height: BAR_BUTTON, width: barActionsWidth(chatOpen), borderRadius: BAR_BUTTON / 2, flexDirection: "row", alignItems: "center", paddingHorizontal: 4 }}>
+    <View style={{ height: BAR_BUTTON, width: BAR_ACTIONS_WIDTH, borderRadius: BAR_BUTTON / 2, flexDirection: "row", alignItems: "center", gap: BAR_GAP }}>
       <GlassMaterial />
       <BarIcon label={chatCount ? `Chats (${chatCount})` : "Chats"} icon={History} onPress={() => router.push("/coach/chats" as Href)} />
-      {chatOpen && <BarIcon label="New chat" icon={MessageSquarePlus} onPress={onNew} />}
       <BarIcon label="Coach settings" icon={Settings2} onPress={() => router.push("/coach/settings" as Href)} />
     </View>
   );
 }
 
-export type ChatBarProps = { onBack: () => void; chatCount: number; chatOpen: boolean; onNew: () => void; providerLabel: string };
+export type ChatBarProps = { onBack: () => void; chatCount: number; providerLabel: string };
 
 /**
  * The floating bar over the chat: the glass back button, "Coach" centred with the provider under it when it fits, and
  * the glass capsule of actions; behind it the scroll edge (the ground, solid under the status bar, fading out below
  * the buttons), so messages soften as they pass under. Render it in a GlassTarget's overlay.
  */
-export function ChatBar({ onBack, chatCount, chatOpen, onNew, providerLabel }: ChatBarProps) {
+export function ChatBar({ onBack, chatCount, providerLabel }: ChatBarProps) {
   const c = useCalm();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const edge = insets.top + BAR_ROW + 20;
   // The title's room between the bar's two equal sides; the provider shows under it when its words fit there.
-  const room = width - 2 * (16 + barActionsWidth(chatOpen) + 8);
+  const room = width - 2 * (16 + BAR_ACTIONS_WIDTH + 8);
   const sub = providerLabel.length * 7 <= room;
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
@@ -471,7 +473,7 @@ export function ChatBar({ onBack, chatCount, chatOpen, onNew, providerLabel }: C
               )}
             </View>
           }
-          right={<CoachBarActions chatCount={chatCount} chatOpen={chatOpen} onNew={onNew} />}
+          right={<CoachBarActions chatCount={chatCount} />}
         />
       </View>
     </View>
@@ -588,7 +590,7 @@ export type CoachProps = ChatBarProps & {
   onSaved: (id: string) => void;
 };
 
-export function Coach({ id, initial, prefill, auto, providerLabel, suggestions, onSaved, onBack, chatCount, chatOpen, onNew }: CoachProps) {
+export function Coach({ id, initial, prefill, auto, providerLabel, suggestions, onSaved, onBack, chatCount }: CoachProps) {
   const c = useCalm();
   const insets = useSafeAreaInsets();
   const top = useBarInset();
@@ -746,7 +748,7 @@ export function Coach({ id, initial, prefill, auto, providerLabel, suggestions, 
       style={{ flex: 1 }}
       overlay={
         <>
-          <ChatBar onBack={onBack} chatCount={chatCount} chatOpen={chatOpen} onNew={onNew} providerLabel={providerLabel} />
+          <ChatBar onBack={onBack} chatCount={chatCount} providerLabel={providerLabel} />
           <Composer inputRef={composer} value={input} onChange={setInput} onSend={() => send(input)} onStop={() => stop()} busy={busy} bottom={bottom} onHeight={setComposerH} />
         </>
       }
