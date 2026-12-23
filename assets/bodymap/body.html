@@ -800,7 +800,7 @@ function fadeHead(mat) {
 }
 // The figures' skin, its usual colour (linear), for the body to be tinted to your model's.
 const SKIN_TONE = { male: [0.782, 0.437, 0.28], female: [0.625, 0.359, 0.231] };
-let HEAD = null, headWant = null;
+let OWN = null, headWant = null;
 // The model's skin (its textured parts, not its eyes): what it's sized and joined by. Hair, a beard or eyes are left out.
 const isSkin = (m) => m.isMesh && m.visible && !!m.material.map && !/eye/i.test(m.name);
 function showFace(on) {
@@ -819,16 +819,16 @@ function fitHead() {
   if (F.L.rest !== rest) { F.L.rest = rest; L.skin.rest = rest; prepShape(); }
   const map = bodyOn ? BODY.map : F.tex.skin;
   if (meshes.skin.material.map !== map) { meshes.skin.material.map = map; meshes.skin.material.needsUpdate = true; }
-  if (BODY && !mine) { if (HEAD) HEAD.visible = false; }                   // (a body made for the other figure)
-  else if (HEAD) HEAD.visible = true;
-  if (!HEAD || mine || !HEAD.visible) {
-    CUT.value = 1e9; meshes.skin.material.color.setRGB(1, 1, 1); showFace(!(HEAD && HEAD.visible)); NECK = null; shape(); return;
+  if (BODY && !mine) { if (OWN) OWN.visible = false; }                   // (a body made for the other figure)
+  else if (OWN) OWN.visible = true;
+  if (!OWN || mine || !OWN.visible) {
+    CUT.value = 1e9; meshes.skin.material.color.setRGB(1, 1, 1); showFace(!(OWN && OWN.visible)); NECK = null; shape(); return;
   }
   const sk = FIG[sex].skin.attributes.position.array;
   let top = -Infinity; for (let i = 1; i < sk.length; i += 3) top = Math.max(top, sk[i]);
   let half = 0, front = -Infinity;
   for (let i = 0; i < sk.length; i += 3) { const y = sk[i + 1]; if (y < top - 0.17 || y > top - 0.04) continue; half = Math.max(half, Math.abs(sk[i])); if (Math.abs(sk[i]) < 0.02) front = Math.max(front, sk[i + 2]); }
-  const obj = HEAD; obj.position.set(0, 0, 0); obj.scale.setScalar(1); obj.updateMatrixWorld(true);
+  const obj = OWN; obj.position.set(0, 0, 0); obj.scale.setScalar(1); obj.updateMatrixWorld(true);
   // its bounds in the figure's own space (the skin's), from its points
   const box = () => {
     const b = new T.Box3(), inv = new T.Matrix4().copy(meshes.figure.matrixWorld).invert(), M = new T.Matrix4(), v = new T.Vector3();
@@ -890,7 +890,7 @@ function texels(tex) {
   } catch (e) { return null; }
 }
 function neckBlend(pos) {
-  if (!HEAD || !NECK) return;
+  if (!OWN || !NECK) return;
   // your model's outline at a height in the fade (from the join up), a radius every 10°; the figure's sits just inside it
   const n = NECK, span = 0.04, at = (r, ang) => { const f = (((ang + Math.PI) / (2 * Math.PI)) * 36) % 36, k = Math.floor(f), t = f - k; return r[k] * (1 - t) + r[(k + 1) % 36] * t; };
   const radius = (ang, y) => { const h = Math.min(2, Math.max(0, ((y - n.y) / FADE) * 2)), k = Math.min(1, Math.floor(h)), t = h - k; return 0.975 * (at(n.rs[k], ang) * (1 - t) + at(n.rs[k + 1], ang) * t); };
@@ -917,7 +917,7 @@ let gltfReady = null;
 const gltfLib = () => (gltfReady ||= new Promise((ok, no) => readFile((window.HALO || {}).gltf || "gltf.js", (src) => { const sc = document.createElement("script"); sc.textContent = src; document.head.appendChild(sc); ok(); }, () => no(new Error("gltf")))));
 let BODY = null;
 async function loadHead(uri) {
-  if (HEAD) { HEAD.parent && HEAD.parent.remove(HEAD); HEAD = null; }
+  if (OWN) { OWN.parent && OWN.parent.remove(OWN); OWN = null; }
   if (BODY) { BODY = null; if (STATE.base) { delete STATE.base; persist(); } }
   if (uri) {
     await gltfLib();
@@ -930,14 +930,14 @@ async function loadHead(uri) {
     const sx = body && Object.keys(FIG).find((k) => FIG[k].skin.attributes.position.count === body.geometry.attributes.position.count);
     gl.scene.traverse((m) => { if (!m.isMesh) return; if (/^base$/i.test(m.name)) m.visible = false; for (const mat of [].concat(m.material)) { studio(mat); if (!sx) fadeHead(mat); } });
     if (sx) { body.visible = false; if (sx === "male") elbows(body.geometry.attributes.position.array); BODY = { sx, rest: Float32Array.from(body.geometry.attributes.position.array), map: body.material.map }; }
-    HEAD = gl.scene; meshes.figure.add(HEAD);
+    OWN = gl.scene; meshes.figure.add(OWN);
   }
   // what the file says of the rest of you (glTF extras, `halo`): chestHair "full" or "light"
-  const look = (HEAD && HEAD.userData && HEAD.userData.halo) || {}, hair = meshes.beard && meshes.beard.children;
+  const look = (OWN && OWN.userData && OWN.userData.halo) || {}, hair = meshes.beard && meshes.beard.children;
   if (hair && hair[3]) { const full = look.chestHair === "full"; hair[2].visible = !full; hair[3].visible = full; if (hair[4]) hair[4].visible = full; }
   // eyes: "blue" or "green" gives the model the figures' eyes (an iris drawn on each eyeball) instead of its own
   const eyeTex = look.eyes === "blue" ? FIG.male && FIG.male.tex.eyes : look.eyes === "green" ? FIG.female && FIG.female.tex.eyes : null;
-  if (HEAD && eyeTex) HEAD.traverse((m) => {
+  if (OWN && eyeTex) OWN.traverse((m) => {
     if (!m.isMesh || !/^eyes?$/i.test(m.name)) return;
     m.geometry = eyeUV(m.geometry.clone());
     m.material = studio(new T.MeshStandardMaterial({ map: eyeTex, color: new T.Color(0.86, 0.8, 0.76), roughness: 0.3, envMapIntensity: 0.4 }));
@@ -958,7 +958,7 @@ window.haloHead = (uri, note) => {
   if (!meshes.figure) return;                                            // (picked up once the figure is built)
   const want = headWant;
   loadHead(want).then(() => { if (want) post({ type: "head", uri: want, ok: true }); }).catch((e) => {
-    HEAD = null; BODY = null; fitHead();
+    OWN = null; BODY = null; fitHead();
     if (want) post({ type: "head", uri: want, ok: false, detail: String((e && e.message) || e) });
   });
 };
@@ -1386,7 +1386,12 @@ function tap(cx, cy) {
       if (d < best) { best = d; pi = L[layer].owner[i / 3]; at = v.clone(); }
     }
   }
-  const skinHit = ray.intersectObject(layer === "skin" ? meshes.skin : meshes.xskin, false)[0];
+  let skinHit = ray.intersectObject(layer === "skin" ? meshes.skin : meshes.xskin, false)[0];
+  // Your own model's head sits over the figure's (tucked in smaller under it): a tap lands on whichever is nearer.
+  if (layer === "skin" && OWN && OWN.visible) {
+    const h = ray.intersectObject(OWN, true).find((x) => x.object.visible);
+    if (h && (!skinHit || h.distance < skinHit.distance)) skinHit = h;
+  }
   const isBody = true;
   // In the x-ray a tap on the heart, lungs or brain opens their readings; on the body it is always the place itself.
   const onBreast = layer === "skin" && skinHit && /breast|chest$/.test(regionAt(fig.worldToLocal(skinHit.point.clone())));
