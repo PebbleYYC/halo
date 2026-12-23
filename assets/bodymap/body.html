@@ -220,6 +220,27 @@ for (const [s, k] of [["l", 1], ["r", -1]]) {
   });
 }
 const J0 = JSON.parse(JSON.stringify(J));
+// The scan's elbows read as bent the wrong way: a dent at the back where the point of the elbow is, and no crease at
+// the front. This puts the point back, a light crease in front and the forearm's muscle just below it.
+function elbows(pos) {
+  const g = (u, c, w) => Math.exp(-(((u - c) / w) ** 2));
+  for (const [s, k] of [["l", 1], ["r", -1]]) {
+    const a = J[`${s}-shoulder`], e = J[`${s}-elbow`], h = J[`${s}-hand`];
+    const ax = [h[0] - a[0], h[1] - a[1], h[2] - a[2]], len = Math.hypot(...ax), d = ax.map((v) => v / len);
+    const te = (e[0] - a[0]) * d[0] + (e[1] - a[1]) * d[1] + (e[2] - a[2]) * d[2];
+    for (let i = 0; i < pos.length; i += 3) {
+      if (pos[i] * k < 0.15) continue;
+      const v = [pos[i] - a[0], pos[i + 1] - a[1], pos[i + 2] - a[2]], t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+      const r = [v[0] - t * d[0], v[1] - t * d[1], v[2] - t * d[2]], rl = Math.hypot(...r);
+      const u = t - te;
+      if (rl > 0.065 || rl < 1e-6 || Math.abs(u) > 0.12) continue;
+      const back = Math.max(0, -r[2] / rl), front = Math.max(0, r[2] / rl);
+      const out = 0.01 * back ** 1.5 * g(u, -0.015, 0.04) - 0.005 * front ** 2 * g(u, -0.015, 0.012) + 0.008 * front * g(u, 0.045, 0.03);
+      for (let j = 0; j < 3; j++) pos[i + j] += (r[j] / rl) * out;
+    }
+  }
+  return pos;
+}
 // The stretches between joints, what each is called front and back, and how much it fills out with weight.
 // [from, to, front, back, start, end, kind]
 const SEGS = [
@@ -618,7 +639,9 @@ new Promise((ok, no) => readFile((window.HALO || {}).anatomy, ok, no))
         smoothNormals(g);
         return g;
       };
-      const skin = part(f.skin), n = skin.attributes.position.count, white = new Float32Array(n * 3).fill(1);
+      const skin = part(f.skin);
+      if (sx === "male") { elbows(skin.attributes.position.array); smoothNormals(skin); }   // (the joints above are his)
+      const n = skin.attributes.position.count, white = new Float32Array(n * 3).fill(1);
       skin.setAttribute("color", new T.BufferAttribute(white.slice(), 3));
       const t = (k) => texture((H.textures || {})[`${k}-${sx}`] || `${k}-${sx}.${k === "skin" || k === "eyes" ? "jpg" : "png"}`);
       const hairG = part(f.hair);
@@ -904,7 +927,7 @@ async function loadHead(uri) {
     gl.scene.traverse((m) => { if (m.isMesh && /^body$/i.test(m.name)) body = m; });
     const sx = body && Object.keys(FIG).find((k) => FIG[k].skin.attributes.position.count === body.geometry.attributes.position.count);
     gl.scene.traverse((m) => { if (!m.isMesh) return; if (/^base$/i.test(m.name)) m.visible = false; for (const mat of [].concat(m.material)) { studio(mat); if (!sx) fadeHead(mat); } });
-    if (sx) { body.visible = false; BODY = { sx, rest: Float32Array.from(body.geometry.attributes.position.array), map: body.material.map }; }
+    if (sx) { body.visible = false; if (sx === "male") elbows(body.geometry.attributes.position.array); BODY = { sx, rest: Float32Array.from(body.geometry.attributes.position.array), map: body.material.map }; }
     HEAD = gl.scene; meshes.figure.add(HEAD);
   }
   // what the file says of the rest of you (glTF extras, `halo`): chestHair "full" or "light"
@@ -1621,10 +1644,12 @@ function frame() {
     m.userData.halo.material.opacity = dim ? 0.15 : 0.5;
   }
   if (meshes.heart && !still) {
-    // A beat: a quick swell and settle, at the resting heart rate. A breath: a slow rise and fall.
-    const b = (now * (organ("heart").bpm || 60) / 60) % 1, beat = showing === "heart" ? Math.exp(-b * 9) * 0.06 : 0;
+    // A beat: a quick swell and settle, at the resting heart rate. A breath: a slow rise and fall. Both run while the
+    // x-ray is on, or while that organ is open.
+    const xr = layer === "xray";
+    const b = (now * (organ("heart").bpm || 60) / 60) % 1, beat = xr || showing === "heart" ? Math.exp(-b * 9) * 0.06 : 0;
     meshes.heart.scale.setScalar(1 + beat);
-    meshes.lung.scale.setScalar(1 + (showing === "lung" ? (1 - Math.cos((now * (organ("lung").rpm || 14) / 60) * 2 * Math.PI)) * 0.018 : 0));
+    meshes.lung.scale.setScalar(1 + (xr || showing === "lung" ? (1 - Math.cos((now * (organ("lung").rpm || 14) / 60) * 2 * Math.PI)) * 0.018 : 0));
   }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
