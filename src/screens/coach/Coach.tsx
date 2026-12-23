@@ -396,7 +396,7 @@ function Empty({ providerLabel, suggestions, onAsk, style, onLayout }: { provide
 
 // The bar
 
-/** One glyph's target in the bar's glass capsule: 44 px wide, 44 px tall with its hit slop (DESIGN.md). */
+/** One glyph's target in the bar's glass capsule: 44 × 44 px (DESIGN.md), its own layout box, not hit slop. */
 const BAR_SLOT = 44;
 /** The air between the two targets (DESIGN.md: never closer than 8 px). */
 const BAR_GAP = 8;
@@ -408,10 +408,9 @@ function BarIcon({ label, onPress, icon: Icon }: { label: string; onPress: () =>
   const c = useCalm();
   const press = usePress(0.86);
   const pressed = usePressStyle(press, { dim: 0.6 });
-  const slop = (44 - BAR_BUTTON) / 2;
   return (
-    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: slop, bottom: slop }}>
-      <Reanimated.View style={[{ width: BAR_SLOT, height: BAR_BUTTON, alignItems: "center", justifyContent: "center" }, pressed]}>
+    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={label}>
+      <Reanimated.View style={[{ width: BAR_SLOT, height: BAR_SLOT, alignItems: "center", justifyContent: "center" }, pressed]}>
         <Icon size={19} color={c.ink} strokeWidth={2} />
       </Reanimated.View>
     </Pressable>
@@ -420,13 +419,16 @@ function BarIcon({ label, onPress, icon: Icon }: { label: string; onPress: () =>
 
 /**
  * The bar's right side, iOS 26's grouped bar buttons: one Liquid Glass capsule holding Chats (its count read out) and
- * Coach settings. New chat lives at the top of Chats.
+ * Coach settings. New chat lives at the top of Chats. The row is 44 px tall so the targets are; the 38 px glass sits
+ * centred behind them.
  */
 export function CoachBarActions({ chatCount }: { chatCount: number }) {
   const router = useRouter();
   return (
-    <View style={{ height: BAR_BUTTON, width: BAR_ACTIONS_WIDTH, borderRadius: BAR_BUTTON / 2, flexDirection: "row", alignItems: "center", gap: BAR_GAP }}>
-      <GlassMaterial />
+    <View style={{ height: BAR_SLOT, width: BAR_ACTIONS_WIDTH, flexDirection: "row", alignItems: "center", gap: BAR_GAP }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: (BAR_SLOT - BAR_BUTTON) / 2, height: BAR_BUTTON }}>
+        <GlassMaterial />
+      </View>
       <BarIcon label={chatCount ? `Chats (${chatCount})` : "Chats"} icon={History} onPress={() => router.push("/coach/chats" as Href)} />
       <BarIcon label="Coach settings" icon={Settings2} onPress={() => router.push("/coach/settings" as Href)} />
     </View>
@@ -460,6 +462,8 @@ export function ChatBar({ onBack, chatCount, providerLabel }: ChatBarProps) {
       />
       <View pointerEvents="box-none" style={{ paddingTop: insets.top }}>
         <HeaderRow
+          // 4 px of air, not 7, around the 44 px actions row: the bar stays 52 px tall.
+          style={{ paddingVertical: (BAR_ROW - BAR_SLOT) / 2 }}
           left={<BackButton onPress={onBack} />}
           center={
             <View style={{ alignItems: "center" }}>
