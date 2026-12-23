@@ -1,7 +1,8 @@
 // Coach settings `/coach/settings`, ported from Halo's coach/CoachSettings.tsx (Settings › Coach on the web), as an
 // iOS settings page: the provider, model and key (as ••••last4 only, with a red Remove key), the person's notes for
-// the coach, then Change provider and the two red actions (delete every chat, turn the coach off), each confirmed by
-// an alert. With the coach off: its feature header and Set up. The groups rise into place as the page opens.
+// the coach, then Change provider and the two red actions (delete every chat, turn the coach off); Remove key and both
+// actions ask first in an alert. With the coach off: its feature header and Set up. The groups rise into place as the
+// page opens.
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
@@ -25,11 +26,24 @@ import { toast } from "./ChatList";
 import { ProviderForm } from "./CoachSetup";
 import { ConfirmDialog } from "./ConfirmDialog";
 
+/** The three settings that ask first: what the dialog says and the toast once it's done. */
+const CONFIRMS = {
+  key: { title: "Remove your key?", description: "The coach stops until you add a key again. Your chats stay.", confirm: "Remove", done: "Key removed." },
+  chats: { title: "Delete every coach chat?", description: "All your saved chats are removed from this phone. This can’t be undone.", confirm: "Delete chats", done: "Every chat deleted." },
+  off: { title: "Turn the coach off?", description: "The coach stops until you set it up again. Your key and chats stay; delete them here first if you want them gone.", confirm: "Turn off", done: "Coach turned off." },
+} as const;
+
 function Settings({ setup }: { setup: CoachSetup }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
-  const [confirm, setConfirm] = React.useState<null | "chats" | "off">(null);
+  // Which dialog, kept after it closes so its words stay put while it fades out.
+  const [confirm, setConfirm] = React.useState<keyof typeof CONFIRMS>("off");
+  const [asking, setAsking] = React.useState(false);
+  const ask = (k: keyof typeof CONFIRMS) => {
+    setConfirm(k);
+    setAsking(true);
+  };
   const [notes, setNotes] = React.useState(setup.instructions ?? "");
   const act = async (p: () => Promise<void>, ok: string, done?: () => void) => {
     setPending(true);
@@ -59,7 +73,7 @@ function Settings({ setup }: { setup: CoachSetup }) {
           <InfoRow label="Provider" value={setup.provider ? (providerOf(setup.provider)?.label ?? providerLabel(setup.provider)) : "Not set"} />
           {setup.model ? <InfoRow label="Model" value={setup.model} /> : null}
           {setup.last4 ? <InfoRow label="API key" value={`••••${setup.last4}`} numeric /> : null}
-          {setup.last4 ? <ButtonRow label="Remove key" danger disabled={pending} onPress={() => void act(removeProvider, "Key removed.")} /> : null}
+          {setup.last4 ? <ButtonRow label="Remove key" danger disabled={pending} onPress={() => ask("key")} /> : null}
         </InsetGroup>
         <InsetGroup title="About you" footer="How you’d like the coach to talk and what it should know. It never changes the coach’s safety rules.">
           <RowBox>
@@ -81,8 +95,8 @@ function Settings({ setup }: { setup: CoachSetup }) {
         <MemoryGroup />
         <InsetGroup footer="Your key is stored encrypted on this phone and never shown again. It is sent only to your provider.">
           <ButtonRow label={setup.provider ? "Change provider" : "Add key"} onPress={() => setOpen(true)} disabled={pending} />
-          <ButtonRow label="Delete all chats" danger disabled={pending} onPress={() => setConfirm("chats")} />
-          <ButtonRow label="Turn off coach" danger disabled={pending} onPress={() => setConfirm("off")} />
+          <ButtonRow label="Delete all chats" danger disabled={pending} onPress={() => ask("chats")} />
+          <ButtonRow label="Turn off coach" danger disabled={pending} onPress={() => ask("off")} />
         </InsetGroup>
       </RiseEach>
       {/* A focused key or model field keeps "Test and save" (under the field's note) in view over the keyboard. */}
@@ -96,16 +110,17 @@ function Settings({ setup }: { setup: CoachSetup }) {
         />
       </BottomSheet>
       <ConfirmDialog
-        open={confirm !== null}
-        title={confirm === "chats" ? "Delete every coach chat?" : "Turn the coach off?"}
-        description={confirm === "chats" ? "All your saved chats are removed from this phone. This can’t be undone." : "The coach stops until you set it up again. Your key and chats stay; delete them here first if you want them gone."}
-        confirm={confirm === "chats" ? "Delete chats" : "Turn off"}
-        danger={confirm === "chats"}
+        open={asking}
+        title={CONFIRMS[confirm].title}
+        description={CONFIRMS[confirm].description}
+        confirm={CONFIRMS[confirm].confirm}
+        danger={confirm !== "off"}
         pending={pending}
-        onClose={() => setConfirm(null)}
-        onConfirm={() =>
-          void (confirm === "chats" ? act(deleteAllChats, "Every chat deleted.", () => setConfirm(null)) : act(() => setConsent(false), "Coach turned off.", () => setConfirm(null)))
-        }
+        onClose={() => setAsking(false)}
+        onConfirm={() => {
+          const run = { key: removeProvider, chats: deleteAllChats, off: () => setConsent(false) }[confirm];
+          void act(run, CONFIRMS[confirm].done, () => setAsking(false));
+        }}
       />
     </View>
   );
