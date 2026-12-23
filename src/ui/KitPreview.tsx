@@ -588,7 +588,7 @@ function Preview() {
           <View style={{ height: 12 }} />
           <LegendStrip>
             <Txt role="caption" color="foregroundSecondary">
-              Latest reading vs. the 30 days before it
+              Latest reading against the 30 days before it
             </Txt>
           </LegendStrip>
           <Alert title="Sync is behind" description="Last sync 3 hours ago. Open the Fitbit app to push new data." icon={Activity} />

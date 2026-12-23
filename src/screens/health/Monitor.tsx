@@ -58,7 +58,7 @@ function Count({ count, title }: { count: MonitorVM["count"] | undefined; title:
         <View
           accessible
           accessibilityRole="image"
-          accessibilityLabel={!count ? "Loading vitals" : v ? `${v.inRange} of ${v.total} metrics within range${chip ? `, ${chip.text}` : ""}` : `Metrics within range unavailable: ${reason!.long}`}
+          accessibilityLabel={!count ? "Loading vitals" : v ? `${v.inRange} of ${v.total} vitals within range${chip ? `, ${chip.text}` : ""}` : `Vitals within range unavailable: ${reason!.long}`}
         >
           <ActivityRings motionKey="monitor" size={HERO_RING} stroke={HERO_RING_STROKE} rings={[{ progress: v ? v.inRange / v.total : null, color, track: alpha(color, 0.18) }]} delay={120}>
             {!count ? (
@@ -145,7 +145,7 @@ function Measurements({ rows, open }: { rows: MonitorVM["measurements"] | undefi
       </Rows>
       {rows && (
         <View style={{ marginTop: 8 }}>
-          <Sentence size={13}>Latest reading vs. the 30 days before it</Sentence>
+          <Sentence size={13}>Latest reading against the 30 days before it</Sentence>
         </View>
       )}
     </SectionShell>
