@@ -1,4 +1,5 @@
 // The band's sync status from the app state, as every tab's top bar shows it (useSyncShell in status.ts).
+import { syncFailureText } from "@/google/status";
 import type { SyncShellStatus } from "@/ui/components/SyncStatus";
 
 /** Sync is "behind" after two hours without a successful import (the web's STALE_MS). */
@@ -15,6 +16,13 @@ type AppSync = {
 /** Why the last run failed: this session's error, else the one a background run stored. */
 export function syncFailure(app: Pick<AppSync, "error" | "sync">): string | null {
   return app.error ?? app.sync.lastError;
+}
+
+/** The sheet's failure line: hidden while a sync runs; Google's raw codes read in words, as on More. */
+export function syncFailureLine(app: Pick<AppSync, "source" | "status" | "error" | "sync">): string | null {
+  const failed = syncFailure(app);
+  if (!failed || app.status === "syncing") return null;
+  return app.source === "google" ? syncFailureText(failed) : failed;
 }
 
 /** Demo data never goes stale; a failed run reads as "Sync failed" until the next one. */
