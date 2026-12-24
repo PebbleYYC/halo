@@ -13,6 +13,7 @@ import { DEEP_LINK, formatTime, parseTime, recoveryBody } from "@/background/dec
 import * as IntentLauncher from "expo-intent-launcher";
 import { ignoresBatteryOptimizations } from "../../../modules/halo-glass";
 import { readLog, type RunLogEntry } from "@/background/log";
+import { runNoteWords } from "@/background/runNote";
 import { askNotificationPermission, notificationPermission, sendNow, type NotificationPermission } from "@/background/notify";
 import { BEDTIME_LEADS, DEFAULT_SETTINGS, readSettings, writeSettings, type BackgroundSettings } from "@/background/settings";
 import type { BedtimeReminder } from "@/background/smart";
@@ -60,7 +61,7 @@ function useNotificationSettings() {
 
 const RESULT_WORD: Record<RunLogEntry["result"], string> = { ok: "Synced", skipped: "Skipped", failed: "Failed" };
 
-/** One background run: when, how it ended and how long it took, its note under it. */
+/** One background run: when, how it ended and how long it took, its note under it (a failure's error as is). */
 function RunRow({ e, timeZone }: { e: RunLogEntry; timeZone: string }) {
   const c = useCalm();
   return (
@@ -75,7 +76,7 @@ function RunRow({ e, timeZone }: { e: RunLogEntry; timeZone: string }) {
       </View>
       {!!e.note && (
         <Txt size={13} lineHeight={18} style={{ color: c.sub, marginTop: 2 }}>
-          {e.note}
+          {e.result === "failed" ? e.note : runNoteWords(e.note)}
         </Txt>
       )}
     </View>
