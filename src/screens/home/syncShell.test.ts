@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { syncFailure, syncShellStatus } from "./syncShell";
+import { syncFailure, syncFailureLine, syncShellStatus } from "./syncShell";
 
 const NOW = 1_800_000_000_000;
 const app = (over: { lastSyncTs?: number | null; lastError?: string | null; error?: string | null; status?: string; source?: string | null } = {}) => ({
@@ -37,5 +37,17 @@ describe("sync failure reason", () => {
   });
   it("is null when nothing failed", () => {
     expect(syncFailure(app())).toBeNull();
+  });
+});
+
+describe("sync sheet failure line", () => {
+  it("reads a Google failure in words", () => {
+    expect(syncFailureLine(app({ source: "google", lastError: "[google] days: http_503 (HTTP 503)" }))).toBe("Google is having trouble, retrying");
+  });
+  it("keeps Health Connect text as is", () => {
+    expect(syncFailureLine(app({ lastError: "Health Connect timed out" }))).toBe("Health Connect timed out");
+  });
+  it("is hidden while a sync runs", () => {
+    expect(syncFailureLine(app({ source: "google", status: "syncing", lastError: "[google] days: http_503 (HTTP 503)" }))).toBeNull();
   });
 });

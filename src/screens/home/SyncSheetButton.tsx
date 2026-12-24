@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { useApp } from "@/state/app";
 import { BottomSheet, Button, SyncStatus, syncView, Txt } from "@/ui";
 import { useSyncShell } from "./status";
-import { syncFailure } from "./syncShell";
+import { syncFailureLine } from "./syncShell";
 
 export function SyncSheetButton({ hideText = false }: { hideText?: boolean }) {
   const app = useApp();
@@ -13,7 +13,7 @@ export function SyncSheetButton({ hideText = false }: { hideText?: boolean }) {
   const { status, now } = useSyncShell();
   const [open, setOpen] = React.useState(false);
   const view = syncView(status, now);
-  const failed = syncFailure(app);
+  const failed = syncFailureLine(app);
   return (
     <>
       <SyncStatus status={status} now={now} onPress={() => setOpen(true)} hideText={hideText} />
