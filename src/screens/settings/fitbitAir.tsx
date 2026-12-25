@@ -186,7 +186,7 @@ export function FitbitAirSection() {
             {recentCallers.length ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {recentCallers.map((n) => (
-                  <Pressable key={n} onPress={() => addCaller(n)} accessibilityRole="button" accessibilityLabel={`Add ${n}`} style={({ pressed }) => ({ minHeight: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: "center", backgroundColor: c.fill, opacity: pressed ? 0.6 : 1 })}>
+                  <Pressable key={n} onPress={() => addCaller(n)} accessibilityRole="button" accessibilityLabel={`Add ${n}`} style={({ pressed }) => ({ minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: "center", backgroundColor: c.fill, opacity: pressed ? 0.6 : 1 })}>
                     <Txt size={14} lineHeight={19} numberOfLines={1} style={{ color: c.ink }}>{`+ ${n}`}</Txt>
                   </Pressable>
                 ))}
