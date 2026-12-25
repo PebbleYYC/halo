@@ -1,6 +1,6 @@
 // Settings › Goals `/settings?s=goals` (a phone-only addition): Fitbit-style daily goals, each a row with its coloured
 // icon square and a switch and, while on, its numeric target in its unit under the name; the weekly Active Zone Minutes
-// target; and "Reset to Fitbit defaults". Saved as typed (src/state/goals.ts), so Home's rings and the Trends goal lines
+// target; and "Reset to Fitbit defaults", which asks first. Saved as typed (src/state/goals.ts), so Home's rings and the Trends goal lines
 // follow at once; an out-of-range number is shown in red and not saved. Settings › Goals shows the Weekly plan's targets
 // after these (./weeklyPlan.tsx). The groups rise into place as the page opens; a target fades in when its switch turns on.
 import * as React from "react";
@@ -17,6 +17,7 @@ import { RiseEach } from "@/ui/motion/Rise";
 import { STAT_ICON } from "../home/view";
 import { CalmInput, CalmSwitch, useCalm, type CalmTint } from "./calmKit";
 import { ButtonRow, InsetGroup, ROW_ICON, RowIcon } from "./list";
+import { ConfirmDialog } from "./parts";
 import { toast } from "./toast";
 
 const HINT: Partial<Record<TargetKey, string>> = {
@@ -148,6 +149,7 @@ export function GoalsSection() {
   // A field shows what is being typed until it loses focus; then the stored target.
   const [drafts, setDrafts] = React.useState<Partial<Record<TargetKey, string>>>({});
   const [errors, setErrors] = React.useState<Partial<Record<TargetKey, string>>>({});
+  const [confirmReset, setConfirmReset] = React.useState(false);
   // Distance and water in km or miles, ml or fl oz (Settings › Units); stored in km and ml.
   const { units } = useUnits();
 
@@ -194,20 +196,34 @@ export function GoalsSection() {
   const waterDefault = units.fluid === "floz" ? `about ${targetText("water", DEFAULT_GOALS.targets.water, units)} fl oz` : "2,000 ml";
 
   return (
-    <RiseEach>
-      <InsetGroup
-        title="Daily goals"
-        inset="icon"
-        footer={`Each goal is a ring on Today that fills through the day. Fitbit’s defaults: 10,000 steps, ${distanceDefault}, 10 floors, 22 Active Zone Minutes, 30 active minutes and ${waterDefault} of water.`}
-      >
-        {GOAL_KEYS.map((k) => field(k))}
-      </InsetGroup>
-      <InsetGroup title="Weekly goal" footer="Active Zone Minutes add up over the week, Monday to Sunday. The switch is the daily goal’s.">
-        {field("azm", "azmWeek")}
-      </InsetGroup>
-      <InsetGroup>
-        <ButtonRow label="Reset to Fitbit defaults" center onPress={() => void doReset()} disabled={isDefaultGoals(goals)} />
-      </InsetGroup>
-    </RiseEach>
+    <>
+      <RiseEach>
+        <InsetGroup
+          title="Daily goals"
+          inset="icon"
+          footer={`Each goal is a ring on Today that fills through the day. Fitbit’s defaults: 10,000 steps, ${distanceDefault}, 10 floors, 22 Active Zone Minutes, 30 active minutes and ${waterDefault} of water.`}
+        >
+          {GOAL_KEYS.map((k) => field(k))}
+        </InsetGroup>
+        <InsetGroup title="Weekly goal" footer="Active Zone Minutes add up over the week, Monday to Sunday. The switch is the daily goal’s.">
+          {field("azm", "azmWeek")}
+        </InsetGroup>
+        <InsetGroup>
+          <ButtonRow label="Reset to Fitbit defaults" center onPress={() => setConfirmReset(true)} disabled={isDefaultGoals(goals)} />
+        </InsetGroup>
+      </RiseEach>
+      <ConfirmDialog
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        title="Reset all goals?"
+        description="Every target and switch goes back to Fitbit’s defaults. Today’s rings follow."
+        confirm="Reset"
+        danger
+        onConfirm={async () => {
+          await doReset();
+          setConfirmReset(false);
+        }}
+      />
+    </>
   );
 }
