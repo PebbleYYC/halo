@@ -30,7 +30,8 @@ const METRICS: { key: ImpactMetricKey; label: string; word: string }[] = [
   { key: "sleep", label: "Sleep", word: "sleep performance" },
 ];
 const WORD: Record<ImpactMetricKey, string> = { recovery: "Recovery", hrv: "HRV", sleep: "sleep performance" };
-const TITLE: Record<ImpactMetricKey, string> = { recovery: "Recovery", hrv: "HRV", sleep: "Sleep" };
+/** The heading's word, mid-sentence: "What moves your sleep". */
+const HEADING: Record<ImpactMetricKey, string> = { recovery: "Recovery", hrv: "HRV", sleep: "sleep" };
 const FOOTER = "Averages, not proof of cause.";
 /** Under the legend: bars stay grey until the 90% interval clears zero. */
 const GREY_NOTE = "Grey: not clear yet.";
@@ -61,7 +62,7 @@ export default function InsightsScreen() {
         // Top-aligned and full width, as the web's hero column on a phone.
         <View style={{ alignSelf: "stretch", gap: 16 }}>
           <View style={{ gap: 6 }}>
-            <Title size={22} header>{`What moves your ${TITLE[metric]}`}</Title>
+            <Title size={22} header>{`What moves your ${HEADING[metric]}`}</Title>
             <Sentence>{`Your ${WORD[metric]} the next day, over the last 90 days.`}</Sentence>
           </View>
           {/* Recovery / HRV / Sleep, kept in `?m=` (spec §7.12). */}
