@@ -45,7 +45,7 @@ const PLAN_TINT: Record<PlanKey, CalmTint> = {
 /** A status word's ink. */
 const statusInk = (c: CalmPalette, it: Pick<PlanRow, "status">) => {
   const st = PLAN_STATUS[it.status];
-  return st.tint ? c.tintInk[st.tint] : st.faint ? c.faint : c.sub;
+  return st.tint ? c.tintInk[st.tint] : c.sub;
 };
 
 const titleOf = (vm: { isCurrentWeek: boolean; monday: string }) => (vm.isCurrentWeek ? "This week" : `Week of ${formatDay(vm.monday, DAY.monthDay)}`);

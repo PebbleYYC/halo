@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ageText, planCaption, planTargetText, planValueText } from "./weeklyPlanView";
+import { ageText, PLAN_STATUS, planCaption, planTargetText, planValueText } from "./weeklyPlanView";
 
 const S = " ";
 const none = { current: 0, longest: 0 };
 
 describe("Weekly Plan card text", () => {
+  it("no data reads in the secondary grey, like on pace (#308)", () => {
+    expect(PLAN_STATUS.no_data).toEqual({ word: "No data", tint: null });
+    expect(PLAN_STATUS.on_pace.tint).toBeNull();
+  });
+
   it("value and target in each target's words", () => {
     expect(planValueText({ value: 7500.4, format: "grouped" })).toBe("7,500");
     expect(planValueText({ value: null, format: "int" })).toBe("--");
