@@ -109,7 +109,7 @@ function RemoveDot({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-/** A move button: the blue arrow, faint where the metric can't move further. */
+/** A 44 px move button: the blue arrow, faint where the metric can't move further. */
 function MoveButton({ up, label, disabled, onPress }: { up: boolean; label: string; disabled: boolean; onPress: () => void }) {
   const c = useCalm();
   const Icon = up ? ArrowUp : ArrowDown;
@@ -120,8 +120,7 @@ function MoveButton({ up, label, disabled, onPress }: { up: boolean; label: stri
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      hitSlop={2}
-      style={({ pressed }) => ({ width: 40, height: 44, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.25 : pressed ? 0.45 : 1 })}
+      style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.25 : pressed ? 0.45 : 1 })}
     >
       <Icon size={20} color={c.teal} strokeWidth={2.2} />
     </Pressable>
@@ -232,7 +231,7 @@ export function EditDashboard({ keys, defaults, empty = [] }: EditDashboardProps
                     <Txt size={16} lineHeight={21} style={{ flex: 1, minWidth: 0, color: c.ink }}>
                       {label}
                     </Txt>
-                    <View style={{ flexDirection: "row" }}>
+                    <View style={{ flexDirection: "row", gap: 8 }}>
                       <MoveButton up label={`Move ${label} up`} disabled={i === 0} onPress={() => setShown(moved(shown, i, -1))} />
                       <MoveButton up={false} label={`Move ${label} down`} disabled={i === shown.length - 1} onPress={() => setShown(moved(shown, i, 1))} />
                     </View>
