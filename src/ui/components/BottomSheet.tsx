@@ -434,7 +434,15 @@ export function BottomSheet({ open, onClose, title, description, children, foote
     if (open) {
       presented.current = true;
       ref.current?.present();
-    } else if (presented.current) ref.current?.dismiss();
+    } else if (presented.current) {
+      ref.current?.dismiss();
+      // A close interrupted part-way (a busy moment as the app redraws after a save) can leave the sheet up with
+      // nothing behind it: if it hasn't gone once the close should be over, close it again.
+      const t = setTimeout(() => {
+        if (!latest.current.open && presented.current) ref.current?.dismiss();
+      }, 700);
+      return () => clearTimeout(t);
+    }
   }, [open]);
 
   // TalkBack stays in the sheet: the app under it is hidden from accessibility services while it is open.

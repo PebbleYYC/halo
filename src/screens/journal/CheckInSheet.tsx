@@ -290,11 +290,14 @@ export function CheckInSheetHost() {
     } finally {
       setSaving(false);
       if (sent > 0) {
-        bumpJournal();
-        // This day checked in: its reminder goes.
-        void replanCheckIn();
-        // Journal impact, Insights and Monitor context read the journal: rescore in the background.
-        void app.refresh();
+        // After the sheet has gone (its close takes about 300 ms): the redraw these start doesn't land mid-close.
+        setTimeout(() => {
+          bumpJournal();
+          // This day checked in: its reminder goes.
+          void replanCheckIn();
+          // Journal impact, Insights and Monitor context read the journal: rescore in the background.
+          void app.refresh();
+        }, 350);
       }
     }
   };
