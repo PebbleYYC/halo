@@ -61,8 +61,8 @@ export default function InsightsScreen() {
         // Top-aligned and full width, as the web's hero column on a phone.
         <View style={{ alignSelf: "stretch", gap: 16 }}>
           <View style={{ gap: 6 }}>
-            <Title size={22} header>{`${TITLE[metric]} impact analysis`}</Title>
-            <Sentence>{`Next-day ${WORD[metric]}, last 90 days.`}</Sentence>
+            <Title size={22} header>{`What moves your ${TITLE[metric]}`}</Title>
+            <Sentence>{`Your ${WORD[metric]} the next day, over the last 90 days.`}</Sentence>
           </View>
           {/* Recovery / HRV / Sleep, kept in `?m=` (spec §7.12). */}
           <CalmSegmented value={metric} onChange={setMetric} on="ground" items={METRICS.map((m) => ({ value: m.key, label: m.label }))} accessibilityLabel="Outcome" />
@@ -97,7 +97,7 @@ function ImpactList({ vm }: { vm: JournalInsightsVM }) {
   const item = current ?? last;
   const sd = vm.unit === "SD";
   const fx = (v: number, signed = true) => (sd ? `${formatValue(signed ? "signed1" : "decimal1", v)} SD` : `${formatValue(signed ? "signedInt" : "int", v)}%`);
-  const avg = (v: number | null) => (v === null ? "--" : sd ? `${formatValue("signed1", v)} SD` : `${formatValue("int", v)}%`);
+  const avg = (v: number | null) => (v === null ? "–" : sd ? `${formatValue("signed1", v)} SD` : `${formatValue("int", v)}%`);
   const tone = item?.effect === "positive" ? c.tintInk.mint : item?.effect === "negative" ? c.tintInk.sand : c.ink;
   const word = METRICS.find((m) => m.key === vm.metric)!.word;
 
@@ -129,9 +129,9 @@ function ImpactList({ vm }: { vm: JournalInsightsVM }) {
             <View style={{ borderRadius: 14, backgroundColor: c.sheetFill, paddingHorizontal: 16 }}>
               {(
                 [
-                  ["Days with", String(item.yes ?? "--")],
-                  ["Days without", String(item.no ?? "--")],
-                  ["90% confidence", item.ci ? `${fx(item.ci[0], false)} to ${fx(item.ci[1], false)}` : "--"],
+                  ["Days with", String(item.yes ?? "–")],
+                  ["Days without", String(item.no ?? "–")],
+                  ["Likely range", item.ci ? `${fx(item.ci[0], false)} to ${fx(item.ci[1], false)}` : "–"],
                   ["Average with", avg(item.avgWith)],
                   ["Average without", avg(item.avgWithout)],
                 ] as const
@@ -167,7 +167,7 @@ function Unlock({ needsMore, word }: { needsMore: JournalInsightsVM["needsMore"]
         <Title header size={22}>
           Not enough days yet
         </Title>
-        <Sentence>{`Needs 5 Yes and 5 No days.`}</Sentence>
+        <Sentence>Each needs 5 days with it and 5 without.</Sentence>
       </View>
       <View style={{ gap: 10 }}>
         {needsMore.map((n) => {
@@ -207,7 +207,7 @@ function AmountSection({ metric, version }: { metric: ImpactMetricKey; version: 
   const f = outcomeFormat(metric);
   return (
     <View style={{ gap: 12 }}>
-      <SectionHead title="By amount" line={`Next-day ${WORD[metric]} by how much.`} />
+      <SectionHead title="By amount" line={`Your next-day ${WORD[metric]}, by how much you had.`} />
       <Surface padding={16} gap={0}>
         {rows.map((r, i) => {
           const arms = [r.none, r.light, r.heavy];
@@ -249,7 +249,7 @@ function MedTimingSection({ metric, version }: { metric: ImpactMetricKey; versio
   const scheduled = (tags: string[]) => meds.find((x) => tags.includes(medicineTag(x.name)))?.times.filter((t) => t >= "15:00").pop() ?? null;
   return (
     <View style={{ gap: 12 }}>
-      <SectionHead title="When you take it" line={`Evening dose time against next-day ${WORD[metric]}.`} />
+      <SectionHead title="When you take it" line={`Your next-day ${WORD[metric]}, by when you took your evening dose.`} />
       <Surface padding={16} gap={0}>
         {rows.map((r, i) => {
           const names = [r.label, ...r.with];
