@@ -238,7 +238,7 @@ function ActivityRow({ vm }: Pick<SlotProps, "vm">) {
     <Txt size={13} lineHeight={18} style={{ color: c.sub }}>
       <NumSpan>{value}</NumSpan>
       {`${NBSP}${unit}`}
-      <Txt size={13} lineHeight={19} style={{ color: c.faint }}>
+      <Txt size={13} lineHeight={18} style={{ color: c.sub }}>
         {" · avg "}
       </Txt>
       <NumSpan size={13} color={c.sub}>

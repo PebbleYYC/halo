@@ -5,13 +5,13 @@ import { formatValue, MISSING, NBSP } from "@/lib/format";
 import type { PlanRow } from "@/queries/weeklyPlan";
 import type { CalmTint } from "@/ui/calm";
 
-/** Each status's word and its Calm ink: done mint, behind sand, missed rose; on pace the secondary grey, no data the faint. */
-export const PLAN_STATUS: Record<PlanStatus, { word: string; tint: CalmTint | null; faint?: boolean }> = {
+/** Each status's word and its Calm ink: done mint, behind sand, missed rose; on pace and no data the secondary grey. */
+export const PLAN_STATUS: Record<PlanStatus, { word: string; tint: CalmTint | null }> = {
   done: { word: "Done", tint: "mint" },
   on_pace: { word: "On pace", tint: null },
   behind: { word: "Behind", tint: "sand" },
   missed: { word: "Missed", tint: "rose" },
-  no_data: { word: "No data", tint: null, faint: true },
+  no_data: { word: "No data", tint: null },
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${formatValue("grouped", n)}${NBSP}${n === 1 ? one : many}`;
