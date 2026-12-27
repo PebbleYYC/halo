@@ -113,6 +113,12 @@ describe("sleep", () => {
     expect(mine[0]).toEqual({ sessionId: a.id, startTs: ts("2026-09-30T18:00:00Z"), endTs: ts("2026-09-30T18:10:00Z"), stage: "awake" });
   });
 
+  it("a staged night Google hasn't marked processed yet still counts as processed", () => {
+    const raw = structuredClone(points("sleep")).filter((p) => JSON.stringify(p).includes("sleep-a"));
+    (raw[0] as { sleep: { metadata: { processed: boolean } } }).sleep.metadata.processed = false;
+    expect(mapSleep(raw, TZ).sessions[0]).toMatchObject({ processed: true, stagesStatus: "SUCCEEDED" });
+  });
+
   it("when two sessions overlap, the one flagged mainSleep wins even if shorter", () => {
     expect(byId("sleep-b")).toMatchObject({ day: "2026-10-02", isMain: true });
     expect(byId("sleep-c")).toMatchObject({ day: "2026-10-02", isMain: false, processed: false, stagesStatus: null });
