@@ -28,6 +28,8 @@ const PressableView = Animated.createAnimatedComponent(Pressable);
 /** The capsule's height, and the thumb's inset from its edge. */
 const SEG_H = 36;
 const SEG_PAD = 3;
+/** Extra tap height above and below the capsule, so each segment's target is 44 px tall (DESIGN.md) at the same look. */
+const SEG_SLOP = (44 - SEG_H) / 2;
 /** The thumb's glide (a touch of overshoot) and the stretch settling with a small wobble, as the tab bar's drop. */
 const GLIDE = { damping: 19, stiffness: 230, mass: 0.8 } as const;
 const WOBBLE = { damping: 7, stiffness: 240, mass: 0.6 } as const;
@@ -66,11 +68,13 @@ export function GlassSegmented<V extends string>({ value, onChange, items, acces
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { scaleX: stretch.value }, { scaleY: 1 - (stretch.value - 1) * 0.3 }] }));
   const onLayout = React.useCallback((e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width * 100) / 100), []);
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} onLayout={onLayout} style={[{ height: SEG_H, borderRadius: SEG_H / 2 }, style]}>
-      {/* The track: a grey glass capsule (the system fill's tone), so the white thumb reads clearly on it. */}
-      <LiquidGlass pointerEvents="none" style={StyleSheet.absoluteFill} cornerRadius={SEG_H / 2} tint={dark ? c.chip : "#e5e5ea"} frost={0.92} shadow={dark ? "0 4px 16px rgba(0,0,0,0.4)" : "0 4px 14px rgba(0,0,0,0.05)"} />
+    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} onLayout={onLayout} style={[{ height: SEG_H + SEG_SLOP * 2, marginVertical: -SEG_SLOP }, style]}>
+      {/* The track: a grey glass capsule (the system fill's tone), so the white thumb reads clearly on it. The control's
+          box is 44 px tall for the taps; the capsule keeps its 36 px in the middle and the negative margin keeps the
+          layout as it was. */}
+      <LiquidGlass pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: SEG_SLOP, height: SEG_H }} cornerRadius={SEG_H / 2} tint={dark ? c.chip : "#e5e5ea"} frost={0.92} shadow={dark ? "0 4px 16px rgba(0,0,0,0.4)" : "0 4px 14px rgba(0,0,0,0.05)"} />
       {slotW > 0 && (
-        <Animated.View pointerEvents="none" style={[{ position: "absolute", left: SEG_PAD, top: SEG_PAD, width: slotW, height: SEG_H - SEG_PAD * 2 }, thumb]}>
+        <Animated.View pointerEvents="none" style={[{ position: "absolute", left: SEG_PAD, top: SEG_SLOP + SEG_PAD, width: slotW, height: SEG_H - SEG_PAD * 2 }, thumb]}>
           <LiquidGlass
             backdrop={false}
             style={StyleSheet.absoluteFill}
