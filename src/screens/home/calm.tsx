@@ -15,7 +15,7 @@ import Svg, { Line } from "react-native-svg";
 import { useRouter, type Href } from "expo-router";
 import { ChevronDown, HeartPulse, Moon, Target } from "@/ui/icons";
 import { BAND_WORD, recoveryBand } from "@/lib/bands";
-import { DAY, dayLabel, formatDay, formatValue, MISSING } from "@/lib/format";
+import { DAY, dayLabel, formatDay, formatValue, hmm, MISSING } from "@/lib/format";
 import { reasonCopy } from "@/lib/reasons";
 import { mix } from "@/lib/utils";
 import { getTrends, type HomeVM, type KeyStat } from "@/queries";
@@ -37,7 +37,7 @@ import { useTheme } from "@/ui/ThemeProvider";
 import { chartHref } from "@/screens/chart/href";
 import { HeroHead, HomeCard } from "./controls";
 import { Grow } from "./miniCharts";
-import { hoursSpoken, hoursText, NEED_LINE, needStatus } from "./sleepHours";
+import { hoursParts, hoursSpoken, hoursText, NEED_LINE, needStatus } from "./sleepHours";
 import { ACTIVITY_TAB, HEALTH_TAB, SLEEP_TAB } from "./tabs";
 
 type Go = { at: (p: string) => string; go: (h: string) => void };
@@ -46,13 +46,6 @@ const PressableView = Animated.createAnimatedComponent(Pressable);
 
 /** How far the page scrolls before the inline title has fully replaced the large one. */
 export const TITLE_FOLD = 64;
-
-/** "6h 11m", or null. */
-const hm = (min: number | null | undefined) => {
-  if (min == null || !Number.isFinite(min)) return null;
-  const m = Math.round(min);
-  return { h: Math.floor(m / 60), m: m % 60 };
-};
 
 // The bar
 
@@ -310,8 +303,8 @@ function SleepWeek({ week, goalMin }: { week: { day: string; value: number | nul
             <Line x1="0" y1="1" x2="100%" y2="1" stroke={mix(ink, c.card, 0.6)} strokeWidth={1.5} strokeDasharray={[4, 3]} strokeLinecap="round" />
           </Svg>
         </View>
-        <Txt size={11} lineHeight={14} weight={600} style={[font.numeric(600), { position: "absolute", right: 0, width: AXIS_W - 4, top: goalY - 7, color: ink, textAlign: "right" }]}>
-          {`${Math.round(goalMin / 60)}h`}
+        <Txt size={11} lineHeight={14} weight={600} style={[font.numeric(600), { position: "absolute", right: 0, top: goalY - 7, color: ink }]}>
+          {hmm(goalMin)}
         </Txt>
         <Grow mode="rise" height={H} style={{ position: "absolute", left: 0, right: AXIS_W, top: 0 }}>
           <View style={{ height: H, flexDirection: "row", alignItems: "flex-end" }}>
@@ -355,26 +348,22 @@ export function SleepWeekCard({ day, goalMin }: { day: string; goalMin: number }
   const need = needStatus(asleep, goalMin);
   const short = need === "short";
   const subtitle = NEED_LINE[need];
-  const t = hm(asleep);
+  const t = hoursParts(asleep);
   return (
     <HomeCard icon={Moon} iconTint="lavender" title="This week" onPress={openHours} accessibilityLabel={`This week. This night: ${hoursSpoken(asleep)}. ${subtitle}. Opens your hours of sleep`} gap={12}>
       <View style={{ gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
           {t ? (
-            <>
-              <Txt size={32} lineHeight={38} style={[font.numberAt(32), { color: c.ink }]}>
-                {String(t.h)}
-              </Txt>
-              <Txt size={16} lineHeight={20} weight={600} style={{ color: c.sub }}>
-                h
-              </Txt>
-              <Txt size={32} lineHeight={38} style={[font.numberAt(32), { color: c.ink, marginLeft: 4 }]}>
-                {String(t.m)}
-              </Txt>
-              <Txt size={16} lineHeight={20} weight={600} style={{ color: c.sub }}>
-                min
-              </Txt>
-            </>
+            t.map((p, i) => (
+              <React.Fragment key={p.unit}>
+                <Txt size={32} lineHeight={38} style={[font.numberAt(32), { color: c.ink }, i > 0 && { marginLeft: 4 }]}>
+                  {String(p.n)}
+                </Txt>
+                <Txt size={16} lineHeight={20} weight={600} style={{ color: c.sub }}>
+                  {p.unit}
+                </Txt>
+              </React.Fragment>
+            ))
           ) : (
             <Txt size={32} lineHeight={38} style={[font.numberAt(32), { color: c.faint }]}>
               {MISSING}

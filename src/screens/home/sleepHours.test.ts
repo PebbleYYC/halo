@@ -1,6 +1,6 @@
 // The Today hero's night: no zero parts, written or spoken.
 import { describe, expect, it } from "vitest";
-import { hoursSpoken, hoursText, needStatus } from "./sleepHours";
+import { hoursParts, hoursSpoken, hoursText, needStatus } from "./sleepHours";
 
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
 
@@ -30,5 +30,15 @@ describe("needStatus", () => {
     expect(needStatus(450, 480)).toBe("close");
     expect(needStatus(449, 480)).toBe("short");
     expect(needStatus(null, 480)).toBe("none");
+  });
+});
+
+describe("hoursParts", () => {
+  it("drops a zero part", () => {
+    expect(hoursParts(420)).toEqual([{ n: 7, unit: "h" }]);
+    expect(hoursParts(45)).toEqual([{ n: 45, unit: "min" }]);
+    expect(hoursParts(388)).toEqual([{ n: 6, unit: "h" }, { n: 28, unit: "min" }]);
+    expect(hoursParts(0)).toEqual([{ n: 0, unit: "min" }]);
+    expect(hoursParts(null)).toBeNull();
   });
 });
