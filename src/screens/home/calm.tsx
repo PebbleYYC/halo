@@ -37,7 +37,7 @@ import { useTheme } from "@/ui/ThemeProvider";
 import { chartHref } from "@/screens/chart/href";
 import { HeroHead, HomeCard } from "./controls";
 import { Grow } from "./miniCharts";
-import { hoursSpoken, hoursText } from "./sleepHours";
+import { hoursSpoken, hoursText, NEED_LINE, needStatus } from "./sleepHours";
 import { ACTIVITY_TAB, HEALTH_TAB, SLEEP_TAB } from "./tabs";
 
 type Go = { at: (p: string) => string; go: (h: string) => void };
@@ -352,8 +352,9 @@ export function SleepWeekCard({ day, goalMin }: { day: string; goalMin: number }
   const end = pts.findIndex((p) => p.day === day);
   const nights = (end >= 0 ? pts.slice(Math.max(0, end - 6), end + 1) : pts.slice(-7)).slice(-7);
   const asleep = end >= 0 ? (pts[end].value ?? null) : null;
-  const short = asleep !== null && asleep < goalMin - 30;
-  const subtitle = asleep === null ? "No sleep recorded for this night" : short ? "Short of your sleep need" : "You met your sleep need";
+  const need = needStatus(asleep, goalMin);
+  const short = need === "short";
+  const subtitle = NEED_LINE[need];
   const t = hm(asleep);
   return (
     <HomeCard icon={Moon} iconTint="lavender" title="This week" onPress={openHours} accessibilityLabel={`This week. This night: ${hoursSpoken(asleep)}. ${subtitle}. Opens your hours of sleep`} gap={12}>
