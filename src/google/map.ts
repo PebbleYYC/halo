@@ -254,7 +254,9 @@ export function mapSleep(points: unknown[], tz: string): { sessions: Session[]; 
         startTs: start,
         endTs: end,
         isMain: false,
-        processed: at(o, "metadata.processed") === true,
+        // Google can leave a night unmarked as processed into the afternoon though its stages are done: a staged night
+        // is scored (a later sync brings any change).
+        processed: at(o, "metadata.processed") === true || stagesStatus === "SUCCEEDED",
         stagesStatus,
         asleepMin: int(at(o, "summary.minutesAsleep")),
         awakeMin: int(at(o, "summary.minutesAwake")),
