@@ -9,3 +9,17 @@ export const hoursText = (min: number | null | undefined) => (known(min) ? minut
 
 /** "7 hours", "45 minutes", "6 hours 28 minutes", for a screen reader. */
 export const hoursSpoken = (min: number | null | undefined) => (known(min) ? durationWords(min) : "no sleep recorded");
+
+/** How a night sits against the sleep need: met at or above it, close within 30 min of it, else short. */
+export type NeedStatus = "none" | "met" | "close" | "short";
+
+export const needStatus = (asleep: number | null | undefined, goalMin: number): NeedStatus =>
+  !known(asleep) ? "none" : asleep >= goalMin ? "met" : asleep >= goalMin - 30 ? "close" : "short";
+
+/** The This week card's line under the night's hours. */
+export const NEED_LINE: Record<NeedStatus, string> = {
+  none: "No sleep recorded for this night",
+  met: "You met your sleep need",
+  close: "Close to your sleep need",
+  short: "Short of your sleep need",
+};
