@@ -9,6 +9,11 @@ describe("short durations", () => {
     expect(plain(durationShort(120))).toBe("2 h");
     expect(plain(durationShort(45))).toBe("45 min");
   });
+
+  it("writes a period's total in words, not as a clock time (Activities summary)", () => {
+    expect(plain(durationShort(754.4))).toBe("12 h 34 min");
+    expect(plain(durationWords(754.4))).toBe("12 hours 34 minutes");
+  });
 });
 
 describe("spoken durations", () => {

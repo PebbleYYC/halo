@@ -7,7 +7,7 @@
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { dayLabel, formatValue, hmm } from "@/lib/format";
+import { dayLabel, durationShort, durationWords, formatValue } from "@/lib/format";
 import { ACTIVITY_PAGE_DAYS, getActivities, type ActivitiesVM, type ActivityKind, type DetectedItem } from "@/queries";
 import { useApp, useQuery } from "@/state/app";
 import { ActivityCard, Card, EmptyState, TimelineSkeleton, Txt } from "@/ui";
@@ -111,9 +111,9 @@ function SportFilter({ kinds, kind, onChange }: { kinds: ActivityKind[]; kind: A
 }
 
 /** One big coloured number over its caps label, a third of the summary's width. */
-function Stat({ value, label, color }: { value: string; label: string; color: string }) {
+function Stat({ value, label, color, spoken }: { value: string; label: string; color: string; spoken?: string }) {
   return (
-    <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, minWidth: 0, gap: 2 }}>
+    <View accessible accessibilityLabel={`${label}: ${spoken ?? value}`} style={{ flex: 1, minWidth: 0, gap: 2 }}>
       <Txt size={28} lineHeight={32} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} style={[font.numberAt(28, 700), { color }]}>
         {value}
       </Txt>
@@ -138,7 +138,7 @@ function Summary({ items, days }: { items: Group["items"]; days: number }) {
       </View>
       <View style={{ flexDirection: "row", gap: 12 }}>
         <Stat value={String(items.length)} label={items.length === 1 ? "Activity" : "Activities"} color={c.system.blue} />
-        <Stat value={hmm(minutes)} label="Time" color={c.tintInk.sand} />
+        <Stat value={durationShort(minutes)} spoken={durationWords(minutes)} label="Time" color={c.tintInk.sand} />
         <Stat value={formatValue("decimal1", avg)} label="Avg strain" color={avg === null ? c.faint : c.tintInk.peach} />
       </View>
     </View>
