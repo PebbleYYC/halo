@@ -15,6 +15,7 @@ import { haptic } from "@/ui/motion/haptics";
 import { CalmInput } from "@/screens/settings/calmKit";
 import { deleteActivityMessage, sourceVersionLabel } from "@/screens/home/sourceCopy";
 import { useNow } from "@/screens/home/status";
+import { draftUnchanged } from "./editActivityDraft";
 
 const STEP_S = 5 * 60;
 const MIN_LEN_S = 5 * 60;
@@ -98,6 +99,11 @@ export function EditActivitySheet({ vm, open, onClose, onDeleted }: { vm: Activi
 
   const save = async () => {
     if (!ctx || busy) return;
+    // Nothing changed: close without storing an edit, so the workout keeps following its source.
+    if (draftUnchanged(vm.edit, { type, name, startTs: start, lengthS: length })) {
+      onClose();
+      return;
+    }
     setBusy(true);
     try {
       const day = localDay(start, tz);
