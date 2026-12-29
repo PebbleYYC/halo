@@ -101,7 +101,7 @@ export function EditActivitySheet({ vm, open, onClose, onDeleted }: { vm: Activi
     setBusy(true);
     try {
       const day = localDay(start, tz);
-      await ctx.store.setExerciseEdit({ id: vm.id, type, name: name.trim() || null, startTs: start, endTs: start + length, day, deleted: false });
+      await ctx.store.setExerciseEdit({ id: vm.id, type, name: name.trim(), startTs: start, endTs: start + length, day, deleted: false });
       await rescore(day);
       onClose();
     } finally {

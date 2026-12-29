@@ -6,7 +6,7 @@ export type ExerciseEdit = {
   id: string;
   /** Health Connect exercise type name ("WEIGHTLIFTING"); null keeps the imported one. */
   type: string | null;
-  /** The workout's name ("Weights"); null keeps the imported one. */
+  /** The workout's name ("Weights"); null keeps the imported one, "" clears it (the type's name shows). */
   name: string | null;
   startTs: number | null;
   endTs: number | null;
@@ -26,7 +26,7 @@ export function applyExerciseEdits(rows: Exercise[], edits: ExerciseEdit[]): Exe
       continue;
     }
     if (e.deleted) continue;
-    out.push({ ...r, type: e.type ?? r.type, name: e.name ?? r.name, startTs: e.startTs ?? r.startTs, endTs: e.endTs ?? r.endTs, day: e.day ?? r.day, edited: true });
+    out.push({ ...r, type: e.type ?? r.type, name: e.name === null ? r.name : e.name || null, startTs: e.startTs ?? r.startTs, endTs: e.endTs ?? r.endTs, day: e.day ?? r.day, edited: true });
   }
   return out.sort((a, b) => a.startTs - b.startTs || a.id.localeCompare(b.id));
 }
