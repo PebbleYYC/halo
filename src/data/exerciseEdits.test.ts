@@ -20,4 +20,11 @@ describe("exercise edits", () => {
     await store.clearExerciseEdit("a");
     expect((await store.allExercises())[0]).toMatchObject({ id: "a", type: "OTHER_WORKOUT", startTs: 1000 });
   });
+
+  it("a cleared name drops the imported one, so the type's name shows", async () => {
+    const store = new MemoryStore();
+    await store.upsertExercises([ex("a", 1000, { type: "WEIGHTLIFTING", name: "Weights" })]);
+    await store.setExerciseEdit({ id: "a", type: "RUNNING", name: "", startTs: 1000, endTs: 4600, day: "2026-11-04", deleted: false });
+    expect((await store.allExercises())[0]).toMatchObject({ type: "RUNNING", name: null });
+  });
 });
