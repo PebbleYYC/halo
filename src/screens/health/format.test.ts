@@ -1,7 +1,7 @@
 // The Halo Age screen's pure sums: the age scale's span around two ages, and the week-on-week change's reading from
 // the weekly history.
 import { describe, expect, it } from "vitest";
-import { ageSpan, bodyMapContext, monitorTitles, stressCardLabel, stressEmpty, stressVsLine, weekBefore, weeklyText } from "./format";
+import { ageSpan, bodyMapContext, monitorTitles, stressCardLabel, stressChartEmpty, stressEmpty, stressVsLine, weekBefore, weeklyText } from "./format";
 
 describe("ageSpan", () => {
   it("spans whole fives with a few years of air around both ages", () => {
@@ -54,11 +54,13 @@ describe("weekBefore", () => {
 describe("past-day copy on Stress and Health Monitor", () => {
   it("keeps today's words on today", () => {
     expect(stressEmpty(true)).toBe("No still minutes to score yet today.");
+    expect(stressChartEmpty(true)).toBe("No still minutes to score yet today. Stress is measured only while you are not moving.");
     expect(monitorTitles("2026-11-30", true)).toEqual({ vitals: "Last night’s vitals", readings: "Last night’s readings" });
   });
 
   it("drops 'today' and names the night by date on a past day", () => {
     expect(stressEmpty(false)).toBe("No still minutes scored on this day.");
+    expect(stressChartEmpty(false)).toBe("No still minutes scored on this day. Stress is measured only while you are not moving.");
     expect(monitorTitles("2026-11-30", false)).toEqual({ vitals: "Vitals, Nov 29–30", readings: "Readings, Nov 29–30" });
     expect(monitorTitles("2026-12-01", false).vitals).toBe("Vitals, Nov 30 – Dec 1");
   });
