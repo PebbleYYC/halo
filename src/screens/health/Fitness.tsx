@@ -114,7 +114,7 @@ function Categories({ current }: { current?: string }) {
     <View importantForAccessibility="no-hide-descendants" style={{ marginTop: 8, height: 34 }}>
       {CATEGORIES.map(({ word, centre, row }) => (
         <View key={word} style={{ position: "absolute", top: row * 18, left: `${centre}%`, width: 0, alignItems: "center" }}>
-          <Txt size={12} lineHeight={16} numberOfLines={1} align="center" weight={word === current ? 700 : 500} style={{ width: 80, color: word === current ? c.ink : c.faint }}>
+          <Txt size={12} lineHeight={16} numberOfLines={1} align="center" weight={word === current ? 700 : 500} style={{ width: 80, color: word === current ? c.ink : c.sub }}>
             {word}
           </Txt>
         </View>
