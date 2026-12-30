@@ -1,7 +1,7 @@
 // The Halo Age screen's pure sums: the age scale's span around two ages, and the week-on-week change's reading from
 // the weekly history.
 import { describe, expect, it } from "vitest";
-import { ageSpan, bodyMapContext, monitorTitles, stressCardLabel, stressChartEmpty, stressEmpty, stressVsLine, weekBefore, weeklyText } from "./format";
+import { ageSpan, categorySpans, bodyMapContext, monitorTitles, stressCardLabel, stressChartEmpty, stressEmpty, stressVsLine, weekBefore, weeklyText } from "./format";
 
 describe("ageSpan", () => {
   it("spans whole fives with a few years of air around both ages", () => {
@@ -100,5 +100,28 @@ describe("stressVsLine", () => {
   });
   it("has no line without a typical day", () => {
     expect(stressVsLine(10, null, "Monday")).toBeNull();
+  });
+});
+
+describe("categorySpans", () => {
+  const spans = categorySpans({ fair: 40, good: 60, excellent: 80, superior: 95 });
+
+  it("centres each word over the span it names", () => {
+    expect(spans.map((s) => [s.word, s.centre])).toEqual([
+      ["Poor", 20],
+      ["Fair", 50],
+      ["Good", 70],
+      ["Excellent", 87.5],
+      ["Superior", 90],
+    ]);
+  });
+
+  it("puts neighbours on alternate rows", () => {
+    expect(spans.map((s) => s.row)).toEqual([0, 1, 0, 1, 0]);
+  });
+
+  it("keeps the 70th percentile's marker over Good", () => {
+    const at70 = spans.reduce((a, b) => (Math.abs(b.centre - 70) < Math.abs(a.centre - 70) ? b : a));
+    expect(at70.word).toBe("Good");
   });
 });

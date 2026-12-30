@@ -19,7 +19,8 @@ import { CardHead, RollingValue } from "./kit";
 import { DetailScreen, LoadError } from "@/screens/detail/DetailScreen";
 import { useBack, useRefresh } from "@/screens/detail/nav";
 import { FITNESS_INFO } from "./detailInfo";
-import { categoryInk, categoryWord, ordinal } from "./format";
+import { fitnessLevelConfig } from "@/core/algorithms/fitnessLevel";
+import { categoryInk, categorySpans, categoryWord, ordinal } from "./format";
 import { LoadChart } from "./LoadChart";
 import { ExpandButton } from "@/ui/components/ChartFrame";
 import { useOpenChart } from "@/screens/chart/href";
@@ -36,7 +37,7 @@ const STATUS: Record<NonNullable<FitnessVM["trainingLoad"]["value"]>["status"], 
   pushing: { word: "Pushing", body: "Pushing: load is rising faster than usual. Watch your Recovery." },
   high_risk: { word: "High risk", body: "High risk: load jumped well above your usual. Injury and illness risk rise." },
 };
-const CATEGORIES = ["Poor", "Fair", "Good", "Excellent", "Superior"];
+const CATEGORIES = categorySpans(fitnessLevelConfig.categoryFloors);
 // Mobile: Fitness Age and Halo's own VO2 max estimate (fitnessLevel.ts, ported from noop's FitnessAgeEngine).
 const ESTIMATED = "Estimated from resting heart rate and activity";
 const NO_FITNESS_AGE = "Fitness Age needs 4 of the last 7 days with a resting heart rate and 12 hours of heart rate.";
@@ -106,15 +107,17 @@ function HeroSkeleton() {
   );
 }
 
-/** The five category words under the percentile ruler, the person's in bold. */
+/** The five category words under the percentile ruler, each under its span, the person's in bold. */
 function Categories({ current }: { current?: string }) {
   const c = useCalm();
   return (
-    <View importantForAccessibility="no-hide-descendants" style={{ marginTop: 8, flexDirection: "row" }}>
-      {CATEGORIES.map((w) => (
-        <Txt key={w} size={12} lineHeight={16} align="center" weight={w === current ? 700 : 500} style={{ flex: 1, minWidth: 0, color: w === current ? c.ink : c.faint }}>
-          {w}
-        </Txt>
+    <View importantForAccessibility="no-hide-descendants" style={{ marginTop: 8, height: 34 }}>
+      {CATEGORIES.map(({ word, centre, row }) => (
+        <View key={word} style={{ position: "absolute", top: row * 18, left: `${centre}%`, width: 0, alignItems: "center" }}>
+          <Txt size={12} lineHeight={16} numberOfLines={1} align="center" weight={word === current ? 700 : 500} style={{ width: 80, color: word === current ? c.ink : c.faint }}>
+            {word}
+          </Txt>
+        </View>
       ))}
     </View>
   );

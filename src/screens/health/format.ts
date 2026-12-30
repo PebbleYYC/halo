@@ -41,6 +41,20 @@ export { weekBefore } from "@/queries/health";
 /** "excellent" (the core's key) → "Excellent". */
 export const categoryWord = (c: string) => c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
 
+/**
+ * The five category words under the 0–100 percentile ruler, each centred over the span it names (Poor 0–40 … Superior
+ * 95–100 for floors 40 / 60 / 80 / 95). Neighbours sit on alternate rows, so a narrow span (Superior's 5) never
+ * crowds the next word; centres stay 10–90% in so no word runs off either end.
+ */
+export function categorySpans(floors: { fair: number; good: number; excellent: number; superior: number }) {
+  const edges = [0, floors.fair, floors.good, floors.excellent, floors.superior, 100];
+  return ["Poor", "Fair", "Good", "Excellent", "Superior"].map((word, i) => ({
+    word,
+    centre: Math.min(90, Math.max(10, (edges[i] + edges[i + 1]) / 2)),
+    row: i % 2,
+  }));
+}
+
 /** VO2 max category word colour (spec §7.6). */
 export function categoryTone(c: string): ColorToken {
   const k = c.toLowerCase();
