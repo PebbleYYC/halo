@@ -48,7 +48,7 @@ export function recoverySkeleton(): Slots {
   return {
     hero: <ScoreHeroSkeleton variant="recovery" />,
     summary: (
-      <ListGroup title="What shaped it" footer="Dot: today. Shaded: your normal range.">
+      <ListGroup title="What shaped it" footer="The dot is today. The shaded band is your normal range.">
         {Array.from({ length: 5 }, (_, i) => (
           <ContributorRowSkeleton key={i} icon={ROW_ICON} />
         ))}
