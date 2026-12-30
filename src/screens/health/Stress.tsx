@@ -198,7 +198,7 @@ export default function StressScreen() {
       insight={vm.insight ? <InsightCard body={vm.insight} /> : null}
       primary={
         <SectionShell variant="card" title={dayName} action={chart.value ? <ExpandButton onPress={openDay} /> : undefined}>
-          <StressChart variant="full" data={chart} timeZone={timeZone} onPress={openDay} />
+          <StressChart variant="full" data={chart} timeZone={timeZone} isToday={vm.isToday} onPress={openDay} />
         </SectionShell>
       }
       secondary={[

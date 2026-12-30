@@ -56,6 +56,9 @@ export function categoryInk(c: CalmPalette, category: string): string {
 /** Stress's line for a day with no still minutes: "yet today" only on today, as a past day is over. */
 export const stressEmpty = (isToday: boolean) => (isToday ? "No still minutes to score yet today." : "No still minutes scored on this day.");
 
+/** Stress Monitor's day chart with no still minutes: the same day-aware line, then why. */
+export const stressChartEmpty = (isToday: boolean) => `${stressEmpty(isToday)} Stress is measured only while you are not moving.`;
+
 /**
  * The Stress card's line against a typical same weekday. Today is still running: "more" is already true when it shows,
  * "under" only so far, and within a minute either way is about the same.

@@ -12,6 +12,7 @@ import { DATA_COLORS, STRESS_COLOR, STRESS_WORD, stressLevel } from "@/lib/bands
 import { areaPath, bandColor, hourTicks, monotonePath, runs, scaleLinear, type Band, type XY } from "@/lib/charts";
 import { downsample, nearestValued } from "@/lib/chartmath";
 import { clock, formatValue } from "@/lib/format";
+import { stressChartEmpty } from "./format";
 import type { Metric } from "@/lib/reasons";
 import { alpha } from "@/lib/utils";
 import { EmptyState, MetricState, ReasonPlaceholder, Skeleton, Txt, useTheme, type ChartSpan } from "@/ui";
@@ -31,6 +32,8 @@ export type StressChartProps = {
   /** `full`: 200 px with axes (Stress Monitor). `spark`: 44 px, no axes (Health hub). */
   variant: "full" | "spark";
   timeZone?: string;
+  /** The day shown is today: a past day's empty state doesn't say "yet today". Defaults to true. */
+  isToday?: boolean;
   /** A tap (not a scrub) opens the explorer on the day's stress. */
   onPress?: () => void;
 };
@@ -169,10 +172,10 @@ function Chart({ s, variant, tz, onPress }: { s: StressSeries; variant: "full" |
 }
 
 /** Intraday stress 0-3 with level-coloured lines (spec §5.10). */
-export function StressChart({ data, variant, timeZone, onPress }: StressChartProps) {
+export function StressChart({ data, variant, timeZone, isToday = true, onPress }: StressChartProps) {
   const empty =
     variant === "full" ? (
-      <EmptyState body="No still minutes to score yet today. Stress is measured only while you are not moving." />
+      <EmptyState body={stressChartEmpty(isToday)} />
     ) : (
       <View style={{ height: SPARK_H, justifyContent: "center" }}>
         <Txt role="caption">No still minutes yet</Txt>
