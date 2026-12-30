@@ -230,7 +230,7 @@ function Group({ inCard, children }: { inCard?: boolean; children: React.ReactNo
 export function DriverList(p: DriverListProps) {
   const empty =
     p.variant === "recovery" ? (
-      <EmptyState body="No drivers yet: Recovery needs 7 nights first." />
+      <EmptyState body="This fills in once Recovery has 7 nights." />
     ) : (
       <EmptyState
         body="Not enough check-ins yet. Insights need 5 days with and 5 without a behaviour in the last 90 days."

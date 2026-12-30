@@ -58,19 +58,19 @@ export const RECOVERY_INFO: InfoContent = {
   body: (
     <>
       <P>
-        Recovery shows how ready your body is to take on strain, from 0 to 100%. Halo scores it each morning from WHOOP’s published inputs: last night’s
-        heart rate variability (on a log scale), resting heart rate and sleep performance, each compared with your own baseline. A raised respiratory rate
-        lowers it; a low one doesn’t raise it. Skin temperature is shown, not scored.
+        Recovery shows how ready your body is to take on strain, from 0 to 100%. Halo scores it each morning the way WHOOP describes it: last night’s heart
+        rate variability (HRV), resting heart rate and sleep, each against your own normal. Breathing faster than usual lowers it; slower breathing
+        doesn’t raise it. Skin temperature is shown but doesn’t count.
       </P>
       <Rows
         rows={[
-          ["recoveryGreen", "Green, 67-100%: your body is primed for strain."],
-          ["recoveryYellow", "Yellow, 34-66%: you are maintaining; moderate strain fits."],
-          ["recoveryRed", "Red, 0-33%: your body needs rest."],
+          ["recoveryGreen", "Green, 67–100%: your body is primed for strain."],
+          ["recoveryYellow", "Yellow, 34–66%: you’re holding steady; a moderate day fits."],
+          ["recoveryRed", "Red, 0–33%: your body needs rest."],
         ]}
       />
       <P>
-        Recovery needs 7{NBSP}nights of HRV before the first score and stays provisional until 14. A day without HRV or processed sleep gets no score rather
+        Recovery needs 7{NBSP}nights of HRV before its first score and is marked Provisional until 14. A day without HRV or sleep data gets no score rather
         than a guess.
       </P>
       {SOURCE_NOTE}

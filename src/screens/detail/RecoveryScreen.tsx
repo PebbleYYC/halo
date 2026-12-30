@@ -98,7 +98,7 @@ function SeeLink({ label, onPress }: { label: string; onPress: () => void }) {
 function WhatShapedIt({ vm, nightsLeft, onOpen }: { vm: RecoveryVM; nightsLeft?: number; onOpen: (key: Contributor["key"]) => void }) {
   const c = useCalm();
   return (
-    <ListGroup title="What shaped it" footer="Dot: today. Shaded: your normal range.">
+    <ListGroup title="What shaped it" footer="The dot is today. The shaded band is your normal range.">
       {vm.contributors.map((x) => {
         // A contributor without a usable baseline (calibrating) reads as its reason rather than a bare number.
         const metric = x.baseline || x.metric.value === null ? x.metric : { value: null, reason: "calibrating" as const, provisional: false, nightsLeft };
@@ -141,7 +141,7 @@ const RecoveryTrend = React.memo(function RecoveryTrend({ vm, today, dParam }: {
 /** How many points each signal moved the score, as a diverging chart. */
 function Effect({ vm }: { vm: RecoveryVM }) {
   const m = vm.drivers;
-  if (m.value === null && m.reason === "calibrating") return <EmptyState body="No drivers yet: Recovery needs 7 nights first." />;
+  if (m.value === null && m.reason === "calibrating") return <EmptyState body="This fills in once Recovery has 7 nights." />;
   if (m.value === null) return <ReasonPlaceholder reason={m.reason} nightsLeft={m.nightsLeft} size="md" />;
   return <DriverList variant="recovery" unit="pts" data={m} inCard />;
 }
@@ -172,7 +172,7 @@ function RecoveryWeek({ points, day, onPress }: { points: RecoveryVM["trend"]["p
   const plotW = Math.max(0, width - AXIS_W);
   const y = (v: number) => WEEK_H - (Math.min(100, Math.max(0, v)) / 100) * WEEK_H;
   const pitch = week.length > 1 ? (plotW - BAR_W) / (week.length - 1) : 0;
-  const summary = `Recovery this week${avg === null ? ": no scores yet" : `: average ${Math.round(avg)} percent, ${green} ${green === 1 ? "day" : "days"} green`}. ${week
+  const summary = `Recovery this week${avg === null ? ": no scores yet" : `: average ${Math.round(avg)} percent, ${green} green ${green === 1 ? "day" : "days"}`}. ${week
     .map((p) => `${formatDay(p.date, { weekday: "long" })} ${p.value === null ? "no score" : `${Math.round(p.value)} percent`}`)
     .join(", ")}.`;
   return (
@@ -184,7 +184,7 @@ function RecoveryWeek({ points, day, onPress }: { points: RecoveryVM["trend"]["p
           </Txt>
           {avg !== null && (
             <Txt size={13} lineHeight={18} style={[TABULAR, { color: calm.sub }]}>
-              {`Avg ${Math.round(avg)}% · ${green} ${green === 1 ? "day" : "days"} green`}
+              {`Average ${Math.round(avg)}% · ${green} green ${green === 1 ? "day" : "days"}`}
             </Txt>
           )}
         </View>
@@ -251,7 +251,7 @@ function Forecast({ vm }: { vm: RecoveryVM }) {
   return (
     <SectionShell variant="card" title="Tomorrow’s forecast" accent="recovery">
       {f.value === null ? (
-        <ReasonPlaceholder reason={f.reason} nightsLeft={f.nightsLeft} size="sm" copy={f.reason === "calibrating" ? "Forecast starts after 14 nights." : undefined} />
+        <ReasonPlaceholder reason={f.reason} nightsLeft={f.nightsLeft} size="sm" copy={f.reason === "calibrating" ? "Your forecast starts after 14 nights." : undefined} />
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
           <HaloRing size={76} progress={f.value.value / 100} stroke={8} track={alpha(recoveryInks(c, calm, f.value.value).fill, 0.18)} color={recoveryInks(c, calm, f.value.value).fill}>
@@ -271,7 +271,7 @@ function Forecast({ vm }: { vm: RecoveryVM }) {
               </Txt>
               <MetricTags extra={["estimate"]} align="flex-start" />
             </View>
-            <Sentence size={13}>Estimate. Based on today’s strain and your recent trend.</Sentence>
+            <Sentence size={13}>Based on today’s strain and your recent trend.</Sentence>
           </View>
         </View>
       )}
