@@ -11,6 +11,7 @@ import { dayWord, parseClock, wallMinutes, wallOf } from "./wallTime";
 import { StableTextInput } from "@/ui/components/StableTextInput";
 import { font } from "@/ui/fonts";
 
+/** A 44 px round step button with no hit slop; rows keep them 8 px apart. */
 function Round({ icon: Icon, label, disabled, onPress }: { icon: LucideIcon; label: string; disabled?: boolean; onPress: () => void }) {
   const c = useCalm();
   return (
@@ -23,8 +24,7 @@ function Round({ icon: Icon, label, disabled, onPress }: { icon: LucideIcon; lab
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      hitSlop={4}
-      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: c.fill, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.4 : pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: c.fill, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.4 : pressed ? 0.6 : 1 })}
     >
       <Icon size={18} color={c.teal} strokeWidth={2.6} />
     </Pressable>
@@ -55,13 +55,14 @@ export function TimeStepper({ value, onChange, timeZone, label = "Time" }: { val
     if (next !== null && next <= nowMin) onChange(wallOf(next));
   };
   return (
-    <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+    <View style={{ gap: 8 }}>
+      {/* 44 px tall whether or not Now shows, so the steppers below never move when it comes and goes. */}
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 }}>
         <Txt size={13} lineHeight={18} weight={600} style={{ color: c.sub, letterSpacing: 0.2 }}>
           {label.toUpperCase()}
         </Txt>
         {!isNow && (
-          <Pressable onPress={() => onChange(now)} accessibilityRole="button" accessibilityLabel="Set to now" hitSlop={8}>
+          <Pressable onPress={() => onChange(now)} accessibilityRole="button" accessibilityLabel="Set to now" style={{ minHeight: 44, minWidth: 44, paddingLeft: 12, alignItems: "flex-end", justifyContent: "center" }}>
             <Txt size={15} lineHeight={20} style={{ color: c.teal }}>
               Now
             </Txt>
