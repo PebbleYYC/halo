@@ -157,7 +157,7 @@ export async function getJournal(day: string, ctx: QueryCtx): Promise<JournalVM>
     ? {
         ready: true,
         // The clearest effect, as an average rather than a cause (Insights' footer: "Averages, not proof of cause.").
-        text: `${label.get(strongest.tag) ?? strongest.tag}: next-day Recovery ${Math.abs(Math.round(strongest.effects.recovery.delta!))}% ${strongest.effects.recovery.delta! < 0 ? "lower" : "higher"} on average.`,
+        text: `${label.get(strongest.tag) ?? strongest.tag}: next-day Recovery ${Math.abs(Math.round(strongest.effects.recovery.delta!))} points ${strongest.effects.recovery.delta! < 0 ? "lower" : "higher"} on average.`,
       }
     : impact?.impacts.some((t) => t.effects.recovery.label === "no_clear_effect")
       ? // Behaviours have enough days, but none moves Recovery clearly: don't ask for days already logged.
