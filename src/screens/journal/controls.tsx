@@ -43,7 +43,7 @@ export function TagBadge({ children, tint = "mint" }: { children: string; tint?:
 /**
  * One answer of the check-in's pair: a capsule in the quiet fill that fills its colour when chosen (a short cross-fade
  * on the UI thread, a selection tick); its width never changes, so the row beside it never reflows. Settles and dims
- * while pressed.
+ * while pressed. 44 px tall with no hit slop, 8 px from its partner, so the two targets never overlap.
  */
 function Answer({ word, chosen, color, ink, onPress, grow }: { word: string; chosen: boolean; color: string; ink: string; onPress: () => void; grow: boolean }) {
   const c = useCalm();
@@ -66,8 +66,7 @@ function Answer({ word, chosen, color, ink, onPress, grow }: { word: string; cho
       accessibilityRole="radio"
       accessibilityLabel={word}
       accessibilityState={{ checked: chosen }}
-      hitSlop={4}
-      style={[{ minHeight: 40, minWidth: 64, paddingHorizontal: 14, borderRadius: 20, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 }, grow && { flex: 1 }, face, pressed]}
+      style={[{ minHeight: 44, minWidth: 64, paddingHorizontal: 14, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 }, grow && { flex: 1 }, face, pressed]}
     >
       <Animated.Text style={[font.sans(600), { fontSize: 16, lineHeight: 20, letterSpacing: -0.25, includeFontPadding: false }, words]}>{word}</Animated.Text>
     </PressableView>
@@ -85,7 +84,7 @@ export function YesNo({ value, onChange, label, compact = false }: { value: numb
   const no = value === 0;
   const yes = value !== undefined && value > 0;
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", gap: 6 }}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: "row", gap: 8 }}>
       <Answer word="No" chosen={no} color={c.ink} ink={c.card} grow={!compact} onPress={() => onChange(no ? undefined : 0)} />
       <Answer word="Yes" chosen={yes} color={c.teal} ink="#ffffff" grow={!compact} onPress={() => onChange(yes ? undefined : 1)} />
     </View>
