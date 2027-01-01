@@ -175,14 +175,14 @@ const PartView = React.memo(
   (a, b) => samePart(a.part, b.part),
 );
 
-/** A quiet glyph button under an answer (Copy, Share, Regenerate): 36 px, settling and dimming under the finger. */
+/** A quiet glyph button under an answer (Copy, Share, Regenerate): 44 px, settling and dimming under the finger. */
 function GlyphButton({ label, onPress, disabled, icon: Icon }: { label: string; onPress: () => void; disabled?: boolean; icon: LucideIcon }) {
   const c = useCalm();
   const press = usePress(0.9);
   const pressed = usePressStyle(press, { rest: disabled ? 0.4 : 1, dim: 0.5 });
   return (
-    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}>
-      <Reanimated.View style={[{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" }, pressed]}>
+    <Pressable onPress={onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}>
+      <Reanimated.View style={[{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }, pressed]}>
         <Icon size={17} color={c.sub} strokeWidth={2} />
       </Reanimated.View>
     </Pressable>
@@ -335,7 +335,7 @@ const AssistantRow = React.memo(function AssistantRow({ m, done, canRegenerate, 
         <PartView key={i} part={p} />
       ))}
       {done && (!!text || canRegenerate) && (
-        <View style={{ marginLeft: -9, marginTop: -4, flexDirection: "row", alignItems: "center" }}>
+        <View style={{ marginLeft: -13, marginTop: -8, flexDirection: "row", alignItems: "center", gap: 8 }}>
           {!!text && <GlyphButton label="Copy answer" icon={Copy} onPress={() => copy(text)} />}
           {!!text && <GlyphButton label="Share answer" icon={Share2} onPress={() => void Share.share({ message: text }).catch(() => {})} />}
           {canRegenerate && <GlyphButton label="Regenerate answer" icon={RotateCcw} onPress={() => onRegenerate(m.id)} />}
