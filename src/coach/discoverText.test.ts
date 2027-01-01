@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/time";
 import type { DayRow } from "@/queries/common";
 import { buildVariables, fmt, screen, weekdayOf } from "@/queries/discovery";
-import { checkFindings, discoverPrompt, findingTiming, shortlistOf, TestFamily } from "./discoverText";
+import { checkFindings, discoverPrompt, findingTiming, hoursMinutes, shortlistOf, TestFamily } from "./discoverText";
 
 const START = "2026-06-01";
 function family() {
@@ -73,5 +73,14 @@ describe("findingTiming", () => {
   });
   it("shows everything else every day", () => {
     expect(findingTiming({}, "2026-11-25", wd)).toEqual({ show: true, eyebrow: "Coach spotted" });
+  });
+});
+
+describe("hoursMinutes", () => {
+  it("writes an hour or more of minutes as hours and minutes, and leaves shorter times", () => {
+    expect(hoursMinutes("yields 436 min of time asleep, compared to 401 min; falling asleep takes 38 min")).toBe(
+      "yields 7 h 16 min of time asleep, compared to 6 h 41 min; falling asleep takes 38 min",
+    );
+    expect(hoursMinutes("120 min")).toBe("2 h");
   });
 });

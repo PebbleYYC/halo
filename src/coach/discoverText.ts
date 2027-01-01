@@ -142,6 +142,19 @@ function lastArray(raw: string): unknown[] | null {
   return null;
 }
 
+/**
+ * A finding's words as they're shown: an hour or more of minutes reads as hours and minutes ("436 min" → "7 h 16 min"),
+ * as everywhere else in the app. The model states the tests' own minutes (that's how its figures are checked).
+ */
+export function hoursMinutes(text: string): string {
+  return text.replace(/\b(\d{2,4})(\s?)min\b/g, (m, n: string) => {
+    const v = Number(n);
+    if (v < 60) return m;
+    const h = Math.floor(v / 60), r = v % 60;
+    return r ? `${h} h ${r} min` : `${h} h`;
+  });
+}
+
 /** The findings in the model's answer that hold up; the rest are dropped. */
 export function checkFindings(raw: string, family: TestFamily): Finding[] {
   const parsed = lastArray(raw);
