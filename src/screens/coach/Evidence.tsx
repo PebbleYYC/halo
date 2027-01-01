@@ -123,14 +123,14 @@ export const DayCard = React.memo(function DayCard({ d }: { d: DayDigest }) {
   );
 });
 
-/** The way to the numbers' own screen: a small blue capsule ("Based on …" with an arrow out), wrapping, never cut. */
+/** The way to the numbers' own screen: a small blue capsule ("Based on …" with an arrow out), wrapping, never cut; 30 px plus 7 px slop above and below makes a 44 px target. */
 function BasedOn({ href, children }: { href: string; children: React.ReactNode }) {
   const c = useCalm();
   const router = useRouter();
   const press = usePress(0.96);
   const pressed = usePressStyle(press, { dim: 0.7 });
   return (
-    <Pressable onPress={() => router.push(href as Href)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="link" hitSlop={6} style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+    <Pressable onPress={() => router.push(href as Href)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="link" hitSlop={{ top: 7, bottom: 7, left: 6, right: 6 }} style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
       <Animated.View style={[{ minHeight: 30, flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 15, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: alpha(c.teal, 0.12) }, pressed]}>
         <Txt size={13} lineHeight={18} weight={600} style={{ color: c.teal, flexShrink: 1 }}>
           Based on {children}
