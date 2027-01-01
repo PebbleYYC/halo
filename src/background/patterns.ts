@@ -3,6 +3,7 @@
 // one a week, in the day (09:00–20:00), never one already sent or dismissed. Never throws.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { coachReady, discover, dismissedFindings, savedFindings } from "@/coach/discover";
+import { hoursMinutes } from "@/coach/discoverText";
 import type { Store } from "@/data/store";
 import type { Profile } from "@/data/types";
 import { localDay, localMinutes } from "@/lib/time";
@@ -33,7 +34,7 @@ export async function patternsAfterRun(store: Store, profile: Profile, timeZone:
     } catch {}
     const f = patternDue({ patterns: saved.findings, sent, dismissed: await dismissedFindings(now), now, minuteOfDay: localMinutes(now, timeZone) });
     if (!f) return;
-    if (await sendNow({ title: f.title, body: f.body, url: `pulse://${f.href.replace(/^\//, "")}` })) {
+    if (await sendNow({ title: hoursMinutes(f.title), body: hoursMinutes(f.body), url: `pulse://${f.href.replace(/^\//, "")}` })) {
       await AsyncStorage.setItem(SENT_KEY, JSON.stringify({ at: now, keys: [...sent.keys, f.key].slice(-50) } satisfies Sent)).catch(() => {});
     }
   } catch (e) {
