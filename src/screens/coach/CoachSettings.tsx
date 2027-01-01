@@ -7,7 +7,7 @@ import * as React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { BotMessageSquare, Trash2 } from "@/ui/icons";
-import { MAX_NOTES } from "@/coach/instructions";
+import { MAX_NOTES, notesChanged } from "@/coach/instructions";
 import { forget, forgetAll, useFacts } from "@/coach/memory";
 import { discover, savedFindings, subscribeFindings, type SavedFindings } from "@/coach/discover";
 import { stampLabel } from "@/lib/format";
@@ -57,6 +57,20 @@ function Settings({ setup }: { setup: CoachSetup }) {
       setPending(false);
     }
   };
+  // What is saved, or being saved, so a blur and then the page closing save a note once.
+  const saved = React.useRef(setup.instructions ?? null);
+  const saveNotes = (text: string) => {
+    const prev = saved.current;
+    if (!notesChanged(text, prev)) return;
+    saved.current = text.trim() || null;
+    void act(() => setInstructions(text).catch((e: unknown) => {
+      saved.current = prev;
+      throw e;
+    }), "Saved.");
+  };
+  // The header's Back can close the page while the field still has focus, and no blur follows: save on close too.
+  const saveOnClose = React.useEffectEvent(() => saveNotes(notes));
+  React.useEffect(() => () => saveOnClose(), []);
   if (!setup.consent)
     return (
       <View style={{ gap: 24 }}>
@@ -80,7 +94,7 @@ function Settings({ setup }: { setup: CoachSetup }) {
             <CalmInput
                 value={notes}
                 onChangeText={setNotes}
-                onBlur={() => notes.trim() !== (setup.instructions ?? "") && void act(() => setInstructions(notes), "Saved.")}
+                onBlur={() => saveNotes(notes)}
                 maxLength={MAX_NOTES}
                 multiline
                 autoCorrect

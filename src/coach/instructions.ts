@@ -8,6 +8,9 @@ import { defaultTexts, fillInstructions, type Texts } from "./texts";
 
 export const MAX_NOTES = 500;
 
+/** Whether typed notes differ from the saved ones, compared the way they are stored: trimmed, and empty as none. */
+export const notesChanged = (typed: string, saved: string | null | undefined) => (typed.trim() || null) !== (saved?.trim() || null);
+
 /** "a, b and c". */
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
