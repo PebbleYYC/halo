@@ -5,6 +5,7 @@ import { Animated, Easing, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { ago, agoShort, clock, stampLabel } from "@/lib/format";
 import { useCalm } from "@/ui/calm";
+import { useReduceMotion } from "@/ui/motion/system";
 import { TABULAR } from "@/ui/fonts";
 import { useTheme } from "@/ui/ThemeProvider";
 import type { ColorToken } from "@/ui/theme";
@@ -41,12 +42,17 @@ export function syncView(s: SyncShellStatus, nowMs: number | null): SyncView {
 function Band({ dot, syncing }: { dot: string; syncing: boolean }) {
   const c = useCalm();
   const [spin] = React.useState(() => new Animated.Value(0));
+  // Under Reduce Motion the arcs hold still (DESIGN.md: the end state at once); they still show that a sync runs.
+  const reduce = useReduceMotion();
   React.useEffect(() => {
-    if (!syncing) return;
+    if (!syncing || reduce) {
+      spin.setValue(0);
+      return;
+    }
     const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1400, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [syncing, spin]);
+  }, [syncing, reduce, spin]);
   return (
     <View style={{ marginLeft: 4, width: 24, height: 24, alignItems: "center", justifyContent: "center" }}>
       <BandIcon size={22} />
