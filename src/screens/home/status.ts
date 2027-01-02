@@ -25,20 +25,5 @@ export function useSyncShell(): { status: SyncShellStatus; now: number } {
 /** The capsule's count: the same rules as the streak page (src/queries/streak.ts). */
 export { wearStreak } from "@/queries/streak";
 
-const STEP_LABEL: Record<string, string> = {
-  write: "Saving your data",
-  done: "Imported",
-  stage1: "Scoring your days",
-  stage2: "Scoring Recovery, Sleep and Strain",
-  journal: "Matching your journal",
-};
-
-/** A sync or scoring step ("read:HeartRate", "stage2"…) as a short line for the first-import screen. */
-export function progressLabel(p: { step: string; done: number; total: number }): string {
-  const step = p.step.startsWith("read:day:")
-    ? "Reading Health Connect"
-    : p.step.startsWith("read:")
-      ? `Reading ${p.step.slice(5).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()}`
-      : (STEP_LABEL[p.step] ?? p.step);
-  return p.total > 0 ? `${step} · ${p.done}/${p.total}` : step;
-}
+/** A sync or scoring step as a short progress line (src/screens/home/progressLabel.ts). */
+export { progressLabel } from "./progressLabel";
