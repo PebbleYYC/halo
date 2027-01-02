@@ -294,7 +294,7 @@ export const zoneNote = (row: DayRow | undefined, ctx: QueryCtx) => {
   const max = row?.s1?.maxHr ?? maxHrOf(ctx);
   const rest = row?.s1?.restingHr;
   // Without a resting heart rate for the day there is no "resting 0" to print.
-  return rest != null && Number.isFinite(rest) && rest > 0 ? `Zones on your heart-rate reserve: resting ${Math.round(rest)} to max ${max} bpm.` : `Zones on your heart-rate reserve, up to max ${max} bpm.`;
+  return rest != null && Number.isFinite(rest) && rest > 0 ? `Zones run from your resting heart rate, ${Math.round(rest)} bpm, to your max, ${max} bpm.` : `Zones run up to your max heart rate, ${max} bpm.`;
 };
 
 export function zoneRows(row: DayRow | undefined, seconds = row?.s1?.zoneSeconds, below = row?.s1?.zoneBelowSeconds): Metric<ZoneRow[]> {

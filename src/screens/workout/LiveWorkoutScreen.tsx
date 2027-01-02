@@ -528,7 +528,7 @@ function WorkoutSummary({ rec }: { rec: WorkoutRecord }) {
     { label: "Day strain", value: `${f1(rec.dayStart)} → ${f1(rec.dayEnd)}`, node: <Num value={`${f1(rec.dayStart)} → ${f1(rec.dayEnd)}`} size={20} color={k.tintInk.peach} /> },
   ];
   const t = rec.target;
-  const verdict = !t ? null : rec.dayEnd >= t[1] ? "Past today’s target: prioritise sleep tonight." : rec.dayEnd >= t[0] ? "Inside today’s target." : `${f1(t[0] - rec.dayEnd)} below today’s target.`;
+  const verdict = !t ? null : rec.dayEnd >= t[1] ? "Past today’s target: put sleep first tonight." : rec.dayEnd >= t[0] ? "Inside today’s target." : `${f1(t[0] - rec.dayEnd)} below today’s target.`;
   return (
     <Surface gap={2}>
       <Title header style={{ marginBottom: 6 }}>
