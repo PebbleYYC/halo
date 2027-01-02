@@ -229,7 +229,7 @@ export function GoogleSourceGroup() {
             <RowBox gap={8}>
               <View accessibilityLiveRegion="polite">
                 <Txt size={15} lineHeight={20} weight={500} style={{ color: c.ink, fontVariant: ["tabular-nums"] }}>
-                  {`Importing… ${progressLabel(syncProgress)}`}
+                  {progressLabel(syncProgress)}
                 </Txt>
               </View>
               <ProgressBar value={syncProgress.total > 0 ? syncProgress.done / syncProgress.total : 0} />
