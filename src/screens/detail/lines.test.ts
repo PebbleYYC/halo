@@ -26,7 +26,7 @@ describe("targetLine", () => {
   it("says inside at both edges and past above it", () => {
     expect(targetLine(12, t)).toBe("Inside today’s Strain Target.");
     expect(targetLine(15, t)).toBe("Inside today’s Strain Target.");
-    expect(targetLine(15.1, t)).toBe("Past today’s Strain Target: prioritise sleep tonight.");
+    expect(targetLine(15.1, t)).toBe("Past today’s Strain Target: put sleep first tonight.");
   });
   it("speaks of that day on a past day, with no advice for tonight", () => {
     expect(targetLine(8.5, t, false)).toBe("3.5 below that day’s Strain Target of 12.0 to 15.0.");

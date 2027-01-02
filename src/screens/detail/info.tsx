@@ -83,9 +83,9 @@ export const STRAIN_INFO: InfoContent = {
   body: (
     <>
       <P>
-        Strain measures the load of your day on a 0 to 21 scale: how hard your heart works, minute by minute, on your heart-rate reserve, plus a muscular load
-        for strength workouts. Outside workouts, your usual still heart rate is taken off first, so an ordinary day stays light. The scale is non-linear:
-        each point is harder to earn than the last, and it follows WHOOP’s published method with constants Halo fitted to WHOOP’s published averages.
+        Strain is how much load your day put on your body, on a 0 to 21 scale. It counts how hard your heart works each minute, between your resting
+        and max heart rate, plus the muscle load of strength workouts. Outside workouts, your usual heart rate at rest is taken off first, so an ordinary
+        day stays light. Each point is harder to earn than the last. Halo follows WHOOP’s published method, tuned to WHOOP’s published averages.
       </P>
       <Rows
         rows={[
@@ -95,7 +95,7 @@ export const STRAIN_INFO: InfoContent = {
           [null, "All out: 18–21"],
         ]}
       />
-      <P>Your Strain Target is a range for today, set from your Recovery and your recent training load. Today’s Strain is a running total until midnight.</P>
+      <P>Your Strain Target is a range for today, set from your Recovery and your recent training. Today’s Strain keeps adding up until midnight.</P>
       {SOURCE_NOTE}
     </>
   ),
@@ -106,7 +106,7 @@ export const STRAIN_TARGET_INFO: InfoContent = {
   body: (
     <P>
       Your Strain Target is a range for today, set from your Recovery and your training load over the last 28{NBSP}days. Inside it, training builds fitness
-      without digging a recovery hole.
+      without wearing you down.
     </P>
   ),
 };
